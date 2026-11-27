@@ -1,0 +1,21 @@
+# Abhängigkeiten
+node_modules/
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+# Generierter Prisma-Client
+src/generated/
+# Umgebungsdateien mit Geheimnissen – NIEMALS einchecken
+.env
+.env.*
+!.env.example
+# Backups und Laufzeitdaten
+backups/
+data/
+# Tests / Logs
+coverage/
+*.log
+.DS_Store
+Thumbs.db

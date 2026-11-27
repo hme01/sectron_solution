@@ -1,0 +1,60 @@
+import type { LegalParameters } from "./types";
+import { CHURCH_RATE, CHURCH_RATE_FLAT, SFN_LIMITS } from "./common";
+
+export const PARAMS_2026: LegalParameters = {
+  year: 2026,
+  validFrom: "2026-01-01",
+  label: "Gesetzliche Parameter 2026",
+  sources: [
+    "Sozialversicherungsrechengrößen-Verordnung 2026 (BBG KV/PV 69.750 €, RV/AV 101.400 € jährlich; JAEG 77.400 €)",
+    "Bekanntmachung des durchschnittlichen Zusatzbeitragssatzes 2026: 2,9 %",
+    "PAP Lohnsteuer 2026 des BMF (BBG-Werte und Beitragssätze identisch hinterlegt)",
+    "Mindestlohn 13,90 €/Std. (Fünfte Mindestlohnanpassungsverordnung); Geringfügigkeitsgrenze 603 €",
+    "Faktor F Übergangsbereich = 28 % / 42,3 % = 0,6619",
+    "Referenzabrechnung März 2026 (Minijob): RV-Aufstockung 3,6 %, Pauschalbeiträge KV 13 % / RV 15 %",
+  ],
+  reviewNotes: [
+    "Umlagesätze der Minijob-Zentrale (U1 0,8 % / U2 0,22 %) und Insolvenzgeldumlage (0,15 %) bitte gegen die aktuelle Veröffentlichung prüfen.",
+    "Pauschal-Kirchensteuersätze (vereinfachtes Verfahren) bitte gegen die Erlasse des Bundeslandes prüfen.",
+  ],
+  minimumWage: 13.9,
+  sv: {
+    bbgKvPvMonth: 5812.5,
+    bbgRvAvMonth: 8450,
+    jaegYear: 77400,
+    kvGeneralRate: 14.6,
+    kvReducedRate: 14.0,
+    kvAverageAdditionalRate: 2.9,
+    pvRate: 3.6,
+    pvEmployerRate: 1.8,
+    pvEmployerRateSaxony: 1.3,
+    pvChildlessSurcharge: 0.6,
+    pvChildlessMinAge: 23,
+    pvReductionPerChild: 0.25,
+    pvReductionMaxChildren: 5,
+    pvReductionMaxAgeOfChild: 25,
+    rvRate: 18.6,
+    avRate: 2.6,
+    insolvencyRate: 0.15,
+  },
+  minijob: {
+    limitMonth: 603,
+    kvFlatRate: 13,
+    rvEmployerRate: 15,
+    rvMinimumBase: 175,
+    flatTaxRate: 2,
+    u1Rate: 0.8,
+    u2Rate: 0.22,
+  },
+  midijob: {
+    upperLimitMonth: 2000,
+    factorF: 0.6619,
+  },
+  sfn: { ...SFN_LIMITS, maxPercent: { ...SFN_LIMITS.maxPercent } },
+  tax: {
+    churchRate: { ...CHURCH_RATE },
+    churchRateFlat: { ...CHURCH_RATE_FLAT },
+    soliRateFlat: 5.5,
+    benefitInKindExemptionMonth: 50,
+  },
+};

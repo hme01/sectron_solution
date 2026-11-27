@@ -1,0 +1,2986 @@
+{
+  "source": "BMF-Lohnsteuerrechner, externe Prüfschnittstelle 2026Version1 (abgerufen 2026-11-27)",
+  "note": "Beträge in Cent. Eingabeparameter entsprechen den PAP-Bezeichnungen.",
+  "cases": [
+    {
+      "year": 2026,
+      "label": "StKl 1, 603 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 60300
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 1200 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 120000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 2000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 200000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 9108,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 2800 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 280000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 25450,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 3500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 350000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 41158,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 4500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 450000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 65883,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 6000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 600000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 108741,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 8000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 800000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 182491,
+        "SOLZLZZ": 1536,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 10000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 1000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 264741,
+        "SOLZLZZ": 11323,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 15000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 1500000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 474741,
+        "SOLZLZZ": 26110,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, 30000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 3000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1120816,
+        "SOLZLZZ": 61644,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 603 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 60300
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 1200 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 120000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 2000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 200000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1825,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 2800 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 280000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 16216,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 3500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 350000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 31100,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 4500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 450000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 54641,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 6000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 600000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 95691,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 8000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 800000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 167583,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 10000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 1000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 249825,
+        "SOLZLZZ": 9548,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 15000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 1500000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 459825,
+        "SOLZLZZ": 25290,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, 30000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 3000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1104841,
+        "SOLZLZZ": 60766,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 603 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 60300
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 1200 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 120000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 2000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 200000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 2800 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 280000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1283,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 3500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 350000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 11450,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 4500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 450000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 30683,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 6000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 600000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 63033,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 8000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 800000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 116616,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 10000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 1000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 182133,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 15000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 1500000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 381933,
+        "SOLZLZZ": 5089,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, 30000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 3000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1011933,
+        "SOLZLZZ": 55656,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 603 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 60300
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 1200 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 120000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 0,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 2000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 200000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 9108,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 2800 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 280000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 25450,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 3500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 350000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 41158,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 4500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 450000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 65883,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 6000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 600000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 108741,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 8000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 800000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 182491,
+        "SOLZLZZ": 1536,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 10000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 1000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 264741,
+        "SOLZLZZ": 11323,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 15000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 1500000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 474741,
+        "SOLZLZZ": 26110,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, 30000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 3000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1120816,
+        "SOLZLZZ": 61644,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 603 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 60300
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 5200,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 1200 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 120000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 11816,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 2000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 200000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 30300,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 2800 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 280000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 57333,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 3500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 350000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 78783,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 4500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 450000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 112391,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 6000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 600000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 163883,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 8000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 800000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 240075,
+        "SOLZLZZ": 8388,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 10000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 1000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 322316,
+        "SOLZLZZ": 17727,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 15000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 1500000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 532316,
+        "SOLZLZZ": 29277,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 5, 30000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 3000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1192283,
+        "SOLZLZZ": 65575,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 603 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 60300
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 6783,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 1200 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 120000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 13508,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 2000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 200000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 34733,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 2800 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 280000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 61183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 3500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 350000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 83083,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 4500 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 450000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 116825,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 6000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 600000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 168316,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 8000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 800000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 244500,
+        "SOLZLZZ": 8915,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 10000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 1000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 326750,
+        "SOLZLZZ": 17971,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 15000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 1500000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 536750,
+        "SOLZLZZ": 29521,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 6, 30000 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 3000000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1197033,
+        "SOLZLZZ": 65836,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, ZKF 0.5, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0.5,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 45758,
+        "BKS": 0,
+        "LSTLZZ": 58183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, ZKF 1, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 1,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 34025,
+        "BKS": 0,
+        "LSTLZZ": 58183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, ZKF 2, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 2,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 12608,
+        "BKS": 0,
+        "LSTLZZ": 58183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, ZKF 3, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 3,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 58183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, ZKF 0.5, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0.5,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 35475,
+        "BKS": 0,
+        "LSTLZZ": 47300,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, ZKF 1, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 1,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 24333,
+        "BKS": 0,
+        "LSTLZZ": 47300,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, ZKF 2, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 2,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 4441,
+        "BKS": 0,
+        "LSTLZZ": 47300,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 2, ZKF 3, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 3,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 2,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 47300,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, ZKF 0.5, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0.5,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 14900,
+        "BKS": 0,
+        "LSTLZZ": 24700,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, ZKF 1, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 1,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 6516,
+        "BKS": 0,
+        "LSTLZZ": 24700,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, ZKF 2, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 2,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 24700,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 3, ZKF 3, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 3,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 24700,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, ZKF 0.5, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0.5,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 51883,
+        "BKS": 0,
+        "LSTLZZ": 58183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, ZKF 1, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 1,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 45758,
+        "BKS": 0,
+        "LSTLZZ": 58183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, ZKF 2, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 2,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 34025,
+        "BKS": 0,
+        "LSTLZZ": 58183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4, ZKF 3, KiSt, 4200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 3,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 420000
+      },
+      "expected": {
+        "BK": 22975,
+        "BKS": 0,
+        "LSTLZZ": 58183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, KiSt, 5500 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 550000
+      },
+      "expected": {
+        "BK": 93308,
+        "BKS": 0,
+        "LSTLZZ": 93308,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, KiSt, 9000 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 900000
+      },
+      "expected": {
+        "BK": 222741,
+        "BKS": 0,
+        "LSTLZZ": 222741,
+        "SOLZLZZ": 6325,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 1, KiSt, 12000 €",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 1200000
+      },
+      "expected": {
+        "BK": 348741,
+        "BKS": 0,
+        "LSTLZZ": 348741,
+        "SOLZLZZ": 19180,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "PV kinderlos 3200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 1,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 320000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 33725,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "PV Sachsen 3200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 1,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 320000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 33816,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "PV Sachsen kinderlos 3200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 1,
+        "PVZ": 1,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 320000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 33275,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "PV 3 Abschläge 3200 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 4,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 3,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 320000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 7116,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "KVZ 1.70 3800 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "1.70",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 380000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 48983,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "KVZ 3.50 3800 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "3.50",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 380000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 47950,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "KRV=1 2600 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 1,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 260000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 27625,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "ALV=1 2600 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 1,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 260000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 21200,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "KRV=1 ALV=1 2600 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 1,
+        "ALV": 1,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 260000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 27625,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Freibetrag 250 €/Monat",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 350000,
+        "LZZFREIB": 25000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 34025,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Hinzurechnung 400 €/Monat StKl 6",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 50000,
+        "LZZHINZU": 40000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 11225,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "StKl 4 Faktor 0,912",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 1,
+        "f": "0.912",
+        "STKL": 4,
+        "RE4": 410000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 50775,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Tag 55 € StKl 1",
+      "params": {
+        "LZZ": 4,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 5500
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 103,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Tag 110 € StKl 1",
+      "params": {
+        "LZZ": 4,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 11000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1217,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Tag 180 € StKl 1",
+      "params": {
+        "LZZ": 4,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 18000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 3014,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Tag 140 € StKl 3 ZKF 1",
+      "params": {
+        "LZZ": 4,
+        "R": 0,
+        "ZKF": 1,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 14000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 823,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Sonstiger Bezug 3000 € bei JRE4 30000 € StKl 1",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 250000,
+        "JRE4": 3000000,
+        "SONSTB": 300000
+      },
+      "expected": {
+        "BK": 19116,
+        "BKS": 63100,
+        "LSTLZZ": 19116,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 63100
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Sonstiger Bezug 4000 € bei JRE4 48000 € StKl 1",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 400000,
+        "JRE4": 4800000,
+        "SONSTB": 400000
+      },
+      "expected": {
+        "BK": 53183,
+        "BKS": 100700,
+        "LSTLZZ": 53183,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 100700
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Sonstiger Bezug 4000 € bei JRE4 48000 € StKl 3",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 400000,
+        "JRE4": 4800000,
+        "SONSTB": 400000
+      },
+      "expected": {
+        "BK": 20766,
+        "BKS": 79000,
+        "LSTLZZ": 20766,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 79000
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Sonstiger Bezug 10000 € bei JRE4 96000 € StKl 1",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 800000,
+        "JRE4": 9600000,
+        "SONSTB": 1000000
+      },
+      "expected": {
+        "BK": 182491,
+        "BKS": 399000,
+        "LSTLZZ": 182491,
+        "SOLZLZZ": 1536,
+        "SOLZS": 21945,
+        "STS": 399000
+      }
+    },
+    {
+      "year": 2026,
+      "label": "Sonstiger Bezug 1500 € bei JRE4 24000 € StKl 5",
+      "params": {
+        "LZZ": 2,
+        "R": 1,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 5,
+        "RE4": 200000,
+        "JRE4": 2400000,
+        "SONSTB": 150000
+      },
+      "expected": {
+        "BK": 30300,
+        "BKS": 50700,
+        "LSTLZZ": 30300,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 50700
+      }
+    }
+  ]
+}
