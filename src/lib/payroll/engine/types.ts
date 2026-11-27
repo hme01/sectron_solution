@@ -69,6 +69,8 @@ export interface TaxData {
   monthlyAllowance: number;
   monthlyAddition: number;
   minijobFlatTax: boolean;
+  /** Kurzfristige Beschäftigung: Pauschsteuer 25 % statt ELStAM */
+  shortTermFlatTax?: boolean;
   hasTaxId: boolean;
 }
 
@@ -85,6 +87,19 @@ export interface SocialInsuranceData {
   /** Umlagesätze der Krankenkasse in % */
   u1Rate: number;
   u2Rate: number;
+  /** Private Kranken-/Pflegeversicherung: Monatsbeiträge in Euro */
+  privateKvPremium?: number | null;
+  privatePvPremium?: number | null;
+  /** Basiskranken-/Pflegepflichtversicherung für die Lohnsteuer (Monatsbetrag) */
+  privateBasisPremium?: number | null;
+}
+
+/** Vorjahreswerte für die Märzklausel (Einmalzahlungen Januar–März). */
+export interface PreviousYearData {
+  params: import("../params/types").LegalParameters | null;
+  ytd: YearToDate;
+  /** KV-Zusatzbeitrag im letzten Abrechnungsmonat des Vorjahres */
+  kvAdditionalRate: number | null;
 }
 
 /** Kumulierte Vorwerte des Jahres (abgeschlossene Abrechnungen vor diesem Monat). */
@@ -129,6 +144,7 @@ export interface PayrollInput {
   company: { u1Participation: boolean };
   items: PayItem[];
   ytd: YearToDate;
+  previousYear?: PreviousYearData | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -151,6 +167,9 @@ export interface ResultLine {
   rate: number | null;
   percent: number | null;
   amount: number;
+  /** Steuer-/SV-rechtliche Behandlung (Lohnartenkatalog) */
+  taxTreatment: string;
+  svTreatment: string;
   /** Kennzeichen wie auf der Lohnabrechnung: L laufend, S sonstig, F frei, P pauschal */
   taxFlag: string;
   svFlag: string;
@@ -177,8 +196,8 @@ export interface Contribution {
 
 export interface PayrollResult {
   engineVersion: string;
-  regime: "REGULAR" | "MINIJOB" | "MIDIJOB";
-  taxMethod: "INDIVIDUAL" | "MINIJOB_FLAT";
+  regime: "REGULAR" | "MINIJOB" | "MIDIJOB" | "SHORT_TERM";
+  taxMethod: "INDIVIDUAL" | "MINIJOB_FLAT" | "SHORT_TERM_FLAT";
   period: {
     year: number;
     month: number;
@@ -233,7 +252,9 @@ export interface PayrollResult {
     pvChildless: boolean;
     pvReductionChildren: number;
     midijob: null | { ae: number; be: number; beEmployee: number; factorF: number; lowerLimit: number; upperLimit: number };
-    oneTimePayment: null | { amount: number; kv: number; rv: number; av: number; pv: number };
+    oneTimePayment: null | { amount: number; kv: number; rv: number; av: number; pv: number; assignedToPreviousYear?: boolean };
+    /** Arbeitgeberzuschuss zur privaten Kranken-/Pflegeversicherung */
+    privateInsurance: null | { kvPremium: number; pvPremium: number; kvSubsidy: number; pvSubsidy: number; basisPremium: number };
   };
   employer: {
     svEmployer: number;
@@ -241,6 +262,8 @@ export interface PayrollResult {
     u2: number;
     insolvency: number;
     flatTaxMinijob: number;
+    /** Pauschale Lohnsteuer kurzfristige Beschäftigung (25 %) */
+    flatTaxShortTerm: number;
     flatTaxOther: number;
     flatSoli: number;
     flatChurchTax: number;

@@ -68,6 +68,18 @@ export const legalParametersSchema = z.object({
     u1Rate: z.number(),
     u2Rate: z.number(),
   }),
+  /** Kurzfristige Beschäftigung (§ 8 Abs. 1 Nr. 2 SGB IV, § 40a Abs. 1 EStG) */
+  shortTerm: z
+    .object({
+      maxMonths: z.number().int(),
+      maxWorkingDays: z.number().int(),
+      flatTaxRate: z.number(),
+      flatTaxMaxConsecutiveDays: z.number().int(),
+      flatTaxMaxDailyWage: z.number(),
+      flatTaxMaxHourlyWage: z.number(),
+      u1MinDays: z.number().int(),
+    })
+    .default({ maxMonths: 3, maxWorkingDays: 70, flatTaxRate: 25, flatTaxMaxConsecutiveDays: 18, flatTaxMaxDailyWage: 150, flatTaxMaxHourlyWage: 19, u1MinDays: 29 }),
   midijob: z.object({
     upperLimitMonth: z.number(),
     /** Faktor F = 28 % / Gesamtsozialversicherungsbeitragssatz (4 Nachkommastellen) */

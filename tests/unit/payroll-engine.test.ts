@@ -3,6 +3,7 @@ import { calculatePayroll, hasBlockingIssues } from "@/lib/payroll/engine/calcul
 import { buildAutomaticItems, type CatalogEntry } from "@/lib/payroll/engine/automatic-items";
 import { EMPTY_YTD, timeInputSchema, type PayItem, type PayrollInput } from "@/lib/payroll/engine/types";
 import { PARAMS_2026 } from "@/lib/payroll/params/y2026";
+import { PARAMS_2025 } from "@/lib/payroll/params/y2025";
 import { DEFAULT_WAGE_TYPES } from "@/lib/payroll/wage-types";
 import { calculateLohnsteuer } from "@/lib/payroll/pap";
 
@@ -202,7 +203,7 @@ describe("Reguläre Beschäftigung", () => {
     expect(r.tax.jre4).toBe(55000 + 5500 + 5500);
   });
 
-  it("Märzklausel wird als nicht implementiert blockiert", () => {
+  it("Märzklausel ohne Vorjahreswerte wird blockiert", () => {
     const r = calculatePayroll(regularInput({ month: 2, items: [wt("200", { amount: 5500 }), wt("420", { amount: 20000 })], ytd: { ...EMPTY_YTD, months: 1, svDays: 30, kvGross: 5500, rvGross: 5500, taxLaufend: 5500 } }));
     expect(r.issues.some((i) => i.code === "MAERZKLAUSEL" && i.level === "BLOCKING")).toBe(true);
   });
@@ -345,5 +346,126 @@ describe("Automatische Positionen", () => {
       catalog,
     });
     expect(res.items.find((i) => i.code === "110")?.rate).toBe(22.5);
+  });
+});
+
+describe("Privat Kranken-/Pflegeversicherte", () => {
+  const pkvInput = (premiums: { kv: number; pv: number; basis?: number }, salary = 6500) =>
+    regularInput({
+      items: [wt("200", { amount: salary })],
+      sv: { ...regularInput().sv, kvKey: "0", pvKey: "0", privateKvPremium: premiums.kv, privatePvPremium: premiums.pv, privateBasisPremium: premiums.basis ?? null },
+    });
+
+  it("AG-Zuschuss: halber Beitrag bzw. Höchstbetrag, steuer- und SV-frei; Lohnsteuer mit PKPV/PKPVAGZ", () => {
+    const r = calculatePayroll(pkvInput({ kv: 700, pv: 150, basis: 800 }));
+    expect(r.issues.some((i) => i.level === "BLOCKING")).toBe(false);
+    expect(r.sv.privateInsurance).toMatchObject({ kvSubsidy: 350, pvSubsidy: 75, basisPremium: 800 });
+    expect(r.lines.find((l) => l.code === "450")?.taxFree).toBe(350);
+    expect(r.lines.find((l) => l.code === "451")?.svFree).toBe(75);
+    expect(r.totals.grossTotal).toBe(6925);
+    expect(r.totals.taxLaufend).toBe(6500);
+    expect(r.sv.kv.employee).toBe(0);
+    expect(r.sv.pv.employee).toBe(0);
+    expect(r.sv.rv.employee).toBe(604.5);
+    expect(r.sv.av.employee).toBe(84.5);
+    const lst = calculateLohnsteuer({ year: 2026, lzz: 2, re4: 6500, taxClass: 1, childAllowances: 0, church: false, kvAdditionalRate: 2.9, pkv: 1, pkpv: 800, pkpvagz: 425, pvSaxony: false, pvChildless: false, pvReductionChildren: 0, krv: 0, alv: 0 });
+    expect(r.tax.incomeTax).toBe(lst.lst);
+    expect(r.net.payout).toBeCloseTo(6925 - lst.lst - lst.soli - 689, 2);
+  });
+
+  it("Zuschuss begrenzt auf den AG-Anteil bei Versicherungspflicht (BBG)", () => {
+    const r = calculatePayroll(pkvInput({ kv: 1200, pv: 300, basis: 1300 }));
+    expect(r.sv.privateInsurance?.kvSubsidy).toBe(508.59); // 5.812,50 × 8,75 %
+    expect(r.sv.privateInsurance?.pvSubsidy).toBe(104.63); // 5.812,50 × 1,8 %
+  });
+
+  it("fehlender Basisbeitrag → Warnung, fehlende Beiträge → blockiert", () => {
+    expect(calculatePayroll(pkvInput({ kv: 700, pv: 150 })).issues.find((i) => i.code === "PKV_BASIS")?.level).toBe("WARNING");
+    const none = calculatePayroll(regularInput({ sv: { ...regularInput().sv, kvKey: "0", pvKey: "0" } }));
+    expect(none.issues.find((i) => i.code === "PKV")?.level).toBe("BLOCKING");
+  });
+});
+
+describe("Kurzfristige Beschäftigung (PGR 110)", () => {
+  const stInput = (overrides: Partial<PayrollInput> = {}) =>
+    regularInput({
+      month: 7,
+      employee: { birthDate: "2001-05-01", entryDate: "2026-07-01", exitDate: "2026-08-31" },
+      employment: { employmentType: "KURZFRISTIG", payType: "HOURLY", hourlyWage: 15 },
+      sv: { ...regularInput().sv, kvKey: "0", rvKey: "0", avKey: "0", pvKey: "0", personGroup: "110", kvAdditionalRate: 0 },
+      items: [wt("100", { quantity: 80, rate: 15 })],
+      ...overrides,
+    });
+
+  it("versicherungsfrei, Umlagen an die Minijob-Zentrale, Lohnsteuer nach ELStAM", () => {
+    const r = calculatePayroll(stInput());
+    expect(r.regime).toBe("SHORT_TERM");
+    expect(r.sv.employeeTotal).toBe(0);
+    expect(r.sv.employerTotal).toBe(0);
+    expect(r.employer.u1).toBe(9.6);
+    expect(r.employer.u2).toBe(2.64);
+    expect(r.employer.insolvency).toBe(1.8);
+    const lst = calculateLohnsteuer({ year: 2026, lzz: 2, re4: 1200, taxClass: 1, childAllowances: 0, church: false, kvAdditionalRate: 2.9, pkv: 0, pvSaxony: false, pvChildless: false, pvReductionChildren: 0, krv: 1, alv: 1 });
+    expect(r.tax.incomeTax).toBe(lst.lst);
+    expect(r.issues.some((i) => i.level === "BLOCKING")).toBe(false);
+  });
+
+  it("Pauschsteuer 25 % trägt der Arbeitgeber; Stundenlohn über 19 € blockiert", () => {
+    const flat = calculatePayroll(stInput({ tax: { ...regularInput().tax, shortTermFlatTax: true } }));
+    expect(flat.taxMethod).toBe("SHORT_TERM_FLAT");
+    expect(flat.employer.flatTaxShortTerm).toBe(300);
+    expect(flat.employer.flatSoli).toBe(16.5);
+    expect(flat.employer.flatChurchTax).toBe(21);
+    expect(flat.net.payout).toBe(1200);
+    expect(flat.issues.find((i) => i.code === "SHORT_TERM_FLAT_CONDITIONS")?.level).toBe("WARNING");
+    const tooHigh = calculatePayroll(stInput({ employment: { employmentType: "KURZFRISTIG", payType: "HOURLY", hourlyWage: 20 }, items: [wt("100", { quantity: 50, rate: 20 })], tax: { ...regularInput().tax, shortTermFlatTax: true } }));
+    expect(tooHigh.issues.find((i) => i.code === "SHORT_TERM_FLAT_HOURLY")?.level).toBe("BLOCKING");
+  });
+
+  it("Befristung prüfen, U1 entfällt bei höchstens 4 Wochen", () => {
+    const noEnd = calculatePayroll(stInput({ employee: { birthDate: "2001-05-01", entryDate: "2026-07-01", exitDate: null } }));
+    expect(noEnd.issues.find((i) => i.code === "SHORT_TERM_NO_END")?.level).toBe("WARNING");
+    const long = calculatePayroll(stInput({ employee: { birthDate: "2001-05-01", entryDate: "2026-07-01", exitDate: "2026-11-15" } }));
+    expect(long.issues.find((i) => i.code === "SHORT_TERM_DURATION")?.level).toBe("WARNING");
+    const short = calculatePayroll(stInput({ employee: { birthDate: "2001-05-01", entryDate: "2026-07-01", exitDate: "2026-07-20" } }));
+    expect(short.employer.u1).toBe(0);
+  });
+});
+
+describe("Märzklausel", () => {
+  const ytdFeb = { ...EMPTY_YTD, months: 1, svDays: 30, kvGross: 5812.5, rvGross: 6000, taxLaufend: 6000 };
+  const marchInput = (previousYear: PayrollInput["previousYear"]) =>
+    regularInput({
+      month: 2,
+      employee: { birthDate: "1990-06-15", entryDate: "2025-01-01" },
+      items: [wt("200", { amount: 6000 }), wt("420", { amount: 5000 })],
+      ytd: ytdFeb,
+      previousYear,
+    });
+
+  it("ordnet die Einmalzahlung dem Vorjahr zu und rechnet mit Vorjahressätzen", () => {
+    const prevYtd = { ...EMPTY_YTD, months: 12, svDays: 360, kvGross: 60000, rvGross: 60000, taxLaufend: 60000 };
+    const r = calculatePayroll(marchInput({ params: PARAMS_2025, ytd: prevYtd, kvAdditionalRate: 2.5 }));
+    expect(r.issues.some((i) => i.code === "MAERZKLAUSEL")).toBe(false);
+    expect(r.issues.some((i) => i.code === "MAERZKLAUSEL_APPLIED")).toBe(true);
+    expect(r.sv.oneTimePayment).toMatchObject({ amount: 5000, kv: 5000, rv: 5000, assignedToPreviousYear: true });
+    // laufend 2026: KV 5.812,50 × 8,75 % = 508,59; Einmalzahlung 2025: 5.000 × 8,55 % = 427,50
+    expect(r.sv.kv.employee).toBe(936.09);
+    expect(r.sv.kv.gross).toBe(5812.5); // Vorjahresanteil zählt nicht zum SV-Brutto 2026
+    expect(r.sv.rv.employee).toBe(558 + 465);
+    expect(r.sv.pv.employee).toBe(139.5 + 120); // 2,4 % (kinderlos) auf 5.812,50 bzw. 5.000
+    expect(r.ytdAfter.kvGross).toBe(5812.5 * 2);
+  });
+
+  it("Vorjahresraum begrenzt die beitragspflichtige Einmalzahlung", () => {
+    const prevYtd = { ...EMPTY_YTD, months: 12, svDays: 360, kvGross: 64000, rvGross: 94000, taxLaufend: 94000 };
+    const r = calculatePayroll(marchInput({ params: PARAMS_2025, ytd: prevYtd, kvAdditionalRate: 2.5 }));
+    expect(r.sv.oneTimePayment?.kv).toBe(2150); // 66.150 − 64.000
+    expect(r.sv.oneTimePayment?.rv).toBe(2600); // 96.600 − 94.000
+  });
+
+  it("ohne vollständige Vorjahreswerte blockiert", () => {
+    const r = calculatePayroll(marchInput({ params: PARAMS_2025, ytd: { ...EMPTY_YTD, months: 4, complete: false }, kvAdditionalRate: 2.5 }));
+    expect(r.issues.find((i) => i.code === "MAERZKLAUSEL")?.level).toBe("BLOCKING");
   });
 });

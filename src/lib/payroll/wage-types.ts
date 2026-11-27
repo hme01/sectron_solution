@@ -75,6 +75,8 @@ export const SYSTEM_WAGE_CODES = {
   SICK_PAY: "130",
   SALARY: "200",
   SUNDAY: "300",
+  PKV_SUBSIDY: "450",
+  PPV_SUBSIDY: "451",
   HOLIDAY: "310",
   NIGHT: "320",
 } as const;
@@ -96,6 +98,8 @@ export const DEFAULT_WAGE_TYPES: WageTypeDef[] = [
   { code: "410", name: "Urlaubsgeld", category: "SONDERZAHLUNG", unit: "EUR", taxTreatment: "SONSTIGER_BEZUG", svTreatment: "EINMALIG", sortOrder: 51 },
   { code: "420", name: "Prämie / Bonus", category: "BONUS", unit: "EUR", taxTreatment: "SONSTIGER_BEZUG", svTreatment: "EINMALIG", sortOrder: 52 },
   { code: "430", name: "Provision (laufend)", category: "PROVISION", unit: "EUR", taxTreatment: "LAUFEND", svTreatment: "LAUFEND", sortOrder: 53 },
+  { code: "450", name: "AG-Zuschuss Krankenversicherung", category: "SONSTIGES", unit: "EUR", taxTreatment: "STEUERFREI", svTreatment: "FREI", sortOrder: 56, description: "Automatisch bei privat Versicherten (§ 257 SGB V, § 3 Nr. 62 EStG)" },
+  { code: "451", name: "AG-Zuschuss Pflegeversicherung", category: "SONSTIGES", unit: "EUR", taxTreatment: "STEUERFREI", svTreatment: "FREI", sortOrder: 57, description: "Automatisch bei privat Versicherten (§ 61 SGB XI, § 3 Nr. 62 EStG)" },
   { code: "500", name: "Fahrtkostenzuschuss (pauschal 15 %)", category: "FAHRTKOSTEN", unit: "EUR", taxTreatment: "PAUSCHAL", svTreatment: "FREI", flatTaxRate: 15, sortOrder: 60, description: "§ 40 Abs. 2 Satz 2 EStG – max. Entfernungspauschale" },
   { code: "510", name: "Deutschlandticket / Jobticket (steuerfrei)", category: "FAHRTKOSTEN", unit: "EUR", taxTreatment: "STEUERFREI", svTreatment: "FREI", sortOrder: 61, description: "§ 3 Nr. 15 EStG – zusätzlich zum ohnehin geschuldeten Lohn" },
   { code: "600", name: "Sachbezug (50-€-Freigrenze)", category: "SACHBEZUG", unit: "EUR", taxTreatment: "FREIGRENZE_50", svTreatment: "FREIGRENZE_50", sortOrder: 70, description: "z. B. Gutscheine/Tankkarte – Freigrenze 50 € monatlich" },

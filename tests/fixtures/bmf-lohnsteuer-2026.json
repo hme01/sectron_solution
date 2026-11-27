@@ -2834,6 +2834,213 @@
     },
     {
       "year": 2026,
+      "label": "PKV 6500 €, Basis 850 €, AG-Zuschuss 425 € StKl 1",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 1,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 650000,
+        "PKPV": 85000,
+        "PKPVAGZ": 42500
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 132966,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "PKV 6500 €, Basis 850 €, AG-Zuschuss 0 € StKl 1",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 1,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 650000,
+        "PKPV": 85000,
+        "PKPVAGZ": 0
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 116300,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "PKV 9000 €, Basis 1200 €, AG-Zuschuss 600 € StKl 3",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 1,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 3,
+        "RE4": 900000,
+        "PKPV": 120000,
+        "PKPVAGZ": 60000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 147533,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "PKV 4800 €, Basis 400 €, AG-Zuschuss 200 € StKl 4",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 1,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 4,
+        "RE4": 480000,
+        "PKPV": 40000,
+        "PKPVAGZ": 20000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 83766,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "PKV 7000 €, Basis 950 €, AG-Zuschuss 475 € StKl 6",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 1,
+        "KRV": 0,
+        "ALV": 0,
+        "af": 0,
+        "f": 1,
+        "STKL": 6,
+        "RE4": 700000,
+        "PKPV": 95000,
+        "PKPVAGZ": 47500
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 231433,
+        "SOLZLZZ": 7360,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "kurzfristig: KRV=1 ALV=1 PKV=1 PKPV=0, 2.400 €",
+      "params": {
+        "LZZ": 2,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 1,
+        "KRV": 1,
+        "ALV": 1,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 240000,
+        "PKPV": 0
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 29433,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
+      "label": "kurzfristig Tageslohn 120 €, KRV=1 ALV=1",
+      "params": {
+        "LZZ": 4,
+        "R": 0,
+        "ZKF": 0,
+        "KVZ": "2.90",
+        "PVS": 0,
+        "PVZ": 0,
+        "PVA": 0,
+        "PKV": 0,
+        "KRV": 1,
+        "ALV": 1,
+        "af": 0,
+        "f": 1,
+        "STKL": 1,
+        "RE4": 12000
+      },
+      "expected": {
+        "BK": 0,
+        "BKS": 0,
+        "LSTLZZ": 1786,
+        "SOLZLZZ": 0,
+        "SOLZS": 0,
+        "STS": 0
+      }
+    },
+    {
+      "year": 2026,
       "label": "Sonstiger Bezug 3000 € bei JRE4 30000 € StKl 1",
       "params": {
         "LZZ": 2,

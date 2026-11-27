@@ -13,6 +13,7 @@ export const PARAMS_2025: LegalParameters = {
   ],
   reviewNotes: [
     "Umlagesätze der Minijob-Zentrale (U1/U2) und Insolvenzgeldumlage bitte gegen die aktuelle Veröffentlichung prüfen.",
+    "Kurzfristige Beschäftigung, Pauschsteuer 25 % (§ 40a Abs. 1 EStG): Grenzen 150 €/Arbeitstag und 19 €/Stunde bitte prüfen.",
   ],
   minimumWage: 12.82,
   sv: {
@@ -42,6 +43,15 @@ export const PARAMS_2025: LegalParameters = {
     flatTaxRate: 2,
     u1Rate: 0.8,
     u2Rate: 0.22,
+  },
+  shortTerm: {
+    maxMonths: 3,
+    maxWorkingDays: 70,
+    flatTaxRate: 25,
+    flatTaxMaxConsecutiveDays: 18,
+    flatTaxMaxDailyWage: 150,
+    flatTaxMaxHourlyWage: 19,
+    u1MinDays: 29,
   },
   midijob: {
     upperLimitMonth: 2000,

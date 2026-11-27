@@ -16,6 +16,7 @@ export const PARAMS_2026: LegalParameters = {
   reviewNotes: [
     "Umlagesätze der Minijob-Zentrale (U1 0,8 % / U2 0,22 %) und Insolvenzgeldumlage (0,15 %) bitte gegen die aktuelle Veröffentlichung prüfen.",
     "Pauschal-Kirchensteuersätze (vereinfachtes Verfahren) bitte gegen die Erlasse des Bundeslandes prüfen.",
+    "Kurzfristige Beschäftigung, Pauschsteuer 25 % (§ 40a Abs. 1 EStG): Grenzen 150 €/Arbeitstag und 19 €/Stunde bitte prüfen.",
   ],
   minimumWage: 13.9,
   sv: {
@@ -45,6 +46,15 @@ export const PARAMS_2026: LegalParameters = {
     flatTaxRate: 2,
     u1Rate: 0.8,
     u2Rate: 0.22,
+  },
+  shortTerm: {
+    maxMonths: 3,
+    maxWorkingDays: 70,
+    flatTaxRate: 25,
+    flatTaxMaxConsecutiveDays: 18,
+    flatTaxMaxDailyWage: 150,
+    flatTaxMaxHourlyWage: 19,
+    u1MinDays: 29,
   },
   midijob: {
     upperLimitMonth: 2000,

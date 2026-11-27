@@ -79,7 +79,7 @@ export function ResultView({ result: r }: { result: PayrollResult }) {
           <CardTitle>Brutto-Bezüge</CardTitle>
           <CardDescription>
             {r.period.partial ? `Teilmonat ${r.period.from} bis ${r.period.to} · ` : ""}{r.period.svDays} SV-Tage · {r.period.taxDays} Steuertage ·{" "}
-            {r.regime === "MINIJOB" ? "Minijob" : r.regime === "MIDIJOB" ? "Midijob (Übergangsbereich)" : "regulär"}
+            {r.regime === "MINIJOB" ? "Minijob" : r.regime === "MIDIJOB" ? "Midijob (Übergangsbereich)" : r.regime === "SHORT_TERM" ? "kurzfristige Beschäftigung" : "regulär"}
           </CardDescription>
         </CardHeader>
         <Table>
@@ -112,7 +112,7 @@ export function ResultView({ result: r }: { result: PayrollResult }) {
 
       <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
         <Card>
-          <CardHeader><CardTitle>Steuer</CardTitle><CardDescription>{r.taxMethod === "MINIJOB_FLAT" ? "Pauschsteuer 2 % (Arbeitgeber)" : `StKl ${ROMAN[r.tax.taxClass]}, ZKF ${formatNumber(r.tax.childAllowances, 1)}, KiSt ${r.tax.churchRate ? r.tax.churchRate + " %" : "–"}`}</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Steuer</CardTitle><CardDescription>{r.taxMethod === "MINIJOB_FLAT" ? "Pauschsteuer 2 % (Arbeitgeber)" : r.taxMethod === "SHORT_TERM_FLAT" ? "Pauschsteuer 25 % (Arbeitgeber)" : `StKl ${ROMAN[r.tax.taxClass]}, ZKF ${formatNumber(r.tax.childAllowances, 1)}, KiSt ${r.tax.churchRate ? r.tax.churchRate + " %" : "–"}`}</CardDescription></CardHeader>
           <CardContent>
             <Row label="Steuer-Brutto laufend" value={formatEuro(r.totals.taxLaufend)} />
             {r.totals.taxSonstig > 0 && <Row label="Steuer-Brutto sonstige Bezüge" value={formatEuro(r.totals.taxSonstig)} />}
@@ -157,6 +157,7 @@ export function ResultView({ result: r }: { result: PayrollResult }) {
             <Row label="Umlage U1 / U2" value={`${formatEuro(r.employer.u1)} / ${formatEuro(r.employer.u2)}`} />
             <Row label="Insolvenzgeldumlage" value={formatEuro(r.employer.insolvency)} />
             {r.employer.flatTaxMinijob > 0 && <Row label="Pauschsteuer Minijob" value={formatEuro(r.employer.flatTaxMinijob)} />}
+            {(r.employer.flatTaxShortTerm ?? 0) > 0 && <Row label="Pauschsteuer kurzfristig (25 %)" value={formatEuro(r.employer.flatTaxShortTerm)} />}
             {r.employer.flatTaxOther > 0 && <Row label="Pauschale LSt/Soli/KiSt" value={formatEuro(r.employer.flatTaxOther + r.employer.flatSoli + r.employer.flatChurchTax)} />}
             <Row label="Gesamtkosten Arbeitgeber" value={formatEuro(r.employer.totalCost)} strong />
           </CardContent>

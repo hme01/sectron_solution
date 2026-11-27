@@ -182,7 +182,7 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
               ) : can(user, "employees.tax.edit") ? (
                 <ActionForm action={act("tax")} className="grid gap-6">
                   <input type="hidden" name="version" value={e.version} />
-                  <TaxFields d={e.tax ?? {}} isMinijob={isMinijob} companyState={company.federalState} />
+                  <TaxFields d={e.tax ?? {}} isMinijob={isMinijob} isShortTerm={type === "KURZFRISTIG"} companyState={company.federalState} />
                   <div><SubmitButton>Speichern</SubmitButton></div>
                 </ActionForm>
               ) : (

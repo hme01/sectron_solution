@@ -16,7 +16,7 @@
 import { calculateLohnsteuer, supportedTaxYears, type PapResult } from "../pap";
 import { d, floor2, max, min, num, pct, round2, sum, type Dec } from "../money";
 import { contributionGroupKey } from "../sv-keys";
-import type { FederalState } from "../params/types";
+import type { FederalState, LegalParameters } from "../params/types";
 import {
   ENGINE_VERSION,
   type Contribution,
@@ -87,26 +87,36 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   if (partial) explain.push(`Teilmonat ${iso(from)} bis ${iso(to)}: ${employedDays} Kalendertage, ${svDays} SV-Tage, Lohnsteuer nach Tagestabelle.`);
 
   // ------------------------------------------------------------------ Regime
-  const isMinijob = employment.employmentType === "MINIJOB" || sv.personGroup === "109" || sv.kvKey === "6" || sv.rvKey === "5";
-  const isMidijob = !isMinijob && (sv.midijob || employment.employmentType === "MIDIJOB");
-  let regime: PayrollResult["regime"] = isMinijob ? "MINIJOB" : isMidijob ? "MIDIJOB" : "REGULAR";
+  const isShortTerm = sv.personGroup === "110" || employment.employmentType === "KURZFRISTIG";
+  const isMinijob = !isShortTerm && (employment.employmentType === "MINIJOB" || sv.personGroup === "109" || sv.kvKey === "6" || sv.rvKey === "5");
+  const isMidijob = !isMinijob && !isShortTerm && (sv.midijob || employment.employmentType === "MIDIJOB");
+  let regime: PayrollResult["regime"] = isShortTerm ? "SHORT_TERM" : isMinijob ? "MINIJOB" : isMidijob ? "MIDIJOB" : "REGULAR";
+  const kvPremium = d(sv.privateKvPremium ?? 0);
+  const pvPremium = d(sv.privatePvPremium ?? 0);
+  const isPrivateInsured = !isMinijob && !isShortTerm && sv.kvKey === "0" && sv.pvKey === "0" && (kvPremium.gt(0) || pvPremium.gt(0));
 
   // Unterstützte Beitragsgruppen prüfen
-  const supported = {
-    kv: isMinijob ? ["0", "6"] : ["0", "1", "3", "9"],
-    rv: isMinijob ? ["1", "5"] : ["0", "1", "3"],
-    av: isMinijob ? ["0"] : ["0", "1", "2"],
-    pv: isMinijob ? ["0"] : ["0", "1"],
-  };
+  const supported = isShortTerm
+    ? { kv: ["0"], rv: ["0"], av: ["0"], pv: ["0"] }
+    : {
+        kv: isMinijob ? ["0", "6"] : ["0", "1", "3", "9"],
+        rv: isMinijob ? ["1", "5"] : ["0", "1", "3"],
+        av: isMinijob ? ["0"] : ["0", "1", "2"],
+        pv: isMinijob ? ["0"] : ["0", "1"],
+      };
   for (const [branch, key] of [["kv", sv.kvKey], ["rv", sv.rvKey], ["av", sv.avKey], ["pv", sv.pvKey]] as const) {
     if (!supported[branch].includes(key)) {
-      block("SV_KEY", `Beitragsgruppe ${branch.toUpperCase()} = ${key} wird ${isMinijob ? "bei Minijobs " : ""}nicht unterstützt.`);
+      block("SV_KEY", isShortTerm
+        ? `Kurzfristig Beschäftigte sind versicherungsfrei – Beitragsgruppe 0000 erwartet (${branch.toUpperCase()} = ${key}).`
+        : `Beitragsgruppe ${branch.toUpperCase()} = ${key} wird ${isMinijob ? "bei Minijobs " : ""}nicht unterstützt.`);
     }
   }
-  if (!isMinijob && sv.kvKey === "0" && sv.pvKey === "0" && employment.employmentType !== "WERKSTUDENT" && sv.personGroup !== "106") {
-    block("PKV", "Privat krankenversicherte Arbeitnehmer (Beitragszuschuss § 257 SGB V, PAP-Eingaben PKV/PKPV) sind noch nicht implementiert.");
+  if (!isMinijob && !isShortTerm && !isPrivateInsured && sv.kvKey === "0" && sv.pvKey === "0" && employment.employmentType !== "WERKSTUDENT" && sv.personGroup !== "106") {
+    block("PKV", "KV/PV-Beitragsgruppe 0: Für privat Versicherte bitte die Monatsbeiträge zur privaten Kranken- und Pflegeversicherung in der Personalakte hinterlegen (sonst Beitragsgruppen prüfen).");
   }
-  if (sv.personGroup === "110") block("SHORT_TERM", "Kurzfristige Beschäftigung (PGR 110) ist noch nicht implementiert.");
+  if (isPrivateInsured && !(sv.privateBasisPremium && sv.privateBasisPremium > 0)) {
+    warn("PKV_BASIS", "Beitrag zur Basiskranken-/Pflegepflichtversicherung (laut Bescheinigung/ELStAM) fehlt – für die Lohnsteuer werden die vollen PKV/PPV-Beiträge angesetzt.");
+  }
   if (isMinijob && !tax.minijobFlatTax) {
     block("MINIJOB_INDIVIDUAL_TAX", "Minijob mit individueller Besteuerung nach ELStAM ist noch nicht implementiert (nur Pauschsteuer 2 %).");
   }
@@ -144,6 +154,8 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       rate: item.rate ?? null,
       percent: item.percent ?? null,
       amount: amount.toNumber(),
+      taxTreatment: item.taxTreatment,
+      svTreatment: item.svTreatment,
       taxFlag: "",
       svFlag: "",
       taxLaufend: 0,
@@ -258,6 +270,8 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
         rate: f.item.rate ?? null,
         percent: f.item.percent ?? null,
         amount: f.amount.toNumber(),
+        taxTreatment: f.item.taxTreatment,
+        svTreatment: f.item.svTreatment,
         taxFlag: exempt ? "F" : "L",
         svFlag: exempt ? "F" : "L",
         taxLaufend: exempt ? 0 : f.amount.toNumber(),
@@ -277,6 +291,34 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
         ? `Sachbezüge mit Freigrenze: ${total.toFixed(2)} € ≤ ${P.tax.benefitInKindExemptionMonth} € → steuer- und beitragsfrei.`
         : `Sachbezüge mit Freigrenze: ${total.toFixed(2)} € > ${P.tax.benefitInKindExemptionMonth} € → Freigrenze überschritten, voll steuer- und beitragspflichtig.`,
     );
+  }
+
+  // Arbeitgeberzuschuss zur privaten Kranken-/Pflegeversicherung (§ 257 SGB V, § 61 SGB XI; steuerfrei § 3 Nr. 62 EStG)
+  let privateInsurance: PayrollResult["sv"]["privateInsurance"] = null;
+  let pkvSubsidyMonthly = d(0);
+  if (isPrivateInsured) {
+    const saxonyPv = (tax.federalState as FederalState) === "SN";
+    const svDaysPkv = employedDays < calendarDays ? Math.min(employedDays, 30) : 30;
+    const share = d(svDaysPkv).div(30);
+    const kvBase = min(sum(lines.map((l) => l.svLaufend)), d(P.sv.bbgKvPvMonth).times(share));
+    const kvCap = round2(pct(kvBase, P.sv.kvGeneralRate / 2 + P.sv.kvAverageAdditionalRate / 2));
+    const pvCap = round2(pct(kvBase, saxonyPv ? P.sv.pvEmployerRateSaxony : P.sv.pvEmployerRate));
+    const kvSubsidy = min(kvCap, round2(kvPremium.div(2).times(share)));
+    const pvSubsidy = min(pvCap, round2(pvPremium.div(2).times(share)));
+    // Für die Lohnsteuer (PKPVAGZ) ist der Zuschuss als Monatsbetrag anzugeben
+    const kvBaseFull = min(sum(lines.map((l) => l.svLaufend)).div(share), P.sv.bbgKvPvMonth);
+    pkvSubsidyMonthly = min(round2(pct(kvBaseFull, P.sv.kvGeneralRate / 2 + P.sv.kvAverageAdditionalRate / 2)), round2(kvPremium.div(2)))
+      .plus(min(round2(pct(kvBaseFull, saxonyPv ? P.sv.pvEmployerRateSaxony : P.sv.pvEmployerRate)), round2(pvPremium.div(2))));
+    const basis = d(sv.privateBasisPremium && sv.privateBasisPremium > 0 ? sv.privateBasisPremium : kvPremium.plus(pvPremium));
+    privateInsurance = { kvPremium: num(kvPremium), pvPremium: num(pvPremium), kvSubsidy: num(kvSubsidy), pvSubsidy: num(pvSubsidy), basisPremium: num(basis) };
+    const subsidyLine = (code: string, name: string, amount: Dec): ResultLine => ({
+      code, name, category: "SONSTIGES", unit: "EUR", quantity: null, rate: null, percent: null, amount: num(amount),
+      taxTreatment: "STEUERFREI", svTreatment: "FREI", taxFlag: "F", svFlag: "F", taxLaufend: 0, taxSonstig: 0, taxFree: num(amount), taxFlat: 0,
+      svLaufend: 0, svEinmal: 0, svFree: num(amount), inGross: true, isAutomatic: true,
+    });
+    if (kvSubsidy.gt(0)) lines.push(subsidyLine("450", "AG-Zuschuss Krankenversicherung", kvSubsidy));
+    if (pvSubsidy.gt(0)) lines.push(subsidyLine("451", "AG-Zuschuss Pflegeversicherung", pvSubsidy));
+    explain.push(`Private KV/PV: Zuschuss KV ${kvSubsidy.toFixed(2)} € (max. ${kvCap.toFixed(2)} € bzw. ½ Beitrag), PV ${pvSubsidy.toFixed(2)} € (max. ${pvCap.toFixed(2)} €) – steuer- und beitragsfrei.`);
   }
 
   const inGross = lines.filter((l) => l.inGross);
@@ -312,8 +354,9 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   const pv = zeroContribution();
   let midijobInfo: PayrollResult["sv"]["midijob"] = null;
   let oneTime: PayrollResult["sv"]["oneTimePayment"] = null;
-  let u1 = d(0), u2 = d(0), insolvency = d(0), flatTaxMinijob = d(0);
+  let u1 = d(0), u2 = d(0), insolvency = d(0), flatTaxMinijob = d(0), flatTaxShortTerm = d(0);
   let insoBase = d(0);
+  let marchClause: { kvE: Dec; rvE: Dec; params: LegalParameters; zb: number } | null = null;
 
   const kvAddRate = sv.kvAdditionalRate;
   const kvRateFor = (key: string) => (key === "3" ? P.sv.kvReducedRate : P.sv.kvGeneralRate);
@@ -328,7 +371,22 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   const svBase = svLaufend.plus(svEinmal); // Entgelt für Minijob/Midijob-Prüfung
   const prorate = (monthly: number) => round2(d(monthly).times(svDays).div(30));
 
-  if (regime === "MINIJOB") {
+  if (regime === "SHORT_TERM") {
+    // Versicherungsfrei; Umlagen an die Minijob-Zentrale (U1 nur bei Beschäftigung > 4 Wochen)
+    const ST = P.shortTerm;
+    if (!exit) {
+      warn("SHORT_TERM_NO_END", `Kurzfristige Beschäftigung ohne Austrittsdatum: Die Befristung auf ${ST.maxMonths} Monate bzw. ${ST.maxWorkingDays} Arbeitstage im Kalenderjahr muss im Voraus feststehen.`);
+    } else {
+      const limitDate = new Date(Date.UTC(entry.getUTCFullYear(), entry.getUTCMonth() + ST.maxMonths, entry.getUTCDate() - 1));
+      if (exit > limitDate) warn("SHORT_TERM_DURATION", `Beschäftigungsdauer überschreitet ${ST.maxMonths} Monate – kurzfristige Beschäftigung prüfen (ggf. ${ST.maxWorkingDays}-Arbeitstage-Regel).`);
+    }
+    const durationDays = exit ? dayDiffInclusive(entry, exit) : Infinity;
+    if (company.u1Participation && durationDays >= ST.u1MinDays) u1 = round2(pct(svBase, P.minijob.u1Rate));
+    u2 = round2(pct(svBase, P.minijob.u2Rate));
+    insolvency = round2(pct(min(svBase, prorate(P.sv.bbgRvAvMonth)), P.sv.insolvencyRate));
+    explain.push(`Kurzfristige Beschäftigung: sozialversicherungsfrei; Umlagen U1${durationDays >= ST.u1MinDays ? "" : " (entfällt, ≤ 4 Wochen)"}/U2/Insolvenzgeld nach Sätzen der Minijob-Zentrale.`);
+    info("SHORT_TERM_CHECK", "Kurzfristige Beschäftigung: Vorbeschäftigungen im Kalenderjahr (Zeitgrenzen) und fehlende Berufsmäßigkeit sind zu prüfen und zu dokumentieren.");
+  } else if (regime === "MINIJOB") {
     const limit = prorate(P.minijob.limitMonth);
     if (svBase.gt(limit)) {
       warn("MINIJOB_LIMIT", `Entgelt ${svBase.toFixed(2)} € überschreitet die Geringfügigkeitsgrenze ${limit.toFixed(2)} € – nur bei gelegentlichem, unvorhersehbarem Überschreiten zulässig.`);
@@ -412,13 +470,29 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
         rvE = round2(min(svEinmal, roomRv));
         oneTime = { amount: num(svEinmal), kv: kvE.toNumber(), rv: rvE.toNumber(), av: rvE.toNumber(), pv: kvE.toNumber() };
         explain.push(`Einmalzahlung ${svEinmal.toFixed(2)} €: anteilige Jahres-BBG (${days} SV-Tage) – beitragspflichtig KV/PV ${kvE.toFixed(2)} €, RV/AV ${rvE.toFixed(2)} €.`);
-        if (month <= 3 && (kvE.lt(svEinmal) || rvE.lt(svEinmal)) && entry < new Date(Date.UTC(year, 0, 1))) {
-          block("MAERZKLAUSEL", "Einmalzahlung Januar–März überschreitet die anteilige Jahres-BBG: Märzklausel (Zuordnung zum Vorjahr) ist noch nicht implementiert.");
+        // Märzklausel (§ 23a Abs. 4 SGB IV): maßgeblich ist die KV-BBG, bei KV-Freiheit die RV-BBG
+        const kvInsured = ["1", "3", "9"].includes(sv.kvKey);
+        const decisiveExceeded = kvInsured ? kvE.lt(svEinmal) : ["1", "3"].includes(sv.rvKey) && rvE.lt(svEinmal);
+        if (month <= 3 && decisiveExceeded && entry < new Date(Date.UTC(year, 0, 1))) {
+          const prev = input.previousYear;
+          if (!prev || !prev.params || prev.ytd.months === 0 || !prev.ytd.complete) {
+            block("MAERZKLAUSEL", "Märzklausel: Die Einmalzahlung ist dem Vorjahr zuzuordnen, aber vollständige Vorjahreswerte (abgeschlossene Abrechnungen des Vorjahres in diesem Programm) bzw. Vorjahresparameter fehlen.");
+          } else {
+            const PP = prev.params;
+            const roomKvP = max(0, d(PP.sv.bbgKvPvMonth).times(prev.ytd.svDays).div(30).minus(prev.ytd.kvGross));
+            const roomRvP = max(0, d(PP.sv.bbgRvAvMonth).times(prev.ytd.svDays).div(30).minus(prev.ytd.rvGross));
+            marchClause = { kvE: round2(min(svEinmal, roomKvP)), rvE: round2(min(svEinmal, roomRvP)), params: PP, zb: prev.kvAdditionalRate ?? kvAddRate };
+            kvE = d(0);
+            rvE = d(0);
+            oneTime = { amount: num(svEinmal), kv: marchClause.kvE.toNumber(), rv: marchClause.rvE.toNumber(), av: marchClause.rvE.toNumber(), pv: marchClause.kvE.toNumber(), assignedToPreviousYear: true };
+            explain.push(`Märzklausel: Einmalzahlung ${svEinmal.toFixed(2)} € wird beitragsrechtlich dem Dezember ${year - 1} zugeordnet (anteilige Vorjahres-BBG, ${prev.ytd.svDays} SV-Tage): beitragspflichtig KV/PV ${marchClause.kvE.toFixed(2)} €, RV/AV ${marchClause.rvE.toFixed(2)} € mit Beitragssätzen ${year - 1}.`);
+            info("MAERZKLAUSEL_APPLIED", `Märzklausel angewendet – Beiträge der Einmalzahlung sind als Beiträge für Dezember ${year - 1} nachzuweisen (Beitragsnachweis Vorjahr).`);
+          }
         }
       }
       const kvGross = kvL.plus(kvE);
       const rvGross = rvL.plus(rvE);
-      insoBase = rvGross;
+      insoBase = rvGross.plus(marchClause ? marchClause.rvE : 0);
       const reg = (c: Contribution, base: Dec, anRate: number, agRate: number) => {
         c.gross = num(base);
         c.employee = num(pct(base, anRate));
@@ -435,6 +509,26 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       if (sv.avKey === "1") reg(av, rvGross, P.sv.avRate / 2, P.sv.avRate / 2);
       if (sv.avKey === "2") reg(av, rvGross, 0, P.sv.avRate / 2);
       if (sv.pvKey === "1") reg(pv, kvGross, pvEmployeeRate, pvEmployerRate);
+      if (marchClause) {
+        // Beiträge auf die Einmalzahlung mit den Sätzen des Vorjahres
+        const PP = marchClause.params;
+        const pvAgPrev = saxony ? PP.sv.pvEmployerRateSaxony : PP.sv.pvEmployerRate;
+        const age23Prev = age23.getUTCFullYear() < year - 1 || (age23.getUTCFullYear() === year - 1 && age23.getUTCMonth() + 1 < 12);
+        const pvAnPrev = PP.sv.pvRate - pvAgPrev + (sv.pvKey === "1" && sv.numberOfChildren === 0 && age23Prev ? PP.sv.pvChildlessSurcharge : 0) - pvReductionChildren * PP.sv.pvReductionPerChild;
+        const addTo = (c: Contribution, base: Dec, anRate: number, agRate: number) => {
+          c.employee = num(d(c.employee).plus(pct(base, anRate)));
+          c.employer = num(d(c.employer).plus(pct(base, agRate)));
+        };
+        if (["1", "3", "9"].includes(sv.kvKey)) {
+          const half = (sv.kvKey === "3" ? PP.sv.kvReducedRate : PP.sv.kvGeneralRate) / 2 + marchClause.zb / 2;
+          addTo(kv, round2(marchClause.kvE), half, half);
+        }
+        if (sv.rvKey === "1") addTo(rv, marchClause.rvE, PP.sv.rvRate / 2, PP.sv.rvRate / 2);
+        if (sv.rvKey === "3") addTo(rv, marchClause.rvE, 0, PP.sv.rvRate / 2);
+        if (sv.avKey === "1") addTo(av, marchClause.rvE, PP.sv.avRate / 2, PP.sv.avRate / 2);
+        if (sv.avKey === "2") addTo(av, marchClause.rvE, 0, PP.sv.avRate / 2);
+        if (sv.pvKey === "1") addTo(pv, marchClause.kvE, pvAnPrev, pvAgPrev);
+      }
       if (svLaufend.gt(bbgKv)) explain.push(`KV/PV-Entgelt auf Beitragsbemessungsgrenze ${bbgKv.toFixed(2)} € begrenzt.`);
       if (svLaufend.gt(bbgRv)) explain.push(`RV/AV-Entgelt auf Beitragsbemessungsgrenze ${bbgRv.toFixed(2)} € begrenzt.`);
     }
@@ -461,9 +555,22 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   let jre4: number | null = null;
   const church = tax.denomination !== "--" && tax.denomination !== "";
   const churchRate = church ? P.tax.churchRate[tax.federalState as FederalState] ?? 9 : 0;
-  const taxMethod: PayrollResult["taxMethod"] = isMinijob && tax.minijobFlatTax ? "MINIJOB_FLAT" : "INDIVIDUAL";
+  const taxMethod: PayrollResult["taxMethod"] =
+    isMinijob && tax.minijobFlatTax ? "MINIJOB_FLAT" : isShortTerm && tax.shortTermFlatTax ? "SHORT_TERM_FLAT" : "INDIVIDUAL";
+  let shortTermFlatSoli = d(0), shortTermFlatChurch = d(0);
 
-  if (taxMethod === "MINIJOB_FLAT") {
+  if (taxMethod === "SHORT_TERM_FLAT") {
+    const ST = P.shortTerm;
+    const flatBase = taxLaufend.plus(taxSonstig);
+    if (employment.payType === "HOURLY" && employment.hourlyWage && employment.hourlyWage > ST.flatTaxMaxHourlyWage) {
+      block("SHORT_TERM_FLAT_HOURLY", `Pauschsteuer 25 % unzulässig: Stundenlohn ${employment.hourlyWage.toFixed(2)} € übersteigt ${ST.flatTaxMaxHourlyWage.toFixed(2)} € (§ 40a Abs. 4 EStG). Bitte nach ELStAM besteuern.`);
+    }
+    warn("SHORT_TERM_FLAT_CONDITIONS", `Pauschsteuer 25 %: nur zulässig bei gelegentlicher Beschäftigung von höchstens ${ST.flatTaxMaxConsecutiveDays} zusammenhängenden Arbeitstagen und durchschnittlich höchstens ${ST.flatTaxMaxDailyWage} € je Arbeitstag (oder unvorhersehbar sofort erforderlicher Beschäftigung) – bitte bestätigen.`);
+    flatTaxShortTerm = floor2(pct(flatBase, ST.flatTaxRate));
+    shortTermFlatSoli = floor2(pct(flatTaxShortTerm, P.tax.soliRateFlat));
+    shortTermFlatChurch = floor2(pct(flatTaxShortTerm, P.tax.churchRateFlat[tax.federalState as FederalState] ?? 7));
+    explain.push(`Pauschale Lohnsteuer kurzfristige Beschäftigung ${ST.flatTaxRate} % von ${flatBase.toFixed(2)} € = ${flatTaxShortTerm.toFixed(2)} €, Soli ${shortTermFlatSoli.toFixed(2)} €, pauschale KiSt ${shortTermFlatChurch.toFixed(2)} € (trägt der Arbeitgeber).`);
+  } else if (taxMethod === "MINIJOB_FLAT") {
     const flatBase = taxLaufend.plus(taxSonstig);
     flatTaxMinijob = floor2(pct(flatBase, P.minijob.flatTaxRate));
     explain.push(`Einheitliche Pauschsteuer ${P.minijob.flatTaxRate} % (§ 40a Abs. 2 EStG) von ${flatBase.toFixed(2)} € = ${flatTaxMinijob.toFixed(2)} € (trägt der Arbeitgeber).`);
@@ -480,7 +587,9 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       childAllowances: tax.childAllowances,
       church,
       kvAdditionalRate: ["1", "3", "9"].includes(sv.kvKey) ? kvAddRate : P.sv.kvAverageAdditionalRate,
-      pkv: 0 as const,
+      pkv: (isPrivateInsured ? 1 : 0) as 0 | 1,
+      pkpv: privateInsurance?.basisPremium ?? 0,
+      pkpvagz: isPrivateInsured ? Math.min(num(pkvSubsidyMonthly), privateInsurance?.basisPremium ?? 0) : 0,
       pvSaxony: saxony,
       pvChildless: pvChildlessApplies,
       pvReductionChildren,
@@ -564,7 +673,9 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   if (payout.lt(0)) block("NEGATIVE_PAYOUT", "Der Auszahlungsbetrag ist negativ.");
   if (nonCash.gt(0)) explain.push(`Sachbezüge ${nonCash.toFixed(2)} € werden nicht ausgezahlt (Abzug vom Netto).`);
 
-  const additional = sum([u1, u2, insolvency, flatTaxMinijob, flatTaxOther, flatSoli, flatChurch]);
+  flatSoli = flatSoli.plus(shortTermFlatSoli);
+  flatChurch = flatChurch.plus(shortTermFlatChurch);
+  const additional = sum([u1, u2, insolvency, flatTaxMinijob, flatTaxShortTerm, flatTaxOther, flatSoli, flatChurch]);
   const totalCost = grossTotal.plus(svEmployer).plus(additional);
 
   // ------------------------------------------------------------------ Jahreswerte
@@ -581,7 +692,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
     incomeTax: num(d(ytd.incomeTax).plus(incomeTax).plus(incomeTaxOther)),
     solidarity: num(d(ytd.solidarity).plus(solidarity).plus(solidarityOther)),
     churchTax: num(d(ytd.churchTax).plus(churchTax).plus(churchTaxOther)),
-    flatTax: num(d(ytd.flatTax).plus(flatTaxMinijob).plus(flatTaxOther)),
+    flatTax: num(d(ytd.flatTax).plus(flatTaxMinijob).plus(flatTaxShortTerm).plus(flatTaxOther)),
     svEmployee: num(d(ytd.svEmployee).plus(svEmployee)),
     svEmployer: num(d(ytd.svEmployer).plus(svEmployer)),
     taxFree: num(d(ytd.taxFree).plus(taxFree)),
@@ -605,7 +716,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       taxLaufend: num(taxLaufend),
       taxSonstig: num(taxSonstig),
       taxFree: num(taxFree),
-      flatTaxedGross: num(taxMethod === "MINIJOB_FLAT" ? taxLaufend.plus(taxSonstig).plus(flatTaxedGross) : flatTaxedGross),
+      flatTaxedGross: num(taxMethod !== "INDIVIDUAL" ? taxLaufend.plus(taxSonstig).plus(flatTaxedGross) : flatTaxedGross),
       svLaufend: num(svLaufend),
       svEinmal: num(svEinmal),
       nonCashBenefits: num(nonCash),
@@ -642,6 +753,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       pvReductionChildren,
       midijob: midijobInfo,
       oneTimePayment: oneTime,
+      privateInsurance,
     },
     employer: {
       svEmployer: num(svEmployer),
@@ -649,6 +761,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       u2: num(u2),
       insolvency: num(insolvency),
       flatTaxMinijob: num(flatTaxMinijob),
+      flatTaxShortTerm: num(flatTaxShortTerm),
       flatTaxOther: num(flatTaxOther),
       flatSoli: num(flatSoli),
       flatChurchTax: num(flatChurch),

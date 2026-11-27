@@ -21,11 +21,12 @@ den Tests und der PDF-Erzeugung genutzt – es gibt keine doppelte Berechnungslo
 - `scripts/pap/generate-pap.ts` übersetzt den Pseudocode **1:1** nach TypeScript
   (`src/lib/payroll/pap/generated/`). Die Java-BigDecimal-Arithmetik wird durch
   `src/lib/payroll/pap/bigdecimal.ts` exakt nachgebildet.
-- **Validierung 2026:** 106 Prüffälle der externen Prüfschnittstelle des BMF-Lohnsteuerrechners
+- **Validierung 2026:** 113 Prüffälle der externen Prüfschnittstelle des BMF-Lohnsteuerrechners
   (`tests/fixtures/bmf-lohnsteuer-2026.json`, Abruf mit `npm run pap:fetch-testcases`) – alle Steuerklassen,
   Lohnhöhen von 603 € bis 30.000 €, Kinderfreibeträge, Kirchensteuer-Bemessungsgrundlage, Soli, PV-Merkmale
   (kinderlos, Sachsen, Abschläge), KV-Zusatzbeitrag, RV-/AV-Freiheit, Freibetrag, Hinzurechnung, Faktorverfahren,
-  Tageslohnsteuer und sonstige Bezüge. **Alle 106 Fälle stimmen centgenau überein.**
+  Tageslohnsteuer, sonstige Bezüge, **privat Versicherte (PKPV/PKPVAGZ)** und Beschäftigte ohne RV/AV-Pflicht.
+  **Alle 113 Fälle stimmen centgenau überein.**
 - 2025: aus dem amtlichen XML generiert; der öffentliche Prüfzugang des BMF für 2025 ist nicht mehr aktiv,
   daher **nicht** gegen BMF-Prüffälle validiert.
 - Kirchensteuer: 8 % (BY, BW) bzw. 9 % der PAP-Bemessungsgrundlage (Kinderfreibeträge berücksichtigt),
@@ -52,6 +53,9 @@ oder in der Oberfläche unter *Einstellungen → Jahresparameter* eine neue Vers
 | Minijob (gewerblich) | AG pauschal KV 13 %, RV 15 %; AN-Aufstockung RV (18,6 % − 15 %, Mindestbemessung 175 €); einheitliche Pauschsteuer 2 % (abgerundet); U1/U2/Insolvenzgeldumlage nach Sätzen der Minijob-Zentrale |
 | Midijob | § 20 Abs. 2a SGB IV: BE gesamt mit Faktor F, BE Arbeitnehmer; Gesamtbeitrag aus BE, AN-Anteil aus BE_AN, AG trägt die Differenz |
 | Umlagen | U1 (nur bei Teilnahme), U2 aus Krankenkassen-Stammdaten, Insolvenzgeldumlage 0,15 % |
+| Privat Versicherte | Beitragsgruppen KV/PV 0 + Monatsbeiträge PKV/PPV: AG-Zuschuss = halber Beitrag, höchstens AG-Anteil bei Versicherungspflicht (KV 7,3 % + ½ durchschn. Zusatzbeitrag, PV 1,8 % bzw. 1,3 % Sachsen, auf Entgelt bis BBG); steuerfrei (§ 3 Nr. 62 EStG) und beitragsfrei als Lohnart 450/451; Lohnsteuer mit Basisbeitrag (PKPV) abzüglich Zuschuss (PKPVAGZ) |
+| Kurzfristige Beschäftigung | Personengruppe 110, BGRS 0000: versicherungsfrei; U1 (nur bei > 4 Wochen), U2 und Insolvenzgeldumlage nach Sätzen der Minijob-Zentrale; Lohnsteuer nach ELStAM (ohne RV/AV-Teil der Vorsorgepauschale) oder pauschal 25 % + Soli + pauschale KiSt (§ 40a Abs. 1 EStG) |
+| Märzklausel | Einmalzahlung Jan–März über der anteiligen Jahres-BBG (maßgeblich KV, sonst RV) → Zuordnung zum Dezember des Vorjahres: beitragspflichtig bis zur anteiligen Vorjahres-BBG, Sätze und Zusatzbeitrag des Vorjahres; Vorjahreswerte aus abgeschlossenen Abrechnungen |
 
 Rundung: Beiträge kaufmännisch auf Cent je Anteil (AN, AG getrennt), bei Minijob-RV AN = Gesamtbeitrag − AG-Pauschale.
 
@@ -89,10 +93,10 @@ Betrieb zu prüfen (Einstellungen → Firma „U1-Teilnahme“, Jahresparameter)
 ## 6. Abdeckung – was ist NICHT (vollständig) umgesetzt?
 
 ### Blockierend (Abrechnung kann nicht geprüft/abgeschlossen werden)
-- Privat kranken-/pflegeversicherte Arbeitnehmer (Beitragszuschuss § 257 SGB V, PAP-Eingaben PKV/PKPV)
-- Kurzfristige Beschäftigung (Personengruppe 110)
+- Beitragsgruppe KV/PV 0 ohne hinterlegte Beiträge zur privaten Versicherung (außer Werkstudenten/kurzfristig)
 - Minijob mit individueller Besteuerung nach ELStAM (nur Pauschsteuer 2 % umgesetzt)
-- Märzklausel (Einmalzahlung Jan–März über der anteiligen Jahres-BBG)
+- Märzklausel, wenn die Vorjahreswerte nicht vollständig in diesem Programm abgerechnet wurden
+- Kurzfristige Beschäftigung mit Pauschsteuer 25 % bei Stundenlohn über 19 €
 - Nicht unterstützte Beitragsgruppen (z. B. PV „halber Beitrag“)
 - Kein Beschäftigungsverhältnis im Monat, negativer Auszahlungsbetrag, fehlende Jahresparameter/PAP
 
@@ -103,6 +107,8 @@ Betrieb zu prüfen (Einstellungen → Firma „U1-Teilnahme“, Jahresparameter)
 - Vergütungsänderung innerhalb des Monats (es wird der zuletzt gültige Stand verwendet)
 - Unvollständige Vorwerte bei Einmalzahlungen (Vormonate nicht in diesem Programm abgerechnet)
 - Hinweise zu Parametern, die vor produktiver Nutzung geprüft werden sollen (`reviewNotes`)
+- Kurzfristige Beschäftigung: fehlende/zu lange Befristung, Bedingungen der 25-%-Pauschalierung (18 Arbeitstage, 150 €/Tag)
+- Privat Versicherte ohne gesonderten Basisbeitrag (es werden die vollen Beiträge angesetzt)
 
 ### Nicht enthalten (keine Funktion)
 - **Elektronische Meldungen**: ELStAM-Abruf, Lohnsteuer-Anmeldung/-Bescheinigung (ELSTER), Beitragsnachweise,
@@ -121,4 +127,5 @@ In den Parametersätzen unter `reviewNotes` gekennzeichnet und in jeder Berechnu
 
 - Umlagesätze der Minijob-Zentrale (U1 0,8 %, U2 0,22 %) und Insolvenzgeldumlage (0,15 %)
 - Pauschal-Kirchensteuersätze (vereinfachtes Verfahren) je Bundesland
+- Grenzen der 25-%-Pauschalierung bei kurzfristiger Beschäftigung (150 €/Arbeitstag, 19 €/Stunde)
 - Kassenindividuelle Zusatzbeiträge und U1/U2-Sätze (in den Krankenkassen-Stammdaten zu pflegen)

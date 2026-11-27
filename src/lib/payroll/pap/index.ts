@@ -24,8 +24,12 @@ export interface PapInput {
   church: boolean;
   /** Kassenindividueller KV-Zusatzbeitrag in Prozent */
   kvAdditionalRate: number;
-  /** 0 = gesetzlich, 1 = privat krankenversichert */
-  pkv: 0 | 1 | 2;
+  /** 0 = gesetzlich, 1 = ausschließlich privat krankenversichert */
+  pkv: 0 | 1;
+  /** Beiträge zur privaten Basiskranken-/Pflegepflichtversicherung (Monatsbetrag, Euro) */
+  pkpv?: number;
+  /** Arbeitgeberzuschuss zur privaten Basiskranken-/Pflegepflichtversicherung (Monatsbetrag, Euro) */
+  pkpvagz?: number;
   /** 1 = Beschäftigungsort Sachsen (PV-Sonderregel) */
   pvSaxony: boolean;
   /** 1 = Beitragszuschlag für Kinderlose */
@@ -99,6 +103,8 @@ export function calculateLohnsteuer(i: PapInput): PapResult {
     R: i.church ? 1 : 0,
     KVZ: BigDecimal.valueOf(i.kvAdditionalRate.toFixed(2)),
     PKV: i.pkv,
+    PKPV: cent(i.pkpv),
+    PKPVAGZ: cent(i.pkpvagz),
     PVS: i.pvSaxony ? 1 : 0,
     PVZ: i.pvChildless ? 1 : 0,
     PVA: BigDecimal.valueOf(i.pvReductionChildren),

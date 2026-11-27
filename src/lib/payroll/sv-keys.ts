@@ -48,6 +48,7 @@ export const EMPLOYMENT_TYPES = {
   AUSZUBILDENDER: "Auszubildende/r",
   WERKSTUDENT: "Werkstudent/in",
   AUSHILFE: "Aushilfe",
+  KURZFRISTIG: "Kurzfristige Beschäftigung",
 } as const;
 export type EmploymentType = keyof typeof EMPLOYMENT_TYPES;
 
@@ -80,6 +81,8 @@ export function defaultsForEmploymentType(t: EmploymentType) {
       return { kvKey: "1", rvKey: "1", avKey: "1", pvKey: "1", personGroup: "101", midijob: true };
     case "AUSZUBILDENDER":
       return { kvKey: "1", rvKey: "1", avKey: "1", pvKey: "1", personGroup: "102", midijob: false };
+    case "KURZFRISTIG":
+      return { kvKey: "0", rvKey: "0", avKey: "0", pvKey: "0", personGroup: "110", midijob: false };
     case "WERKSTUDENT":
       return { kvKey: "0", rvKey: "1", avKey: "0", pvKey: "0", personGroup: "106", midijob: false };
     default:

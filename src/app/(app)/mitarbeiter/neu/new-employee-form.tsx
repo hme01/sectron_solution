@@ -30,9 +30,9 @@ export function NewEmployeeForm({
         <CardContent><EmploymentFields canSalary={perms.salary} showValidFrom={false} d={{ employmentType: type }} onTypeChange={setType} /></CardContent>
       </Card>
       {perms.tax && (
-        <Card key={`tax-${type === "MINIJOB"}`}>
+        <Card key={`tax-${type}`}>
           <CardHeader><CardTitle>Steuerdaten</CardTitle></CardHeader>
-          <CardContent><TaxFields isMinijob={type === "MINIJOB"} companyState={companyState} /></CardContent>
+          <CardContent><TaxFields isMinijob={type === "MINIJOB"} isShortTerm={type === "KURZFRISTIG"} companyState={companyState} /></CardContent>
         </Card>
       )}
       {perms.sv && (

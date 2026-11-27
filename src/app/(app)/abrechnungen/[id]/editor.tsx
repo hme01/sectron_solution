@@ -75,7 +75,7 @@ export function PayslipEditor({
   const [newCode, setNewCode] = React.useState("");
   const [pending, start] = React.useTransition();
   const set = (k: keyof TimeState) => (n: number) => setTime((t) => ({ ...t, [k]: n }));
-  const manualTypes = wageTypes.filter((w) => !["100", "102", "120", "130", "200"].includes(w.code));
+  const manualTypes = wageTypes.filter((w) => !["100", "102", "120", "130", "200", "450", "451"].includes(w.code));
 
   function addItem() {
     const wt = wageTypes.find((w) => w.code === newCode);

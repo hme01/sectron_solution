@@ -8,7 +8,7 @@ import { ConflictError, UserError } from "@/server/action";
 import { calculatePayroll, hasBlockingIssues } from "@/lib/payroll/engine/calculate";
 import { buildAutomaticItems, type CatalogEntry } from "@/lib/payroll/engine/automatic-items";
 import {
-  EMPTY_YTD, ENGINE_VERSION, payItemSchema, timeInputSchema, type PayItem, type PayrollInput, type PayrollResult, type TimeInput, type YearToDate,
+  EMPTY_YTD, ENGINE_VERSION, payItemSchema, timeInputSchema, type PayItem, type PayrollInput, type PayrollResult, type PreviousYearData, type TimeInput, type YearToDate,
 } from "@/lib/payroll/engine/types";
 import type { TaxTreatment, SvTreatment, SfnKind, WageCategory } from "@/lib/payroll/wage-types";
 import { activeParameterSet } from "./parameters";
@@ -80,7 +80,7 @@ export async function yearToDate(employeeId: string, year: number, beforeMonth: 
     ytd.incomeTax += res.tax.incomeTax + res.tax.incomeTaxOther;
     ytd.solidarity += res.tax.solidarity + res.tax.solidarityOther;
     ytd.churchTax += res.tax.churchTax + res.tax.churchTaxOther;
-    ytd.flatTax += res.employer.flatTaxMinijob + res.employer.flatTaxOther;
+    ytd.flatTax += res.employer.flatTaxMinijob + (res.employer.flatTaxShortTerm ?? 0) + res.employer.flatTaxOther;
     ytd.svEmployee += res.sv.employeeTotal;
     ytd.svEmployer += res.sv.employerTotal;
     ytd.taxFree += res.totals.taxFree;
@@ -96,6 +96,27 @@ export async function yearToDate(employeeId: string, year: number, beforeMonth: 
   const expected = Math.max(0, beforeMonth - firstMonth);
   ytd.complete = new Set(rows.map((r) => r.month)).size >= expected;
   return ytd;
+}
+
+/**
+ * Vorjahreswerte für die Märzklausel: abgeschlossene Abrechnungen des Vorjahres
+ * zuzüglich bereits per Märzklausel dem Vorjahr zugeordneter Einmalzahlungen.
+ */
+export async function previousYearData(employeeId: string, year: number, month: number, entryDate: Date): Promise<PreviousYearData | null> {
+  if (month > 3 || entryDate >= new Date(Date.UTC(year, 0, 1))) return null;
+  const ytd = await yearToDate(employeeId, year - 1, 13, entryDate);
+  const params = await activeParameterSet(year - 1);
+  const assigned = await prisma.payslip.findMany({ where: { employeeId, year, month: { lt: month }, status: "FINALIZED" }, select: { result: true } });
+  for (const a of assigned) {
+    const otp = (a.result as unknown as PayrollResult | null)?.sv.oneTimePayment;
+    if (otp?.assignedToPreviousYear) {
+      ytd.kvGross += otp.kv;
+      ytd.rvGross += otp.rv;
+    }
+  }
+  const last = await prisma.payslip.findFirst({ where: { employeeId, year: year - 1, status: "FINALIZED" }, orderBy: { month: "desc" }, select: { masterDataSnapshot: true } });
+  const zb = (last?.masterDataSnapshot as { sv?: { kvAdditionalRate?: number } } | null)?.sv?.kvAdditionalRate ?? null;
+  return { params: params?.data ?? null, ytd, kvAdditionalRate: zb };
 }
 
 /** Jahreswerte-Tabelle aus allen abgeschlossenen Abrechnungen des Jahres neu berechnen. */
@@ -115,7 +136,7 @@ export async function recomputeYearTotals(tx: Tx, employeeId: string, year: numb
     t.incomeTax += res.tax.incomeTax + res.tax.incomeTaxOther;
     t.solidarity += res.tax.solidarity + res.tax.solidarityOther;
     t.churchTax += res.tax.churchTax + res.tax.churchTaxOther;
-    t.flatTax += res.employer.flatTaxMinijob + res.employer.flatTaxOther;
+    t.flatTax += res.employer.flatTaxMinijob + (res.employer.flatTaxShortTerm ?? 0) + res.employer.flatTaxOther;
     t.kvGross += res.sv.kv.gross;
     t.rvGross += res.sv.rv.gross;
     t.avGross += res.sv.av.gross;
@@ -171,6 +192,7 @@ async function loadContext(employeeId: string, year: number, month: number) {
       taxIdEnc: e.taxData.taxIdEnc, taxClass: e.taxData.taxClass, factor: e.taxData.factor ? Number(e.taxData.factor) : null,
       childAllowances: Number(e.taxData.childAllowances), denomination: e.taxData.denomination, federalState: e.taxData.federalState,
       monthlyAllowance: Number(e.taxData.monthlyAllowance), monthlyAddition: Number(e.taxData.monthlyAddition), minijobFlatTax: e.taxData.minijobFlatTax,
+      shortTermFlatTax: e.taxData.shortTermFlatTax,
     },
     sv: {
       svNumberEnc: e.socialInsurance.svNumberEnc, healthInsurerName: e.socialInsurance.healthInsurer?.name ?? null,
@@ -180,6 +202,9 @@ async function loadContext(employeeId: string, year: number, month: number) {
       numberOfChildren: e.socialInsurance.numberOfChildren, childrenUnder25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob,
       u1Rate: e.socialInsurance.healthInsurer ? Number(e.socialInsurance.healthInsurer.u1Rate) : 0,
       u2Rate: e.socialInsurance.healthInsurer ? Number(e.socialInsurance.healthInsurer.u2Rate) : 0,
+      privateKvPremium: e.socialInsurance.privateKvPremium ? Number(e.socialInsurance.privateKvPremium) : null,
+      privatePvPremium: e.socialInsurance.privatePvPremium ? Number(e.socialInsurance.privatePvPremium) : null,
+      privateBasisPremium: e.socialInsurance.privateBasisPremium ? Number(e.socialInsurance.privateBasisPremium) : null,
     },
     bank: { accountHolder: e.bankAccount?.accountHolder ?? null, ibanEnc: e.bankAccount?.ibanEnc ?? null, bic: e.bankAccount?.bic ?? null, bankName: e.bankAccount?.bankName ?? null },
     employmentChangedInMonth: !!e.employments[0] && e.employments[0].validFrom > periodBounds(year, month).start,
@@ -278,6 +303,7 @@ export async function calculatePayslip(actor: CurrentUser, id: string, lockVersi
 
   if (!ctx.params) throw new UserError(`Für ${p.year} sind keine gesetzlichen Jahresparameter hinterlegt (Einstellungen → Jahresparameter).`);
   const ytd = await yearToDate(p.employeeId, p.year, p.month, ctx.employee.entryDate);
+  const previousYear = await previousYearData(p.employeeId, p.year, p.month, ctx.employee.entryDate);
   const engineInput: PayrollInput = {
     year: p.year,
     month: p.month,
@@ -289,6 +315,7 @@ export async function calculatePayslip(actor: CurrentUser, id: string, lockVersi
     company: { u1Participation: ctx.company.u1Participation },
     items: [...auto.items, ...manual],
     ytd,
+    previousYear,
   };
   const result = calculatePayroll(engineInput);
   for (const n of auto.notes) result.issues.push({ level: "WARNING", code: "AUTO_ITEMS", message: n });
@@ -331,7 +358,7 @@ export async function calculatePayslip(actor: CurrentUser, id: string, lockVersi
         const src = [...auto.items, ...manual].find((x) => x.code === l.code && x.name === l.name);
         return {
           payslipId: id, wageTypeId: src?.wageTypeId ?? null, code: l.code, name: l.name, unit: l.unit, quantity: l.quantity, rate: l.rate, percent: l.percent,
-          amount: l.amount, taxTreatment: src?.taxTreatment ?? "LAUFEND", svTreatment: src?.svTreatment ?? "LAUFEND", flatTaxRate: src?.flatTaxRate ?? null,
+          amount: l.amount, taxTreatment: l.taxTreatment ?? src?.taxTreatment ?? "LAUFEND", svTreatment: l.svTreatment ?? src?.svTreatment ?? "LAUFEND", flatTaxRate: src?.flatTaxRate ?? null,
           sfnKind: src?.sfnKind ?? null, isAutomatic: l.isAutomatic, sortOrder: i,
         };
       }),

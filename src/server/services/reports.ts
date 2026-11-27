@@ -33,7 +33,7 @@ export async function yearSummary(year: number) {
     m.incomeTax += r.tax.incomeTax + r.tax.incomeTaxOther;
     m.solidarity += r.tax.solidarity + r.tax.solidarityOther;
     m.churchTax += r.tax.churchTax + r.tax.churchTaxOther;
-    m.flatTax += r.employer.flatTaxMinijob + r.employer.flatTaxOther + r.employer.flatSoli + r.employer.flatChurchTax;
+    m.flatTax += r.employer.flatTaxMinijob + (r.employer.flatTaxShortTerm ?? 0) + r.employer.flatTaxOther + r.employer.flatSoli + r.employer.flatChurchTax;
     m.svEmployee += r.sv.employeeTotal;
     m.svEmployer += r.sv.employerTotal;
     m.levies += r.employer.u1 + r.employer.u2 + r.employer.insolvency;
@@ -62,7 +62,7 @@ export async function contributionsByInsurer(year: number, month: number) {
   for (const row of rows) {
     const r = row.result as unknown as PayrollResult;
     const snap = row.masterDataSnapshot as unknown as MasterDataSnapshot;
-    const key = r.regime === "MINIJOB" ? "Minijob-Zentrale (Knappschaft-Bahn-See)" : snap.sv.healthInsurerName ?? "Ohne Krankenkasse";
+    const key = r.regime === "MINIJOB" || r.regime === "SHORT_TERM" ? "Minijob-Zentrale (Knappschaft-Bahn-See)" : snap.sv.healthInsurerName ?? "Ohne Krankenkasse";
     const e = map.get(key) ?? { insurer: key, kv: 0, rv: 0, av: 0, pv: 0, u1: 0, u2: 0, insolvency: 0, flatTax: 0, total: 0, count: 0 };
     e.count++;
     e.kv += r.sv.kv.employee + r.sv.kv.employer;
@@ -72,7 +72,7 @@ export async function contributionsByInsurer(year: number, month: number) {
     e.u1 += r.employer.u1;
     e.u2 += r.employer.u2;
     e.insolvency += r.employer.insolvency;
-    e.flatTax += r.employer.flatTaxMinijob;
+    e.flatTax += r.employer.flatTaxMinijob + (r.employer.flatTaxShortTerm ?? 0);
     map.set(key, e);
   }
   return [...map.values()].map((e) => {
@@ -105,7 +105,7 @@ export async function payrollCsv(year: number): Promise<string> {
       String(p.year), String(p.month), p.employee.personnelNumber, esc(p.employee.lastName), esc(p.employee.firstName), String(p.version),
       n(r.totals.grossTotal), n(r.totals.taxGross), n(r.tax.incomeTax + r.tax.incomeTaxOther), n(r.tax.solidarity + r.tax.solidarityOther),
       n(r.tax.churchTax + r.tax.churchTaxOther), n(r.sv.employeeTotal), n(r.sv.employerTotal), n(r.employer.u1 + r.employer.u2 + r.employer.insolvency),
-      n(r.employer.flatTaxMinijob + r.employer.flatTaxOther + r.employer.flatSoli + r.employer.flatChurchTax), n(r.net.netEarnings), n(r.net.payout), n(r.employer.totalCost),
+      n(r.employer.flatTaxMinijob + (r.employer.flatTaxShortTerm ?? 0) + r.employer.flatTaxOther + r.employer.flatSoli + r.employer.flatChurchTax), n(r.net.netEarnings), n(r.net.payout), n(r.employer.totalCost),
     ].join(";");
   });
   return "﻿" + [header.join(";"), ...lines].join("\r\n") + "\r\n";

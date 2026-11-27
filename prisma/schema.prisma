@@ -62,6 +62,12 @@ model User {
   lastLoginAt        DateTime?
   lastLoginIp        String?
   passwordChangedAt  DateTime?
+  /// Zwei-Faktor-Anmeldung (TOTP): Geheimnis verschlüsselt, letzter verwendeter Zeitschritt (Replay-Schutz)
+  totpSecretEnc      String?
+  totpEnabled        Boolean    @default(false)
+  totpLastStep       Int?
+  /// SHA-256-Hashes der Wiederherstellungscodes
+  recoveryCodes      Json?
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
@@ -104,6 +110,7 @@ model Session {
 enum UserTokenType {
   INVITE
   PASSWORD_RESET
+  MFA_CHALLENGE
 }
 
 /// Einmal-Token für Einladung und Passwort-Zurücksetzung (nur Hash gespeichert).
@@ -115,6 +122,8 @@ model UserToken {
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt   DateTime
   usedAt      DateTime?
+  /// Fehlversuche (z. B. bei der Zwei-Faktor-Prüfung)
+  attempts    Int           @default(0)
   createdAt   DateTime      @default(now())
   createdById String?
 
@@ -257,6 +266,8 @@ model EmployeeTaxData {
   monthlyAddition     Decimal  @default(0) @db.Decimal(12, 2)
   /// Minijob: einheitliche Pauschsteuer 2 % (§ 40a Abs. 2 EStG) statt individueller Besteuerung
   minijobFlatTax      Boolean  @default(true)
+  /// Kurzfristige Beschäftigung: pauschale Lohnsteuer 25 % (§ 40a Abs. 1 EStG) statt ELStAM
+  shortTermFlatTax    Boolean  @default(false)
   updatedAt           DateTime @updatedAt
 }
 
@@ -282,6 +293,11 @@ model EmployeeSocialInsurance {
   childrenUnder25      Int            @default(0)
   /// Midijob (Übergangsbereich § 20 Abs. 2 SGB IV) anwenden
   midijob              Boolean        @default(false)
+  /// Private Kranken-/Pflegeversicherung: Monatsbeiträge (für AG-Zuschuss § 257 SGB V / § 61 SGB XI)
+  privateKvPremium     Decimal?       @db.Decimal(10, 2)
+  privatePvPremium     Decimal?       @db.Decimal(10, 2)
+  /// Beiträge zur Basiskranken- und Pflegepflichtversicherung (§ 10 Abs. 1 Nr. 3 EStG) für die Lohnsteuer
+  privateBasisPremium  Decimal?       @db.Decimal(10, 2)
   updatedAt            DateTime       @updatedAt
 }
 

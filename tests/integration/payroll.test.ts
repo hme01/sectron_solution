@@ -145,4 +145,26 @@ describe("Abrechnungsworkflow, Archiv und Jahreswerte", () => {
     expect(ytd.complete).toBe(true);
     expect(ytd.grossTotal).toBe(r.ytdAfter.grossTotal);
   });
+  it("Märzklausel mit Vorjahreswerten aus abgeschlossenen Abrechnungen", async () => {
+    const admin = await createTestUser("ADMIN");
+    const empId = await createMinijobEmployee(admin.user, { employmentType: "VOLLZEIT", payType: "SALARY", monthlySalary: "6000", hourlyWage: "", weeklyHours: "40", minijobFlatTax: "", kvKey: "1", rvKey: "1", avKey: "1", pvKey: "1", personGroup: "101", kvAdditionalRate: "2,9", entryDate: "2025-01-01" });
+    const run = async (year: number, month: number, manualItems: unknown[] = []) => {
+      const id = await createDraft(admin.user, empId, year, month, null);
+      const res = await calculatePayslip(admin.user, id, await lock(id), { time: {}, manualItems }, null);
+      if (!res.issues.some((i) => i.level === "BLOCKING")) {
+        await checkPayslip(admin.user, id, await lock(id), true, null);
+        await finalizePayslip(admin.user, id, await lock(id), null);
+      }
+      return res;
+    };
+    for (let m = 1; m <= 12; m++) await run(2025, m);
+    await run(2026, 1);
+    const feb = await run(2026, 2, [{ code: "420", name: "Prämie", category: "BONUS", taxTreatment: "SONSTIGER_BEZUG", svTreatment: "EINMALIG", amount: 5000 }]);
+    expect(feb.issues.some((i) => i.code === "MAERZKLAUSEL")).toBe(false);
+    expect(feb.sv.oneTimePayment?.assignedToPreviousYear).toBe(true);
+    // Vorjahr: 12 × min(6.000, 5.512,50) = 66.150 → kein KV-Raum mehr; RV: 96.600 − 72.000 = 24.600
+    expect(feb.sv.oneTimePayment?.kv).toBe(0);
+    expect(feb.sv.oneTimePayment?.rv).toBe(5000);
+    expect(feb.tax.incomeTaxOther).toBeGreaterThan(0);
+  });
 });

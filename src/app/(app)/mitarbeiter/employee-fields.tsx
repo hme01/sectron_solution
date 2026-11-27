@@ -83,13 +83,14 @@ export function EmploymentFields({ d = {}, canSalary, showValidFrom = true, onTy
 
 export interface TaxDefaults {
   taxId?: string | null; taxClass?: number; factor?: number | null; childAllowances?: number; denomination?: string; federalState?: string;
-  monthlyAllowance?: number; monthlyAddition?: number; minijobFlatTax?: boolean;
+  monthlyAllowance?: number; monthlyAddition?: number; minijobFlatTax?: boolean; shortTermFlatTax?: boolean;
 }
 
-export function TaxFields({ d = {}, isMinijob, companyState }: { d?: TaxDefaults; isMinijob: boolean; companyState: string }) {
+export function TaxFields({ d = {}, isMinijob, isShortTerm = false, companyState }: { d?: TaxDefaults; isMinijob: boolean; isShortTerm?: boolean; companyState: string }) {
   const [flat, setFlat] = React.useState(d.minijobFlatTax ?? isMinijob);
+  const [shortFlat, setShortFlat] = React.useState(d.shortTermFlatTax ?? false);
   const [taxClass, setTaxClass] = React.useState(String(d.taxClass ?? 1));
-  const individual = !(isMinijob && flat);
+  const individual = !(isMinijob && flat) && !(isShortTerm && shortFlat);
   return (
     <div className="grid gap-4 sm:grid-cols-6">
       <Field name="taxId" label="Steuer-ID" defaultValue={s(d.taxId)} className="sm:col-span-3" autoComplete="off" hint="11-stellig, wird verschlüsselt gespeichert" />
@@ -98,6 +99,10 @@ export function TaxFields({ d = {}, isMinijob, companyState }: { d?: TaxDefaults
         <CheckboxField name="minijobFlatTax" label="Pauschsteuer 2 % (§ 40a Abs. 2 EStG) – Arbeitgeber trägt die Steuer" checked={flat} onChange={(e) => setFlat(e.target.checked)} className="sm:col-span-6" />
       )}
       {!isMinijob && <input type="hidden" name="minijobFlatTax" value="" />}
+      {isShortTerm && (
+        <CheckboxField name="shortTermFlatTax" label="Pauschale Lohnsteuer 25 % (§ 40a Abs. 1 EStG) statt ELStAM" checked={shortFlat} onChange={(e) => setShortFlat(e.target.checked)} hint="Nur bei max. 18 zusammenhängenden Arbeitstagen, ≤ 150 €/Arbeitstag und ≤ 19 €/Stunde" className="sm:col-span-6" />
+      )}
+      {!isShortTerm && <input type="hidden" name="shortTermFlatTax" value="" />}
       {individual ? (
         <>
           <SelectField name="taxClass" label="Steuerklasse" options={{ "1": "I", "2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI" }} value={taxClass} onChange={(e) => setTaxClass(e.target.value)} className="sm:col-span-2" />
@@ -124,11 +129,13 @@ export function TaxFields({ d = {}, isMinijob, companyState }: { d?: TaxDefaults
 export interface SvDefaults {
   svNumber?: string | null; healthInsurerId?: string | null; kvAdditionalRate?: number; kvKey?: string; rvKey?: string; avKey?: string; pvKey?: string;
   personGroup?: string; numberOfChildren?: number; childrenUnder25?: number; midijob?: boolean;
+  privateKvPremium?: number | null; privatePvPremium?: number | null; privateBasisPremium?: number | null;
 }
 
 export function SvFields({ d = {}, insurers, employmentType }: { d?: SvDefaults; insurers: { id: string; name: string; additionalRate: number }[]; employmentType: string }) {
   const preset = defaultsForEmploymentType(employmentType as EmploymentType);
   const [zb, setZb] = React.useState(num(d.kvAdditionalRate ?? 0));
+  const [kvKey, setKvKey] = React.useState<string>((d.kvKey as string | undefined) ?? (preset.kvKey as string));
   const isMinijob = employmentType === "MINIJOB";
   const key = (k: keyof typeof preset) => (d[k as keyof SvDefaults] as string | undefined) ?? (preset[k] as string);
   return (
@@ -159,12 +166,20 @@ export function SvFields({ d = {}, insurers, employmentType }: { d?: SvDefaults;
         <input type="hidden" name="kvAdditionalRate" value="0" />
       )}
       <SelectField name="personGroup" label="Personengruppe" options={PERSON_GROUPS} defaultValue={key("personGroup")} className="sm:col-span-4" />
-      <SelectField name="kvKey" label="Krankenversicherung" options={KV_KEYS} defaultValue={key("kvKey")} className="sm:col-span-3" />
+      <SelectField name="kvKey" label="Krankenversicherung" options={KV_KEYS} value={kvKey} onChange={(e) => setKvKey(e.target.value)} className="sm:col-span-3" />
       <SelectField name="rvKey" label="Rentenversicherung" options={RV_KEYS} defaultValue={key("rvKey")} className="sm:col-span-3" />
       <SelectField name="avKey" label="Arbeitslosenversicherung" options={AV_KEYS} defaultValue={key("avKey")} className="sm:col-span-3" />
       <SelectField name="pvKey" label="Pflegeversicherung" options={PV_KEYS} defaultValue={key("pvKey")} className="sm:col-span-3" />
       <Field name="numberOfChildren" label="Anzahl Kinder (PV)" type="number" min={0} defaultValue={String(d.numberOfChildren ?? 0)} className="sm:col-span-2" hint="Elterneigenschaft nachgewiesen" />
       <Field name="childrenUnder25" label="davon unter 25 Jahre" type="number" min={0} defaultValue={String(d.childrenUnder25 ?? 0)} className="sm:col-span-2" />
+      {kvKey === "0" && !isMinijob && employmentType !== "KURZFRISTIG" && (
+        <div className="grid gap-4 rounded-lg border border-dashed p-4 sm:col-span-6 sm:grid-cols-3">
+          <p className="text-sm font-medium sm:col-span-3">Private Kranken-/Pflegeversicherung (Arbeitgeberzuschuss)</p>
+          <Field name="privateKvPremium" label="PKV-Beitrag mtl. (€)" inputMode="decimal" defaultValue={num(d.privateKvPremium)} />
+          <Field name="privatePvPremium" label="PPV-Beitrag mtl. (€)" inputMode="decimal" defaultValue={num(d.privatePvPremium)} />
+          <Field name="privateBasisPremium" label="davon Basisabsicherung KV+PV (€)" inputMode="decimal" defaultValue={num(d.privateBasisPremium)} hint="laut Bescheinigung/ELStAM, für die Lohnsteuer" />
+        </div>
+      )}
       {!isMinijob ? (
         <CheckboxField name="midijob" label="Midijob (Übergangsbereich)" defaultChecked={d.midijob ?? preset.midijob} hint="603,01 – 2.000 € monatlich (2026)" className="sm:col-span-2 self-end pb-2" />
       ) : (

@@ -111,7 +111,7 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   hline(y);
   const svNumber = decryptString(m.sv.svNumberEnc) ?? "";
   const taxId = decryptString(m.tax.taxIdEnc) ?? "";
-  const flat = r.taxMethod === "MINIJOB_FLAT";
+  const flat = r.taxMethod !== "INDIVIDUAL";
   const row1: [string, string, number][] = [
     ["Personal-Nr.", m.employee.personnelNumber, 50],
     ["Geburtsdatum", dmy(m.employee.birthDate), 50],
@@ -187,10 +187,13 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   doc.font("Helvetica-Bold").fontSize(7).fillColor("#111827").text("Hinweise zur Abrechnung", hx, y, { lineBreak: false });
   hline(y + 9, hx, R, "#111827", 0.7);
   const hints: [string, string][] = [];
-  if (flat) hints.push(["Pauschsteuer 2 % § 40a Abs. 2 EStG (AG)", eur(r.totals.flatTaxedGross)]);
+  if (r.taxMethod === "MINIJOB_FLAT") hints.push(["Pauschsteuer 2 % § 40a Abs. 2 EStG (AG)", eur(r.totals.flatTaxedGross)]);
+  if (r.taxMethod === "SHORT_TERM_FLAT") hints.push(["Pauschsteuer 25 % § 40a Abs. 1 EStG (AG)", eur(r.totals.flatTaxedGross)]);
+  if (r.regime === "SHORT_TERM") hints.push(["Kurzfristige Beschäftigung – SV-frei", ""]);
+  if (r.sv.privateInsurance) hints.push(["AG-Zuschuss PKV/PPV (steuer- und SV-frei)", eur(r.sv.privateInsurance.kvSubsidy + r.sv.privateInsurance.pvSubsidy)]);
   if (r.regime === "MIDIJOB" && r.sv.midijob) hints.push(["Übergangsbereich (Midijob) – BE gesamt / AN", `${eur(r.sv.midijob.be)} / ${eur(r.sv.midijob.beEmployee)}`]);
   if (r.period.partial) hints.push([`Teilmonat ${dmy(r.period.from)}–${dmy(r.period.to)}`, ""]);
-  if (r.sv.oneTimePayment) hints.push(["Einmalzahlung (SV-pflichtig KV/RV)", `${eur(r.sv.oneTimePayment.kv)} / ${eur(r.sv.oneTimePayment.rv)}`]);
+  if (r.sv.oneTimePayment) hints.push([r.sv.oneTimePayment.assignedToPreviousYear ? `Einmalzahlung → ${p.year - 1} (Märzklausel) KV/RV` : "Einmalzahlung (SV-pflichtig KV/RV)", `${eur(r.sv.oneTimePayment.kv)} / ${eur(r.sv.oneTimePayment.rv)}`]);
   if (p.version > 1 && p.correctionReason) hints.push([`Korrektur: ${p.correctionReason.slice(0, 60)}`, ""]);
   hints.slice(0, 5).forEach(([t, a], i) => {
     val(t, hx, y + 13 + i * 11, 170, "left", 7.5);

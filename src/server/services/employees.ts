@@ -53,6 +53,7 @@ export const taxSchema = z
     monthlyAllowance: decimal("Freibetrag", { min: 0, max: 100000 }),
     monthlyAddition: decimal("Hinzurechnungsbetrag", { min: 0, max: 100000 }),
     minijobFlatTax: checkbox,
+    shortTermFlatTax: checkbox,
   })
   .refine((d) => !d.factor || d.taxClass === 4, { message: "Faktor nur bei Steuerklasse IV.", path: ["factor"] });
 
@@ -69,6 +70,9 @@ export const svSchema = z
     numberOfChildren: z.coerce.number().int().min(0).max(30),
     childrenUnder25: z.coerce.number().int().min(0).max(30),
     midijob: checkbox,
+    privateKvPremium: optionalDecimal("PKV-Beitrag", { min: 0, max: 5000 }),
+    privatePvPremium: optionalDecimal("PPV-Beitrag", { min: 0, max: 1000 }),
+    privateBasisPremium: optionalDecimal("Basisbeitrag", { min: 0, max: 6000 }),
   })
   .refine((d) => d.childrenUnder25 <= d.numberOfChildren, { message: "Darf die Kinderanzahl nicht übersteigen.", path: ["childrenUnder25"] });
 
@@ -146,6 +150,7 @@ export async function createEmployee(actor: CurrentUser, raw: Record<string, str
   const bank = can(actor, "employees.bank.edit") ? bankSchema.parse(raw) : null;
 
   const isMini = employment.employmentType === "MINIJOB";
+  const isShort = employment.employmentType === "KURZFRISTIG";
   const employee = await prisma.$transaction(async (tx) => {
     const e = await tx.employee.create({
       data: {
@@ -170,15 +175,17 @@ export async function createEmployee(actor: CurrentUser, raw: Record<string, str
         updatedById: actor.id,
         taxData: {
           create: tax
-            ? { taxIdEnc: encryptString(tax.taxId), taxClass: tax.taxClass, factor: nul(tax.factor), childAllowances: tax.childAllowances, denomination: tax.denomination, federalState: tax.federalState, monthlyAllowance: tax.monthlyAllowance, monthlyAddition: tax.monthlyAddition, minijobFlatTax: tax.minijobFlatTax }
+            ? { taxIdEnc: encryptString(tax.taxId), taxClass: tax.taxClass, factor: nul(tax.factor), childAllowances: tax.childAllowances, denomination: tax.denomination, federalState: tax.federalState, monthlyAllowance: tax.monthlyAllowance, monthlyAddition: tax.monthlyAddition, minijobFlatTax: tax.minijobFlatTax, shortTermFlatTax: tax.shortTermFlatTax }
             : { minijobFlatTax: isMini },
         },
         socialInsurance: {
           create: sv
-            ? { svNumberEnc: encryptString(sv.svNumber), healthInsurerId: nul(sv.healthInsurerId), kvAdditionalRate: sv.kvAdditionalRate, kvKey: sv.kvKey, rvKey: sv.rvKey, avKey: sv.avKey, pvKey: sv.pvKey, personGroup: sv.personGroup, numberOfChildren: sv.numberOfChildren, childrenUnder25: sv.childrenUnder25, midijob: sv.midijob }
+            ? { svNumberEnc: encryptString(sv.svNumber), healthInsurerId: nul(sv.healthInsurerId), kvAdditionalRate: sv.kvAdditionalRate, kvKey: sv.kvKey, rvKey: sv.rvKey, avKey: sv.avKey, pvKey: sv.pvKey, personGroup: sv.personGroup, numberOfChildren: sv.numberOfChildren, childrenUnder25: sv.childrenUnder25, midijob: sv.midijob, privateKvPremium: nul(sv.privateKvPremium), privatePvPremium: nul(sv.privatePvPremium), privateBasisPremium: nul(sv.privateBasisPremium) }
             : isMini
               ? { kvKey: "6", rvKey: "1", avKey: "0", pvKey: "0", personGroup: "109" }
-              : {},
+              : isShort
+                ? { kvKey: "0", rvKey: "0", avKey: "0", pvKey: "0", personGroup: "110" }
+                : {},
         },
         bankAccount: { create: bank ? { accountHolder: nul(bank.accountHolder), ibanEnc: encryptString(bank.iban), bic: nul(bank.bic), bankName: nul(bank.bankName) } : {} },
         employments: {
@@ -228,7 +235,7 @@ export async function updateTax(actor: CurrentUser, id: string, raw: Record<stri
   assertCan(actor, "employees.tax.edit");
   const d = taxSchema.parse(raw);
   const before = await prisma.employeeTaxData.findUnique({ where: { employeeId: id } });
-  const data = { taxIdEnc: encryptString(d.taxId), taxClass: d.taxClass, factor: nul(d.factor), childAllowances: d.childAllowances, denomination: d.denomination, federalState: d.federalState, monthlyAllowance: d.monthlyAllowance, monthlyAddition: d.monthlyAddition, minijobFlatTax: d.minijobFlatTax };
+  const data = { taxIdEnc: encryptString(d.taxId), taxClass: d.taxClass, factor: nul(d.factor), childAllowances: d.childAllowances, denomination: d.denomination, federalState: d.federalState, monthlyAllowance: d.monthlyAllowance, monthlyAddition: d.monthlyAddition, minijobFlatTax: d.minijobFlatTax, shortTermFlatTax: d.shortTermFlatTax };
   await prisma.$transaction(async (tx) => {
     await bumpVersion(tx, id, version, { updatedById: actor.id });
     await tx.employeeTaxData.upsert({ where: { employeeId: id }, create: { employeeId: id, ...data }, update: data });
@@ -243,7 +250,7 @@ export async function updateSv(actor: CurrentUser, id: string, raw: Record<strin
   const d = svSchema.parse(raw);
   if (d.healthInsurerId && !(await prisma.healthInsurer.findUnique({ where: { id: d.healthInsurerId } }))) throw new UserError("Krankenkasse nicht gefunden.");
   const before = await prisma.employeeSocialInsurance.findUnique({ where: { employeeId: id } });
-  const data = { svNumberEnc: encryptString(d.svNumber), healthInsurerId: nul(d.healthInsurerId), kvAdditionalRate: d.kvAdditionalRate, kvKey: d.kvKey, rvKey: d.rvKey, avKey: d.avKey, pvKey: d.pvKey, personGroup: d.personGroup, numberOfChildren: d.numberOfChildren, childrenUnder25: d.childrenUnder25, midijob: d.midijob };
+  const data = { svNumberEnc: encryptString(d.svNumber), healthInsurerId: nul(d.healthInsurerId), kvAdditionalRate: d.kvAdditionalRate, kvKey: d.kvKey, rvKey: d.rvKey, avKey: d.avKey, pvKey: d.pvKey, personGroup: d.personGroup, numberOfChildren: d.numberOfChildren, childrenUnder25: d.childrenUnder25, midijob: d.midijob, privateKvPremium: nul(d.privateKvPremium), privatePvPremium: nul(d.privatePvPremium), privateBasisPremium: nul(d.privateBasisPremium) };
   await prisma.$transaction(async (tx) => {
     await bumpVersion(tx, id, version, { updatedById: actor.id });
     await tx.employeeSocialInsurance.upsert({ where: { employeeId: id }, create: { employeeId: id, ...data }, update: data });
@@ -387,10 +394,10 @@ export async function getEmployeeView(actor: CurrentUser, id: string) {
       jobTitle: e.jobTitle, entryDate: e.entryDate, exitDate: e.exitDate, notes: e.notes, archivedAt: e.archivedAt,
     },
     tax: can(actor, "employees.tax.view") && e.taxData
-      ? { taxId: decryptString(e.taxData.taxIdEnc), taxClass: e.taxData.taxClass, factor: e.taxData.factor ? Number(e.taxData.factor) : null, childAllowances: Number(e.taxData.childAllowances), denomination: e.taxData.denomination, federalState: e.taxData.federalState, monthlyAllowance: Number(e.taxData.monthlyAllowance), monthlyAddition: Number(e.taxData.monthlyAddition), minijobFlatTax: e.taxData.minijobFlatTax }
+      ? { taxId: decryptString(e.taxData.taxIdEnc), taxClass: e.taxData.taxClass, factor: e.taxData.factor ? Number(e.taxData.factor) : null, childAllowances: Number(e.taxData.childAllowances), denomination: e.taxData.denomination, federalState: e.taxData.federalState, monthlyAllowance: Number(e.taxData.monthlyAllowance), monthlyAddition: Number(e.taxData.monthlyAddition), minijobFlatTax: e.taxData.minijobFlatTax, shortTermFlatTax: e.taxData.shortTermFlatTax }
       : null,
     sv: can(actor, "employees.sv.view") && e.socialInsurance
-      ? { svNumber: decryptString(e.socialInsurance.svNumberEnc), healthInsurerId: e.socialInsurance.healthInsurerId, healthInsurerName: e.socialInsurance.healthInsurer?.name ?? null, kvAdditionalRate: Number(e.socialInsurance.kvAdditionalRate), kvKey: e.socialInsurance.kvKey, rvKey: e.socialInsurance.rvKey, avKey: e.socialInsurance.avKey, pvKey: e.socialInsurance.pvKey, personGroup: e.socialInsurance.personGroup, numberOfChildren: e.socialInsurance.numberOfChildren, childrenUnder25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob }
+      ? { svNumber: decryptString(e.socialInsurance.svNumberEnc), healthInsurerId: e.socialInsurance.healthInsurerId, healthInsurerName: e.socialInsurance.healthInsurer?.name ?? null, kvAdditionalRate: Number(e.socialInsurance.kvAdditionalRate), kvKey: e.socialInsurance.kvKey, rvKey: e.socialInsurance.rvKey, avKey: e.socialInsurance.avKey, pvKey: e.socialInsurance.pvKey, personGroup: e.socialInsurance.personGroup, numberOfChildren: e.socialInsurance.numberOfChildren, childrenUnder25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob, privateKvPremium: e.socialInsurance.privateKvPremium ? Number(e.socialInsurance.privateKvPremium) : null, privatePvPremium: e.socialInsurance.privatePvPremium ? Number(e.socialInsurance.privatePvPremium) : null, privateBasisPremium: e.socialInsurance.privateBasisPremium ? Number(e.socialInsurance.privateBasisPremium) : null }
       : null,
     bank: can(actor, "employees.bank.view") && e.bankAccount
       ? { accountHolder: e.bankAccount.accountHolder, iban: decryptString(e.bankAccount.ibanEnc), bic: e.bankAccount.bic, bankName: e.bankAccount.bankName }

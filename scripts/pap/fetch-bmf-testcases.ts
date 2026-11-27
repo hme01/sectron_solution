@@ -70,6 +70,19 @@ function buildCases(year: number): Case[] {
     // Tageslohnsteuer (Teilmonat)
     for (const d of [55, 110, 180]) cases.push({ year, label: `Tag ${d} € StKl 1`, params: base({ LZZ: 4, STKL: 1, RE4: d * 100 }) });
     cases.push({ year, label: "Tag 140 € StKl 3 ZKF 1", params: base({ LZZ: 4, STKL: 3, RE4: 14000, ZKF: 1 }) });
+    // Privat Kranken-/Pflegeversicherte (PKV=1, Basisbeitrag PKPV, AG-Zuschuss PKPVAGZ – Monatsbeträge in Cent)
+    for (const [re4, pkpv, agz, stkl] of [
+      [650000, 85000, 42500, 1],
+      [650000, 85000, 0, 1],
+      [900000, 120000, 60000, 3],
+      [480000, 40000, 20000, 4],
+      [700000, 95000, 47500, 6],
+    ] as const) {
+      cases.push({ year, label: `PKV ${re4 / 100} €, Basis ${pkpv / 100} €, AG-Zuschuss ${agz / 100} € StKl ${stkl}`, params: base({ STKL: stkl, RE4: re4, PKV: 1, PKPV: pkpv, PKPVAGZ: agz }) });
+    }
+    // Ohne KV/RV/AV-Pflicht in dieser Beschäftigung (z. B. kurzfristig, PKV=1 ohne Beiträge)
+    cases.push({ year, label: "kurzfristig: KRV=1 ALV=1 PKV=1 PKPV=0, 2.400 €", params: base({ STKL: 1, RE4: 240000, KRV: 1, ALV: 1, PKV: 1, PKPV: 0 }) });
+    cases.push({ year, label: "kurzfristig Tageslohn 120 €, KRV=1 ALV=1", params: base({ LZZ: 4, STKL: 1, RE4: 12000, KRV: 1, ALV: 1 }) });
     // Sonstige Bezüge (Einmalzahlungen)
     for (const [jre4, sonstb, stkl] of [
       [3000000, 300000, 1],
