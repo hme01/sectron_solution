@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Archive, ArchiveRestore, ArrowLeft, Calculator, CalendarDays, Trash2, Lock } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Calculator, CalendarDays, Trash2, Lock, FileText, FileJson } from "lucide-react";
 import { requirePagePermission, can } from "@/lib/auth/guard";
 import { prisma } from "@/lib/db";
 import { PageHeader, DataRow } from "@/components/page-header";
@@ -68,6 +68,12 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
             )}
             {can(user, "vacation.view") && (
               <Button variant="outline" asChild><Link href={`/urlaub/${id}`}><CalendarDays /> Urlaub</Link></Button>
+            )}
+            {can(user, "payroll.view", "employees.tax.view", "employees.sv.view") && (
+              <Button variant="outline" asChild><a href={`/api/employees/${id}/lohnkonto?jahr=${new Date().getFullYear()}`} target="_blank" rel="noopener"><FileText /> Lohnkonto {new Date().getFullYear()}</a></Button>
+            )}
+            {user.roleKey === "ADMIN" && can(user, "data.export") && (
+              <Button variant="ghost" asChild title="Datenauskunft nach Art. 15 DSGVO"><a href={`/api/employees/${id}/export`}><FileJson /> Datenauskunft</a></Button>
             )}
             {can(user, "employees.archive") &&
               (e.status === "ARCHIVED" ? (

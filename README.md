@@ -48,17 +48,23 @@ Ausführliche Anleitung mit Screenshots-Hinweisen und Fehlerbehebung: [docs/INST
 - **Firma:** Stammdaten, Logo, Bankverbindung, U1-Teilnahme. Abgeschlossene Abrechnungen behalten die damaligen Firmendaten.
 - **Personalakte:** persönliche Daten, Steuer, Sozialversicherung (Beitragsgruppen, Personengruppe, Kinder, Midijob),
   Beschäftigung & Vergütung mit Historie („gültig ab“), Bankverbindung. Felder werden je Beschäftigungsart ein-/ausgeblendet.
-- **Abrechnungsassistent (8 Schritte):** Mitarbeiter → Monat → Stammdaten → Arbeitszeit → Zuschläge/Lohnarten →
-  Berechnen → Prüfen → Abschließen & PDF.
+- **Monatsabrechnung:** alle Mitarbeiter eines Monats in einer Tabelle – Stunden eintragen, gemeinsam berechnen,
+  prüfen und abschließen; wiederkehrende Lohnarten aus dem Vormonat übernehmen; **SEPA-Überweisungsdatei**
+  (pain.001, Kategorie Lohn/Gehalt) für das Online-Banking.
+- **Abrechnungsassistent (8 Schritte)** für Einzelfälle: Mitarbeiter → Monat → Stammdaten → Arbeitszeit →
+  Zuschläge/Lohnarten → Berechnen → Prüfen → Abschließen & PDF.
 - **Berechnung:** Lohnsteuer/Soli/Kirchensteuer nach amtlichem PAP (2025, 2026), KV/PV/RV/AV mit BBG,
-  Minijob, Midijob, Einmalzahlungen, steuerfreie SFN-Zuschläge, Teilmonate, Sachbezüge, Pauschalierung,
-  Umlagen, Arbeitgeberkosten, Jahreswerte. Nachvollziehbarer Rechenweg in der Oberfläche.
+  Minijob, Midijob, kurzfristige Beschäftigung, privat Versicherte (AG-Zuschuss), Einmalzahlungen inkl.
+  Märzklausel, steuerfreie SFN-Zuschläge, Teilmonate, Sachbezüge, Pauschalierung, Umlagen, Arbeitgeberkosten,
+  Jahreswerte. Nachvollziehbarer Rechenweg in der Oberfläche.
 - **PDF:** DIN A4, eine Seite, angelehnt an die gewohnte Brutto/Netto-Abrechnung.
 - **Archiv:** Suche nach Mitarbeiter, Personalnummer, Monat, Jahr, Status. Status *Entwurf, Berechnet, Geprüft,
   Abgeschlossen, Korrigiert*. Korrekturen als neue Version; Original bleibt unverändert (inkl. PDF-Prüfsumme).
 - **Urlaub:** Anspruch, Resturlaub Vorjahr, genommen, verbleibend, Historie; Vorbelegung im Assistenten.
-- **Auswertungen:** Lohnjournal je Monat, Beiträge je Krankenkasse, Jahreswerte je Mitarbeiter, CSV-Export.
-- **Sicherheit:** Argon2id, serverseitige Sitzungen, Sperre nach Fehlversuchen, Inaktivitäts-Abmeldung,
+- **Auswertungen:** Lohnjournal je Monat, Beiträge je Krankenkasse, Jahreswerte je Mitarbeiter, CSV-Export,
+  Lohnkonto je Mitarbeiter (PDF), Datenauskunft nach Art. 15 DSGVO (JSON).
+- **Sicherheit:** Argon2id, Zwei-Faktor-Anmeldung (Authenticator-App, je Rolle verpflichtend schaltbar),
+  serverseitige Sitzungen, Sperre nach Fehlversuchen, Inaktivitäts-Abmeldung,
   AES-256-GCM-Verschlüsselung von IBAN/Steuer-ID/SV-Nummer/Dokumenten, Audit-Protokoll, Sicherheits-Header.
 - **Backups:** täglich automatisch, verschlüsselt, getrennt gespeichert, wöchentlicher Wiederherstellungstest,
   Wiederherstellung per Skript.

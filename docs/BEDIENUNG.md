@@ -26,9 +26,24 @@
 Personalverwaltung (ohne Gehaltsrecht) legt persönliche Daten an; Vergütung, Steuer, SV und Bank ergänzt
 die Lohnbuchhaltung. **Lohnerhöhung:** Tab *Beschäftigung* → neues „Gültig ab“-Datum → Speichern (Historie bleibt).
 
-## Monatliche Abrechnung (8 Schritte)
+## Monatsabrechnung (empfohlen für den monatlichen Lauf)
 
-*Neue Abrechnung*
+*Monatsabrechnung* zeigt alle im Monat beschäftigten Mitarbeiter in einer Tabelle.
+
+1. Monat wählen, für Stundenlöhner die **Stunden** eintragen (reguläre, Über-, Sonntags-, Feiertags-, Nachtstunden),
+   dazu Urlaubs- und Krankheitstage. Gehälter werden automatisch angesetzt.
+2. „Ausgewählte berechnen“ – optional werden wiederkehrende Lohnarten des Vormonats übernommen
+   (z. B. Jobticket, laufende Provision; keine Einmalzahlungen/Vorschüsse). Zusätzliche Lohnarten je Person über „Details“.
+3. „Alle berechneten prüfen“ (Warnhinweise vorher in den Details ansehen und bestätigen).
+4. „Alle geprüften abschließen“ – PDFs werden archiviert.
+5. **Überweisungen (SEPA):** Ausführungsdatum wählen, SEPA-Datei herunterladen und im Online-Banking importieren.
+   Voraussetzung: gültige Firmen-IBAN; Mitarbeiter ohne gültige IBAN werden angezeigt und ausgelassen.
+
+Abrechnungen mit blockierenden Hinweisen bleiben „Berechnet“ und müssen einzeln geklärt werden.
+
+## Einzelabrechnung (8 Schritte)
+
+*Einzelabrechnung*
 
 1. **Mitarbeiter** und 2. **Monat** wählen → „Abrechnung starten“.
 3. **Stammdaten** werden automatisch geladen und angezeigt.
@@ -57,6 +72,19 @@ Abgeschlossene Abrechnung öffnen → „Korrektur erstellen“ mit Begründung 
 - **Abrechnungsarchiv**: Suche nach Name/Personalnummer, Jahr, Monat, Status; Summen gültiger Versionen; PDF-Download.
 - **Auswertungen**: Lohnjournal je Monat (Kontrollwerte für Lohnsteuer-Anmeldung), Beiträge je Krankenkasse
   (Hilfe für Beitragsnachweise), Jahreswerte je Mitarbeiter, CSV-Export (Excel).
+
+## Lohnkonto und Datenauskunft
+
+In der Personalakte: **„Lohnkonto <Jahr>“** erzeugt eine Jahresübersicht (PDF) aller abgeschlossenen Monate mit
+Steuer- und SV-Werten. Administratoren können über **„Datenauskunft“** alle zu einer Person gespeicherten Daten
+als JSON-Datei exportieren (Auskunftsersuchen nach Art. 15 DSGVO). Beide Abrufe werden protokolliert.
+
+## Zwei-Faktor-Anmeldung
+
+Seitenleiste → *Zwei-Faktor-Anmeldung* → „Einrichtung starten“ → QR-Code mit einer Authenticator-App scannen →
+Code eingeben → **Wiederherstellungscodes sicher notieren**. Danach wird bei jeder Anmeldung zusätzlich der
+6-stellige Code abgefragt. Administratoren können die Einrichtung unter *Einstellungen → Sicherheit* je Rolle
+verpflichtend machen und bei verlorenem Smartphone in der Benutzerverwaltung zurücksetzen.
 
 ## Urlaub
 

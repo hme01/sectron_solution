@@ -25,6 +25,7 @@ und dient als Grundlage für das Verzeichnis von Verarbeitungstätigkeiten.
 | Brute-Force-Schutz | Sperre nach 5 Fehlversuchen für 15 Min. (konfigurierbar), zusätzlich IP-basiertes Limit; einheitliche Fehlermeldung (keine Benutzer-Enumeration), konstante Prüfzeit |
 | Sitzungen | serverseitig gespeichert; Cookie enthält 256-Bit-Zufallstoken, DB nur SHA-256-Hash; `HttpOnly`, `SameSite=Strict`, `Secure` im Serverbetrieb |
 | Ablauf | Abmeldung nach Inaktivität (Standard 30 Min., konfigurierbar) und nach max. 12 h; Rollenwechsel/Sperre/Passwortänderung beenden Sitzungen |
+| Zwei-Faktor-Anmeldung | TOTP nach RFC 6238 (Authenticator-App), Geheimnis verschlüsselt gespeichert, Schutz vor Wiederverwendung eines Codes, max. 5 Versuche je Anmeldung, 10 Wiederherstellungscodes (nur Hash gespeichert); je Rolle verpflichtend schaltbar (empfohlen: Administrator, Lohnbuchhaltung); Zurücksetzen durch Administrator wird protokolliert |
 | Passwort-Zurücksetzung | einmalig nutzbare Links (Einladung 72 h, Zurücksetzen 2 h), Token nur als Hash gespeichert; Übermittlung durch den Administrator auf sicherem Weg (kein E-Mail-Versand integriert) |
 | Sitzungsverwaltung | Administrator sieht aktive Sitzungen (Zeit, IP, Browser) und kann sie beenden |
 
@@ -105,9 +106,10 @@ Vorher: Archivieren (Status „Archiviert“) – die Daten bleiben vollständig
 
 ## 9. Bekannte Grenzen / Ausbaumöglichkeiten
 
-- Keine Zwei-Faktor-Authentifizierung (empfohlene Erweiterung: TOTP).
 - Kein E-Mail-Versand (Einladungs-/Reset-Links werden angezeigt und müssen sicher übermittelt werden).
 - CSP erlaubt `'unsafe-inline'` für Skripte (Next.js-Hydration); Erweiterung: Nonce-basierte CSP.
 - Keine automatische Schlüsselrotation.
-- Auskunftsersuchen (Art. 15 DSGVO): Daten über Personalakte und PDF-Abrechnungen; ein strukturierter
-  Gesamtexport je Person ist als Erweiterung vorgesehen.
+- Auskunftsersuchen (Art. 15 DSGVO) und Datenübertragbarkeit (Art. 20): strukturierter JSON-Export je Person
+  (Personalakte → „Datenauskunft“, nur Administratoren, protokolliert) zusätzlich zu den PDF-Abrechnungen.
+- SEPA-Dateien enthalten IBAN und Beträge im Klartext (für die Bank erforderlich) – nach dem Upload ins
+  Online-Banking löschen und nicht per E-Mail versenden.

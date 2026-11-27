@@ -13,15 +13,18 @@ Migrationen und Grunddaten ein und rufen die echten Services, Server-Logik und A
 
 | Datei | Prüft |
 |---|---|
-| `tests/unit/lohnsteuer-bmf.test.ts` | 106 amtliche Prüffälle der BMF-Schnittstelle 2026 (LSt, Soli, KiSt-Bemessung, sonstige Bezüge, Tageslohn) |
-| `tests/unit/payroll-engine.test.ts` | Referenzabrechnung März 2026, Steuerklassen/KV/PV/RV/AV, BBG, PV-Zuschlag/-Abschläge/Sachsen, Kirchensteuer, Teilmonat, Einmalzahlung, Märzklausel-Sperre, SFN-Zuschläge, Sachbezug-Freigrenze, Pauschalierung, Netto-Be-/Abzüge, Midijob, blockierende Fälle, automatische Positionen |
+| `tests/unit/lohnsteuer-bmf.test.ts` | 113 amtliche Prüffälle der BMF-Schnittstelle 2026 (LSt, Soli, KiSt-Bemessung, sonstige Bezüge, Tageslohn, privat Versicherte, Beschäftigte ohne RV/AV) |
+| `tests/unit/payroll-engine.test.ts` | Referenzabrechnung März 2026, Steuerklassen/KV/PV/RV/AV, BBG, PV-Zuschlag/-Abschläge/Sachsen, Kirchensteuer, Teilmonat, Einmalzahlung, Märzklausel (Zuordnung zum Vorjahr, Vorjahresraum, Sperre ohne Vorjahreswerte), private KV/PV (Zuschuss, Höchstbeträge), kurzfristige Beschäftigung (Umlagen, Pauschsteuer 25 %, Befristung), SFN-Zuschläge, Sachbezug-Freigrenze, Pauschalierung, Netto-Be-/Abzüge, Midijob, blockierende Fälle, automatische Positionen |
 | `tests/unit/pdf.test.ts` | PDF: DIN A4, genau eine Seite, stabile Erzeugung |
 | `tests/unit/security.test.ts` | AES-256-GCM (Manipulationserkennung), Log-Schwärzung, Audit-Maskierung, Passwortrichtlinie, Standardrollen |
 | `tests/unit/validation.test.ts` | IBAN, BIC, Steuer-ID, SV-Nummer, deutsches Zahlenformat |
+| `tests/unit/sepa.test.ts` | SEPA-Datei: Summen, Kategorie SALA, Zeichensatz, **Validierung gegen das ISO-20022-Schema pain.001.001.09** (mit xmllint) |
+| `tests/unit/totp.test.ts` | TOTP/HOTP mit den Testvektoren aus RFC 6238/4226, Zeitfenster, Wiederverwendungsschutz, Wiederherstellungscodes |
+| `tests/integration/mfa.test.ts` | Einrichtung, Anmeldung nur mit Code, Wiederverwendung, Wiederherstellungscode, Versuchsgrenze, Pflicht je Rolle, Admin-Reset |
 | `tests/integration/auth.test.ts` | Argon2id, Anmeldung, einheitliche Fehlermeldung, Sperre nach 5 Fehlversuchen, gesperrte Konten, Sitzungsablauf/-widerruf, Passwort-Link |
-| `tests/integration/permissions.test.ts` | Rollen (HR ohne Gehalt/Bank/Steuer/SV), Lesender Zugriff, individuelle Rechte, **direkter PDF-/Export-Abruf ohne Recht → 401/403** |
+| `tests/integration/permissions.test.ts` | Rollen (HR ohne Gehalt/Bank/Steuer/SV), Lesender Zugriff, individuelle Rechte, **direkter PDF-/Export-/SEPA-/Lohnkonto-/Auskunft-Abruf ohne Recht → 401/403** |
 | `tests/integration/employees.test.ts` | Verschlüsselung in der DB, zentrale Validierung, **zwei Benutzer gleichzeitig (optimistische Sperre)**, Vergütungshistorie |
-| `tests/integration/payroll.test.ts` | Workflow Entwurf→Abgeschlossen mit PDF, Unveränderlichkeit, Korrekturversion, Sperre bei blockierenden Fällen, Neuberechnung nach Stammdatenänderung, gleichzeitige Bearbeitung derselben Abrechnung, Lohnarten/Zuschläge, Jahreswerte |
+| `tests/integration/payroll.test.ts` | Workflow Entwurf→Abgeschlossen mit PDF, Unveränderlichkeit, Korrekturversion, Sperre bei blockierenden Fällen, Neuberechnung nach Stammdatenänderung, gleichzeitige Bearbeitung derselben Abrechnung, Lohnarten/Zuschläge, Jahreswerte, Märzklausel mit 12 abgeschlossenen Vorjahresmonaten, Sammelabrechnung |
 | `tests/integration/backup.test.ts` | Verschlüsselte Backups, Wiederherstellungstest, Wiederherstellung in separate DB, falscher Schlüssel, Aufbewahrung, Pfadschutz |
 
 ## Protokoll der Testläufe bei der Erstellung (27.11.2026)
@@ -33,10 +36,11 @@ Alle Angaben beziehen sich auf tatsächlich ausgeführte Läufe in der Entwicklu
 |---|---|
 | `npm run typecheck` | ohne Fehler |
 | `npm run lint` | ohne Fehler/Warnungen |
-| `npm test` | **10 Testdateien, 176 Tests bestanden** (Unit 151, Integration 25) |
+| `npm test` | **13 Testdateien, 209 Tests bestanden** (Stand nach Erweiterung um Monatsabrechnung, SEPA, PKV, kurzfristige Beschäftigung, Märzklausel, Zwei-Faktor-Anmeldung, Lohnkonto) |
 | `docker build` (Produktions-Build inkl. `next build`) | erfolgreich |
-| `docker compose up` (db, app, backup) | alle Dienste gestartet, App „healthy“, Migrationen und Seed beim Start eingespielt |
+| `docker compose up` (db, app, backup) | alle Dienste gestartet, App „healthy“, Migrationen und Seed beim Start eingespielt; Update einer bestehenden Datenbank um die neue Migration erfolgreich |
 | Browser-Test (Playwright) lokal und gegen Docker-Stack | Erstanmeldung mit Pflicht-Passwortänderung, Abrechnung Minijob März 2026 anlegen → 36 Std. erfassen → berechnen (Auszahlung 521,95 €) → prüfen → abschließen → PDF-Download; Seiten Dashboard, Mitarbeiter, Personalakte, Firma, Benutzer, Rollen, Einstellungen, Lohnarten, Urlaub, Archiv, Auswertungen, Audit, Backups ohne Fehler |
+| Browser-Test Erweiterungen (Playwright) | Monatsabrechnung: 2 Mitarbeiter erfasst → berechnet → geprüft → abgeschlossen; Zwei-Faktor: Einrichtung per Schlüssel, Wiederherstellungscodes, Anmeldung mit Code |
 | Backup im Container (`scripts/backup.ts`, `verify-backup.ts`) | erstellt, Wiederherstellungstest erfolgreich (24 Tabellen) |
 | Wiederherstellung im Container (`restore.ts` wie in `restore.bat`) | Sicherheits-Backup erstellt, Wiederherstellung erfolgreich, Anwendung danach „healthy“ |
 | `docker compose -f docker-compose.yml -f docker-compose.prod.yml config` | gültig; nur Caddy veröffentlicht Ports 80/443; `COOKIE_SECURE=true` für die App |

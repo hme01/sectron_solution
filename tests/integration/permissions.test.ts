@@ -5,6 +5,9 @@ import { getEmployeeView, listEmployees, updateTax, updateBank } from "@/server/
 import { setPermissionOverrides } from "@/server/services/users";
 import { createDraft, calculatePayslip, checkPayslip, finalizePayslip } from "@/server/services/payroll";
 import { GET as sepaRoute } from "@/app/api/sepa/route";
+import { GET as lohnkontoRoute } from "@/app/api/employees/[id]/lohnkonto/route";
+import { GET as exportRoute2 } from "@/app/api/employees/[id]/export/route";
+import { writeFileSync } from "node:fs";
 import { encryptString } from "@/lib/crypto";
 import { GET as pdfRoute } from "@/app/api/payslips/[id]/pdf/route";
 import { GET as exportRoute } from "@/app/api/export/payroll/route";
@@ -105,6 +108,41 @@ describe("Rollen und Berechtigungen (serverseitig)", () => {
     const xml = await res.text();
     expect(xml).toContain("<IBAN>DE02120300000000202051</IBAN>");
     expect(xml).toContain("<CtgyPurp><Cd>SALA</Cd></CtgyPurp>");
+    actAs(null);
+  });
+
+  it("Lohnkonto-PDF und DSGVO-Datenauskunft nur mit passenden Rechten", async () => {
+    const admin = await createTestUser("ADMIN");
+    const payroll = await createTestUser("PAYROLL");
+    const hr = await createTestUser("HR");
+    const id = await createMinijobEmployee(admin.user, { entryDate: "2026-01-01", lastName: "Auskunft" });
+    for (const m of [1, 2]) {
+      const slip = await createDraft(admin.user, id, 2026, m, null);
+      const lv = async () => (await prisma.payslip.findUniqueOrThrow({ where: { id: slip } })).lockVersion;
+      await calculatePayslip(admin.user, slip, await lv(), { time: { regularHours: 20 + m }, manualItems: [] }, null);
+      await checkPayslip(admin.user, slip, await lv(), true, null);
+      await finalizePayslip(admin.user, slip, await lv(), null);
+    }
+    const lk = () => lohnkontoRoute(new Request(`http://localhost/api/employees/${id}/lohnkonto?jahr=2026`), { params: Promise.resolve({ id }) });
+    const ex = () => exportRoute2(new Request(`http://localhost/api/employees/${id}/export`), { params: Promise.resolve({ id }) });
+    actAs(hr.token);
+    expect((await lk()).status).toBe(403);
+    expect((await ex()).status).toBe(403);
+    actAs(payroll.token);
+    const pdf = await lk();
+    expect(pdf.status).toBe(200);
+    const bytes = Buffer.from(await pdf.arrayBuffer());
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    if (process.env.LOHNKONTO_SAMPLE) writeFileSync(process.env.LOHNKONTO_SAMPLE, bytes);
+    expect((await ex()).status).toBe(403); // Lohnbuchhaltung: keine vollständige Datenauskunft
+    actAs(admin.token);
+    const res = await ex();
+    expect(res.status).toBe(200);
+    const json = JSON.parse(await res.text());
+    expect(json.person.nachname).toBe("Auskunft");
+    expect(json.bankverbindung.iban).toBe("DE02120300000000202051");
+    expect(json.steuer.steuerId).toBe("86095742719");
+    expect(json.abrechnungen).toHaveLength(2);
     actAs(null);
   });
 });

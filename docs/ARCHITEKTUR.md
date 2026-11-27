@@ -40,6 +40,16 @@ Browser ──HTTPS──▶ Next.js (React Server Components + Server Actions)
    Vorgängerversion bei Korrektur auf `CORRECTED` setzen (Inhalt unverändert).
 5. `createCorrection` – neue Version mit Bezug (`supersedesId`) und Begründung.
 
+### Monatsabrechnung, SEPA, Lohnkonto
+- `src/server/services/payroll-batch.ts`: verarbeitet je Zeile die regulären Workflow-Funktionen (gleiche Rechte,
+  Sperren und Prüfungen); Fehler einer Zeile brechen die anderen nicht ab.
+- `src/lib/sepa/pain001.ts` (rein funktional, gegen ISO-20022-Schema getestet) + `src/server/services/sepa.ts`.
+- `src/lib/pdf/lohnkonto.ts` + `src/server/services/employee-reports.ts` (Lohnkonto, DSGVO-Auskunft).
+
+### Zwei-Faktor-Anmeldung
+- `src/lib/auth/totp.ts` (RFC 6238), `src/server/services/mfa.ts`. Nach korrektem Passwort wird statt einer Sitzung
+  eine Einmal-Herausforderung (`UserToken` Typ `MFA_CHALLENGE`, 5 Minuten) erzeugt; erst der gültige Code erzeugt die Sitzung.
+
 ### Gleichzeitiges Arbeiten
 - `Employee.version`, `Company.version`, `Payslip.lockVersion`: Updates nur mit erwarteter Version
   (`updateMany where {id, version}`); sonst `ConflictError` mit Hinweis zum Neuladen.
