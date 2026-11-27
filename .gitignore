@@ -12,8 +12,8 @@ src/generated/
 .env.*
 !.env.example
 # Backups und Laufzeitdaten
-backups/
-data/
+/backups/
+/data/
 # Tests / Logs
 coverage/
 *.log
