@@ -1,0 +1,44 @@
+# =============================================================================
+# Serverbetrieb (VPS): HTTPS über Caddy mit automatischen Let's-Encrypt-Zertifikaten
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Datenbank und Anwendung sind nicht direkt von außen erreichbar.
+# =============================================================================
+services:
+  db:
+    ports: !reset []
+
+  app:
+    ports: !reset []
+    environment:
+      COOKIE_SECURE: "true"
+      APP_URL: https://${DOMAIN:?DOMAIN fehlt in .env}
+
+  backup:
+    environment:
+      APP_URL: https://${DOMAIN}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN fehlt in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL fehlt in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  caddy-data:
+  caddy-config:

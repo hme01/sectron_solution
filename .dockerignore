@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+backups
+data
+coverage
+src/generated
+tests
+*.log
+tsconfig.tsbuildinfo
+next-env.d.ts
+Dockerfile
+docker-compose*.yml

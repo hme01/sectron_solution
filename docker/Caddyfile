@@ -1,0 +1,28 @@
+# Reverse Proxy mit automatischem HTTPS (Let's Encrypt)
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	request_body {
+		max_size 10MB
+	}
+
+	reverse_proxy app:3000 {
+		# Client-IP für Rate Limiting und Audit-Protokoll (vom Client gesendete Werte werden ersetzt)
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

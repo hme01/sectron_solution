@@ -1,0 +1,70 @@
+# =============================================================================
+# Lohnabrechnung – Docker Compose (lokaler Betrieb)
+#   Start:   docker compose up -d --build      (oder start.bat)
+#   Server:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# =============================================================================
+name: lohn
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lohn}
+      POSTGRES_USER: ${POSTGRES_USER:-lohn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+      TZ: Europe/Berlin
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    # Nur lokal erreichbar (z. B. für Datenbank-Werkzeuge); im Serverbetrieb entfernt
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  app:
+    build: .
+    image: lohn-app:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lohn}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lohn}
+      BACKUP_DIR: /app/backups
+    volumes:
+      - ./backups:/app/backups
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    logging: *logging
+
+  backup:
+    image: lohn-app:latest
+    restart: unless-stopped
+    command: ["backup-scheduler"]
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_started
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lohn}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lohn}
+      BACKUP_DIR: /app/backups
+    volumes:
+      - ./backups:/app/backups
+    healthcheck:
+      disable: true
+    logging: *logging
+
+volumes:
+  db-data:

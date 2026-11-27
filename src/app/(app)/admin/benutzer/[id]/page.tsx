@@ -4,7 +4,6 @@ import { ArrowLeft, Lock, Trash2, Unlock } from "lucide-react";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ActionButton, ActionForm, Field, SelectField, SubmitButton } from "@/components/forms";
