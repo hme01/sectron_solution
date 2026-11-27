@@ -38,7 +38,7 @@ describe("PDF-Lohnabrechnung", () => {
     expect(pdf.length).toBeGreaterThan(3000);
   });
 
-  it("ist reproduzierbar (gleiche Eingaben → gleiche Datei)", async () => {
+  it("ist stabil reproduzierbar (gleiche Eingaben → gleiche Dateigröße)", async () => {
     const a = await renderPayslipPdf(input);
     const b = await renderPayslipPdf(input);
     // pdfkit erzeugt eine zufällige Dokument-ID; Inhalt und Länge sind identisch

@@ -3,9 +3,12 @@
  *   npm run backup:restore -- <datei.dump.enc> --yes
  * Vorher wird automatisch ein Sicherheits-Backup des aktuellen Stands erstellt.
  * Die Anwendung sollte während der Wiederherstellung gestoppt sein.
+ *
+ * Serverumzug: Wurde das Backup mit einem anderen Backup-Schlüssel erstellt
+ * (z. B. lokal), diesen einmalig über RESTORE_BACKUP_KEY übergeben.
  */
 import "dotenv/config";
-import { createBackup, restoreBackup } from "../src/server/backup/backup";
+import { backupKey, createBackup, restoreBackup } from "../src/server/backup/backup";
 import { existsSync } from "node:fs";
 
 async function main() {
@@ -27,7 +30,8 @@ async function main() {
       console.warn("⚠ Sicherheits-Backup nicht möglich (leere/neue Datenbank?):", e instanceof Error ? e.message : e);
     }
   }
-  await restoreBackup(file, process.env.DATABASE_URL!);
+  const key = backupKey(process.env.RESTORE_BACKUP_KEY || process.env.BACKUP_ENCRYPTION_KEY);
+  await restoreBackup(file, process.env.DATABASE_URL!, key);
   console.log("✔ Wiederherstellung abgeschlossen. Bitte die Anwendung neu starten.");
 }
 

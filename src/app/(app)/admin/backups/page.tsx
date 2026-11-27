@@ -50,7 +50,7 @@ export default async function BackupsPage() {
             {list.length === 0 && <TableRow><TableCell colSpan={7} className="text-muted-foreground">Noch keine Backups vorhanden.</TableCell></TableRow>}
             {list.map((b) => (
               <TableRow key={b.file}>
-                <TableCell className="font-mono text-xs">{b.file}</TableCell>
+                <TableCell className="max-w-56 whitespace-normal break-all font-mono text-xs">{b.file}</TableCell>
                 <TableCell>{formatDateTime(b.createdAt)}</TableCell>
                 <TableCell><Badge variant="secondary">{b.kind}</Badge></TableCell>
                 <TableCell className="text-right tabular">{(b.sizeBytes / 1024).toFixed(0)} KB</TableCell>

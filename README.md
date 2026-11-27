@@ -1,1 +1,120 @@
-# sectron_solution
+# Lohnabrechnung – interne webbasierte Lohnabrechnungssoftware
+
+Eigene Lohnabrechnungssoftware für das Unternehmen: Mitarbeiter einmalig anlegen, jeden Monat nur
+Stunden, Zuschläge und Sonderzahlungen erfassen – das Programm berechnet Brutto/Netto (Lohnsteuer nach
+dem **amtlichen Programmablaufplan des BMF**), erzeugt eine druckfertige PDF-Abrechnung und archiviert
+sie unveränderlich.
+
+Läuft **lokal auf einem Windows-PC** (Docker Desktop) und später **unverändert auf einem eigenen Server**
+mit Domain und HTTPS. Mehrere Benutzer arbeiten gleichzeitig mit eigenen Zugängen und Rollen.
+
+> **Wichtig:** Die Software ist kein systemgeprüftes Entgeltabrechnungsprogramm im Sinne der GKV
+> (ITSG-Zertifizierung). Elektronische Meldungen (ELStAM-Abruf, Lohnsteuer-Anmeldung, Beitragsnachweise,
+> DEÜV-Meldungen) sind **nicht** enthalten. Welche Berechnungsfälle vollständig umgesetzt, validiert,
+> nur eingeschränkt oder gar nicht unterstützt sind, steht in [docs/BERECHNUNG.md](docs/BERECHNUNG.md).
+> Nicht unterstützte Fälle werden in der Anwendung als **blockierend** markiert – solche Abrechnungen
+> können nicht geprüft oder abgeschlossen werden.
+
+---
+
+## Schnellstart (Windows)
+
+1. **Docker Desktop** installieren und starten: <https://www.docker.com/products/docker-desktop/>
+2. Projektordner auf den PC kopieren (oder `git clone`).
+3. **`start.bat`** doppelklicken.
+   - Beim ersten Start wird automatisch eine `.env` mit sicheren Zufallsschlüsseln erzeugt.
+   - Das **Startpasswort des Administrators** wird im Fenster angezeigt.
+4. Der Browser öffnet <http://localhost:3000>. Anmelden mit `admin` und dem angezeigten Passwort,
+   danach ein eigenes Passwort vergeben.
+5. **`.env` sichern** (z. B. im Passwort-Safe) – sie enthält die Schlüssel für verschlüsselte Daten und Backups.
+
+Ausführliche Anleitung mit Screenshots-Hinweisen und Fehlerbehebung: [docs/INSTALLATION_WINDOWS.md](docs/INSTALLATION_WINDOWS.md)
+
+| Datei | Zweck |
+|---|---|
+| `start.bat` | Anwendung bauen/starten, Browser öffnen |
+| `stop.bat` | Anwendung stoppen (Daten bleiben erhalten) |
+| `backup.bat` | Verschlüsseltes Backup erstellen **und** Wiederherstellung testen |
+| `restore.bat` | Backup auswählen und wiederherstellen (vorher automatisches Sicherheits-Backup) |
+| `logs.bat` | Protokolle anzeigen |
+
+## Funktionsumfang
+
+- **Mehrbenutzer & Rechte:** eigene Konten, Rollen *Administrator, Lohnbuchhaltung, Personalverwaltung,
+  Lesender Zugriff*, individuelle Rechte, Einladungs-/Passwort-Links, Sperren, aktive Sitzungen verwalten.
+  Alle Rechte werden **serverseitig** geprüft (auch für PDF-/Export-URLs).
+- **Dashboard:** Mitarbeiterzahlen, offene/abgeschlossene Abrechnungen, Brutto- und Auszahlungssummen,
+  letzte Aktivitäten, Schnellzugriffe.
+- **Firma:** Stammdaten, Logo, Bankverbindung, U1-Teilnahme. Abgeschlossene Abrechnungen behalten die damaligen Firmendaten.
+- **Personalakte:** persönliche Daten, Steuer, Sozialversicherung (Beitragsgruppen, Personengruppe, Kinder, Midijob),
+  Beschäftigung & Vergütung mit Historie („gültig ab“), Bankverbindung. Felder werden je Beschäftigungsart ein-/ausgeblendet.
+- **Abrechnungsassistent (8 Schritte):** Mitarbeiter → Monat → Stammdaten → Arbeitszeit → Zuschläge/Lohnarten →
+  Berechnen → Prüfen → Abschließen & PDF.
+- **Berechnung:** Lohnsteuer/Soli/Kirchensteuer nach amtlichem PAP (2025, 2026), KV/PV/RV/AV mit BBG,
+  Minijob, Midijob, Einmalzahlungen, steuerfreie SFN-Zuschläge, Teilmonate, Sachbezüge, Pauschalierung,
+  Umlagen, Arbeitgeberkosten, Jahreswerte. Nachvollziehbarer Rechenweg in der Oberfläche.
+- **PDF:** DIN A4, eine Seite, angelehnt an die gewohnte Brutto/Netto-Abrechnung.
+- **Archiv:** Suche nach Mitarbeiter, Personalnummer, Monat, Jahr, Status. Status *Entwurf, Berechnet, Geprüft,
+  Abgeschlossen, Korrigiert*. Korrekturen als neue Version; Original bleibt unverändert (inkl. PDF-Prüfsumme).
+- **Urlaub:** Anspruch, Resturlaub Vorjahr, genommen, verbleibend, Historie; Vorbelegung im Assistenten.
+- **Auswertungen:** Lohnjournal je Monat, Beiträge je Krankenkasse, Jahreswerte je Mitarbeiter, CSV-Export.
+- **Sicherheit:** Argon2id, serverseitige Sitzungen, Sperre nach Fehlversuchen, Inaktivitäts-Abmeldung,
+  AES-256-GCM-Verschlüsselung von IBAN/Steuer-ID/SV-Nummer/Dokumenten, Audit-Protokoll, Sicherheits-Header.
+- **Backups:** täglich automatisch, verschlüsselt, getrennt gespeichert, wöchentlicher Wiederherstellungstest,
+  Wiederherstellung per Skript.
+
+## Dokumentation
+
+| Dokument | Inhalt |
+|---|---|
+| [docs/INSTALLATION_WINDOWS.md](docs/INSTALLATION_WINDOWS.md) | Lokale Installation unter Windows Schritt für Schritt |
+| [docs/BEDIENUNG.md](docs/BEDIENUNG.md) | Bedienung: Ersteinrichtung und monatlicher Ablauf |
+| [docs/BERECHNUNG.md](docs/BERECHNUNG.md) | Berechnungsengine: Grundlagen, Validierung, **nicht unterstützte Fälle** |
+| [docs/SERVER_UMZUG.md](docs/SERVER_UMZUG.md) | Umzug auf einen VPS mit Domain und HTTPS, Updates, Monitoring |
+| [docs/BACKUP.md](docs/BACKUP.md) | Backup-Strategie, Wiederherstellung, Prüfung |
+| [docs/DATENSCHUTZ_SICHERHEIT.md](docs/DATENSCHUTZ_SICHERHEIT.md) | Datenschutz- und Sicherheitskonzept, Lösch-/Aufbewahrungskonzept |
+| [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) | Aufbau, Datenmodell, Module, Erweiterung |
+| [docs/TECHNOLOGIEN.md](docs/TECHNOLOGIEN.md) | Verwendete Technologien und Versionen |
+| [docs/TESTS.md](docs/TESTS.md) | Automatisierte Tests und dokumentierte Testläufe |
+| [CLAUDE.md](CLAUDE.md) | Hinweise für die Weiterentwicklung mit Claude Code |
+
+## Entwicklung ohne Docker (optional)
+
+Voraussetzungen: Node.js ≥ 22.12, PostgreSQL ≥ 16.
+
+```bash
+npm install                      # installiert Abhängigkeiten und erzeugt den Prisma-Client
+cp .env.example .env             # DATABASE_URL und Schlüssel eintragen (openssl rand -base64 32)
+npx prisma migrate deploy        # Datenbankschema anlegen
+npm run db:seed                  # Rollen, Lohnarten, Jahresparameter, erster Admin
+npm run dev                      # http://localhost:3000
+```
+
+Weitere Befehle:
+
+| Befehl | Zweck |
+|---|---|
+| `npm test` | alle Tests (Unit + Integration; Integration benötigt PostgreSQL, legt `<db>_test` an) |
+| `npm run test:unit` | nur Unit-Tests (ohne Datenbank) |
+| `npm run typecheck` / `npm run lint` | Typprüfung / Linting |
+| `npm run db:migrate -- --name <name>` | neue Migration nach Schemaänderung |
+| `npm run pap:generate` | Lohnsteuer-Code aus BMF-XML neu erzeugen |
+| `npm run pap:fetch-testcases` | amtliche Prüffälle vom BMF abrufen |
+| `npm run backup` / `backup:verify` / `backup:restore` | Backups per Kommandozeile |
+| `npm run admin:create -- <user> <mail> <pass>` | Notfall-Administrator anlegen/zurücksetzen |
+
+## Projektstruktur
+
+```
+prisma/               Datenbankschema, Migrationen, Seed (Grunddaten, optionale Demodaten)
+scripts/              Backup/Restore/Verify, PAP-Generator, Windows- und Server-Skripte
+src/app/              Next.js App Router: Seiten, Server Actions, API-Routen
+src/components/       UI-Komponenten (shadcn/ui-Stil)
+src/lib/payroll/      Berechnungsengine (rein funktional, ohne DB): PAP, Parameter, SV, Engine
+src/lib/pdf/          PDF-Lohnabrechnung
+src/lib/auth/         Rechte, Sitzungen, Passwörter, Rate Limiting
+src/server/services/  Geschäftslogik mit Datenbankzugriff (Mitarbeiter, Abrechnung, Urlaub …)
+src/server/backup/    Verschlüsselte Backups
+tests/                Unit- und Integrationstests, amtliche BMF-Prüffälle
+docker/, Dockerfile, docker-compose*.yml   Deployment
+```
