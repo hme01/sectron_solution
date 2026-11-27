@@ -28,6 +28,7 @@ export function ActionForm<T>({
   children,
   className,
   redirectTo,
+  redirectToPrefix,
   confirmMessage,
   onSuccess,
   showErrorAlert = true,
@@ -38,6 +39,8 @@ export function ActionForm<T>({
   children: React.ReactNode;
   className?: string;
   redirectTo?: string | ((data: T | undefined) => string);
+  /** Für Server-Komponenten: Weiterleitung zu `${prefix}${data.id}` */
+  redirectToPrefix?: string;
   confirmMessage?: string;
   onSuccess?: (data: T | undefined) => void;
   showErrorAlert?: boolean;
@@ -60,7 +63,9 @@ export function ActionForm<T>({
         if (res.message) toast.success(res.message);
         if (resetOnSuccess) form.reset();
         onSuccess?.(res.data);
-        if (redirectTo) router.push(typeof redirectTo === "function" ? redirectTo(res.data) : redirectTo);
+        const dataId = (res.data as { id?: string } | undefined)?.id;
+        if (redirectToPrefix && dataId) router.push(`${redirectToPrefix}${dataId}`);
+        else if (redirectTo) router.push(typeof redirectTo === "function" ? redirectTo(res.data) : redirectTo);
         else if (refresh) router.refresh();
       } else {
         toast.error(res.error);
