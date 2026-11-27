@@ -3,7 +3,9 @@ import { prisma } from "@/lib/db";
 import { ForbiddenError } from "@/lib/auth/guard";
 import { getEmployeeView, listEmployees, updateTax, updateBank } from "@/server/services/employees";
 import { setPermissionOverrides } from "@/server/services/users";
-import { createDraft, calculatePayslip } from "@/server/services/payroll";
+import { createDraft, calculatePayslip, checkPayslip, finalizePayslip } from "@/server/services/payroll";
+import { GET as sepaRoute } from "@/app/api/sepa/route";
+import { encryptString } from "@/lib/crypto";
 import { GET as pdfRoute } from "@/app/api/payslips/[id]/pdf/route";
 import { GET as exportRoute } from "@/app/api/export/payroll/route";
 import { actAs, createMinijobEmployee, createTestUser } from "../helpers/fixtures";
@@ -78,6 +80,31 @@ describe("Rollen und Berechtigungen (serverseitig)", () => {
     expect((await exportRoute(new Request("http://localhost/api/export/payroll?jahr=2026"))).status).toBe(403);
     actAs(admin.token);
     expect((await exportRoute(new Request("http://localhost/api/export/payroll?jahr=2026"))).status).toBe(200);
+    actAs(null);
+  });
+
+  it("SEPA-Datei nur mit Abrechnungs- und Bankdatenrecht; enthält nur abgeschlossene Abrechnungen", async () => {
+    const admin = await createTestUser("ADMIN");
+    const payroll = await createTestUser("PAYROLL");
+    const hr = await createTestUser("HR");
+    await prisma.company.updateMany({ data: { ibanEnc: encryptString("DE89370400440532013000"), bic: "COBADEFFXXX" } });
+    const id = await createMinijobEmployee(admin.user, { entryDate: "2026-01-01" });
+    const slip = await createDraft(admin.user, id, 2026, 10, null);
+    const lv = async () => (await prisma.payslip.findUniqueOrThrow({ where: { id: slip } })).lockVersion;
+    await calculatePayslip(admin.user, slip, await lv(), { time: { regularHours: 30 }, manualItems: [] }, null);
+    const url = "http://localhost/api/sepa?jahr=2026&monat=10&datum=2026-10-30";
+    actAs(payroll.token);
+    expect((await sepaRoute(new Request(url))).status).toBe(422); // noch nicht abgeschlossen
+    await checkPayslip(admin.user, slip, await lv(), true, null);
+    await finalizePayslip(admin.user, slip, await lv(), null);
+    actAs(hr.token);
+    expect((await sepaRoute(new Request(url))).status).toBe(403);
+    actAs(payroll.token);
+    const res = await sepaRoute(new Request(url));
+    expect(res.status).toBe(200);
+    const xml = await res.text();
+    expect(xml).toContain("<IBAN>DE02120300000000202051</IBAN>");
+    expect(xml).toContain("<CtgyPurp><Cd>SALA</Cd></CtgyPurp>");
     actAs(null);
   });
 });

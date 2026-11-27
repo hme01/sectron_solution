@@ -9,6 +9,7 @@ import { currentPayrollMonth } from "@/server/services/periods";
 import type { PayrollResult } from "@/lib/payroll/engine/types";
 import type { PayslipInput } from "@/server/services/payroll";
 import { BatchGrid, type BatchRow } from "./batch-grid";
+import { SepaCard } from "./sepa-card";
 import { batchCalculateAction, batchCheckAction, batchFinalizeAction } from "./actions";
 
 export const metadata = { title: "Monatsabrechnung" };
@@ -76,6 +77,7 @@ export default async function MonthBatchPage({ searchParams }: { searchParams: P
           finalize={batchFinalizeAction.bind(null, year, month)}
         />
       )}
+      {can(user, "payroll.view", "employees.bank.view") && <SepaCard user={user} year={year} month={month} />}
     </>
   );
 }
