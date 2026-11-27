@@ -13,7 +13,7 @@ import { formatDateTime } from "@/lib/utils";
 import { activeSessions } from "@/server/services/users";
 import { ResetLinkButton } from "../user-form";
 import {
-  createResetLinkAction, deleteUserAction, revokeSessionAction, savePermissionOverridesAction, setTemporaryPasswordAction,
+  createResetLinkAction, deleteUserAction, resetMfaAction, revokeSessionAction, savePermissionOverridesAction, setTemporaryPasswordAction,
   setUserStatusAction, updateUserAction,
 } from "../actions";
 
@@ -66,6 +66,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               <div className="flex justify-between"><dt className="text-muted-foreground">Letzte Anmeldung</dt><dd>{formatDateTime(user.lastLoginAt)} {user.lastLoginIp ? `(${user.lastLoginIp})` : ""}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Passwort geändert</dt><dd>{formatDateTime(user.passwordChangedAt)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Fehlversuche</dt><dd>{user.failedLoginCount}</dd></div>
+              <div className="flex items-center justify-between"><dt className="text-muted-foreground">Zwei-Faktor-Anmeldung</dt><dd className="flex items-center gap-2">{user.totpEnabled ? "aktiv" : "nicht eingerichtet"}{user.totpEnabled && !isMe && <ActionButton action={resetMfaAction.bind(null, id)} variant="ghost" confirmMessage="Zwei-Faktor-Anmeldung dieses Benutzers zurücksetzen (z. B. bei verlorenem Smartphone)?">Zurücksetzen</ActionButton>}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Erstellt</dt><dd>{formatDateTime(user.createdAt)}</dd></div>
             </dl>
           </CardContent>

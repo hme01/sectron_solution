@@ -5,15 +5,55 @@ import { z } from "zod";
 import { clientIp, clientUserAgent, getCurrentUser, requireActionUser } from "@/lib/auth/guard";
 import { clearSessionCookie, revokeSession } from "@/lib/auth/session";
 import { changeOwnPassword, login, setPasswordWithToken } from "@/server/services/auth";
+import { completeMfaLogin, confirmTotpSetup, disableTotp, regenerateRecoveryCodes, startTotpSetup } from "@/server/services/mfa";
 import { audit } from "@/server/audit";
 import { runAction, UserError, type ActionResult } from "@/server/action";
 
-export async function loginAction(fd: FormData): Promise<ActionResult<{ next: string }>> {
-  return runAction(async () => {
+export async function loginAction(fd: FormData): Promise<ActionResult<{ next: string; mfaChallenge?: string }>> {
+  return runAction<{ next: string; mfaChallenge?: string }>(async () => {
     const identifier = String(fd.get("identifier") ?? "");
     const password = String(fd.get("password") ?? "");
     const res = await login(identifier, password, { ip: await clientIp(), userAgent: await clientUserAgent() });
+    if (res.mfaChallenge) return { ok: true, data: { next: "", mfaChallenge: res.mfaChallenge } };
     return { ok: true, data: { next: res.mustChangePassword ? "/passwort-aendern" : "/" } };
+  });
+}
+
+export async function verifyMfaAction(fd: FormData): Promise<ActionResult<{ next: string }>> {
+  return runAction(async () => {
+    const res = await completeMfaLogin(String(fd.get("challenge") ?? ""), String(fd.get("code") ?? ""), { ip: await clientIp(), userAgent: await clientUserAgent() });
+    return { ok: true, data: { next: res.mustChangePassword ? "/passwort-aendern" : "/" } };
+  });
+}
+
+export async function startTotpAction(): Promise<ActionResult<{ secret: string; qr: string }>> {
+  return runAction(async () => {
+    const user = await requireActionUser();
+    return { ok: true, data: await startTotpSetup(user) };
+  });
+}
+
+export async function confirmTotpAction(fd: FormData): Promise<ActionResult<{ codes: string[] }>> {
+  return runAction(async () => {
+    const user = await requireActionUser();
+    const codes = await confirmTotpSetup(user, String(fd.get("code") ?? ""), await clientIp());
+    return { ok: true, message: "Zwei-Faktor-Anmeldung aktiviert.", data: { codes } };
+  });
+}
+
+export async function regenerateCodesAction(fd: FormData): Promise<ActionResult<{ codes: string[] }>> {
+  return runAction(async () => {
+    const user = await requireActionUser();
+    const codes = await regenerateRecoveryCodes(user, String(fd.get("code") ?? ""), await clientIp());
+    return { ok: true, message: "Neue Wiederherstellungscodes erzeugt.", data: { codes } };
+  });
+}
+
+export async function disableTotpAction(fd: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActionUser();
+    await disableTotp(user, String(fd.get("password") ?? ""), String(fd.get("code") ?? ""), await clientIp());
+    return { ok: true, message: "Zwei-Faktor-Anmeldung deaktiviert." };
   });
 }
 

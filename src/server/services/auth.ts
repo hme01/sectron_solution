@@ -8,6 +8,7 @@ import { createSession, purgeExpiredSessions, revokeAllUserSessions } from "@/li
 import { getSecuritySettings } from "@/server/settings";
 import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
+import { createMfaChallenge } from "./mfa";
 import type { CurrentUser } from "@/lib/auth/guard";
 
 const GENERIC_LOGIN_ERROR = "Benutzername/E-Mail oder Passwort ist falsch.";
@@ -51,6 +52,11 @@ export async function login(identifierRaw: string, password: string, meta: { ip:
     throw new UserError(GENERIC_LOGIN_ERROR);
   }
 
+  if (user.totpEnabled) {
+    // Passwort korrekt – Sitzung erst nach dem zweiten Faktor
+    await prisma.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null } });
+    return { mustChangePassword: user.mustChangePassword, mfaChallenge: await createMfaChallenge(user.id) };
+  }
   await prisma.user.update({
     where: { id: user.id },
     data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date(), lastLoginIp: meta.ip },
@@ -59,7 +65,7 @@ export async function login(identifierRaw: string, password: string, meta: { ip:
   await createSession(user.id, meta);
   await audit({ userId: user.id, username: user.username, action: "LOGIN", entityType: "User", entityId: user.id, summary: "Anmeldung", ipAddress: meta.ip });
   if (Math.random() < 0.1) await purgeExpiredSessions();
-  return { mustChangePassword: user.mustChangePassword };
+  return { mustChangePassword: user.mustChangePassword, mfaChallenge: null as string | null };
 }
 
 export async function changeOwnPassword(user: CurrentUser, current: string, next: string, ip: string | null) {

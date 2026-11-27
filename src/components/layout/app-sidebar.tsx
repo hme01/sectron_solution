@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered,
-  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet,
+  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet, ShieldCheck,
 } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
@@ -84,6 +84,9 @@ export function AppSidebar({
           </div>
           <Link href="/passwort-aendern" className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/85 hover:bg-sidebar-accent/60">
             <KeyRound className="size-4" /> Passwort ändern
+          </Link>
+          <Link href="/zwei-faktor" className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/85 hover:bg-sidebar-accent/60">
+            <ShieldCheck className="size-4" /> Zwei-Faktor-Anmeldung
           </Link>
           <form action={logoutAction}>
             <button type="submit" className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/85 hover:bg-sidebar-accent/60">

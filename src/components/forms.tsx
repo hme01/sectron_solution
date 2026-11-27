@@ -65,7 +65,10 @@ export function ActionForm<T>({
         onSuccess?.(res.data);
         const dataId = (res.data as { id?: string } | undefined)?.id;
         if (redirectToPrefix && dataId) router.push(`${redirectToPrefix}${dataId}`);
-        else if (redirectTo) router.push(typeof redirectTo === "function" ? redirectTo(res.data) : redirectTo);
+        else if (redirectTo) {
+          const target = typeof redirectTo === "function" ? redirectTo(res.data) : redirectTo;
+          if (target) router.push(target);
+        }
         else if (refresh) router.refresh();
       } else {
         toast.error(res.error);

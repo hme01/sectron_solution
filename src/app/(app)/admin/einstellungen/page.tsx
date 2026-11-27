@@ -19,10 +19,11 @@ export const metadata = { title: "Einstellungen" };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   await requirePagePermission("settings.manage");
   const sp = await searchParams;
-  const [security, insurers, paramSets] = await Promise.all([
+  const [security, insurers, paramSets, roles] = await Promise.all([
     getSecuritySettings(),
     prisma.healthInsurer.findMany({ orderBy: { name: "asc" } }),
     prisma.legalParameterSet.findMany({ orderBy: [{ year: "desc" }, { version: "desc" }] }),
+    prisma.role.findMany({ orderBy: { createdAt: "asc" } }),
   ]);
   const activeByYear = new Map<number, (typeof paramSets)[number]>();
   for (const p of paramSets) if (p.status === "ACTIVE" && !activeByYear.has(p.year)) activeByYear.set(p.year, p);
@@ -145,6 +146,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <Field name="sessionMaxHours" label="Maximale Sitzungsdauer (Stunden)" type="number" defaultValue={security.sessionMaxHours} min={1} max={24} />
                 <Field name="maxFailedLogins" label="Fehlversuche bis zur Sperre" type="number" defaultValue={security.maxFailedLogins} min={3} max={20} />
                 <Field name="lockoutMinutes" label="Sperrdauer (Minuten)" type="number" defaultValue={security.lockoutMinutes} min={1} max={1440} />
+                <fieldset className="grid gap-2 sm:col-span-2">
+                  <legend className="mb-1 text-sm font-medium">Zwei-Faktor-Anmeldung verpflichtend für</legend>
+                  {roles.map((r) => (
+                    <label key={r.id} className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="mfaRole" value={r.key} defaultChecked={security.mfaRequiredRoles.includes(r.key)} className="size-4" /> {r.name}
+                    </label>
+                  ))}
+                  <p className="text-xs text-muted-foreground">Betroffene Benutzer müssen die Einrichtung bei der nächsten Anmeldung abschließen. Empfohlen für Administrator und Lohnbuchhaltung.</p>
+                </fieldset>
                 <div className="sm:col-span-2"><SubmitButton>Speichern</SubmitButton></div>
               </ActionForm>
             </CardContent>

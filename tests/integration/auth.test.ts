@@ -57,10 +57,10 @@ describe("Anmeldung und Sitzungen", () => {
     expect(await validateSessionToken(token)).toBeNull();
 
     const second = await createTestUser("READONLY");
-    await saveSecuritySettings({ sessionTimeoutMinutes: 5, sessionMaxHours: 12, maxFailedLogins: 5, lockoutMinutes: 15 }, second.user.id);
+    await saveSecuritySettings({ sessionTimeoutMinutes: 5, sessionMaxHours: 12, maxFailedLogins: 5, lockoutMinutes: 15, mfaRequiredRoles: [] }, second.user.id);
     await prisma.session.updateMany({ where: { userId: second.user.id }, data: { lastActiveAt: new Date(Date.now() - 10 * 60_000) } });
     expect(await validateSessionToken(second.token)).toBeNull();
-    await saveSecuritySettings({ sessionTimeoutMinutes: 30, sessionMaxHours: 12, maxFailedLogins: 5, lockoutMinutes: 15 }, second.user.id);
+    await saveSecuritySettings({ sessionTimeoutMinutes: 30, sessionMaxHours: 12, maxFailedLogins: 5, lockoutMinutes: 15, mfaRequiredRoles: [] }, second.user.id);
     actAs(null);
   });
 

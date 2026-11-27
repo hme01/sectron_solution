@@ -12,6 +12,8 @@ export const securitySettingsSchema = z.object({
   maxFailedLogins: z.number().int().min(3).max(20).default(5),
   /** Dauer der temporären Sperre (Minuten) */
   lockoutMinutes: z.number().int().min(1).max(1440).default(15),
+  /** Rollen (Schlüssel), für die die Zwei-Faktor-Anmeldung Pflicht ist */
+  mfaRequiredRoles: z.array(z.string()).default([]),
 });
 export type SecuritySettings = z.infer<typeof securitySettingsSchema>;
 

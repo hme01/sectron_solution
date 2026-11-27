@@ -2,6 +2,7 @@
 
 import { clientIp, requireActionPermission } from "@/lib/auth/guard";
 import { runAction, type ActionResult } from "@/server/action";
+import { adminResetTotp } from "@/server/services/mfa";
 import {
   adminRevokeSession, createResetLink, createUser, deleteUser, setPermissionOverrides, setRolePermissions,
   setTemporaryPassword, setUserStatus, updateUser,
@@ -91,5 +92,13 @@ export async function revokeSessionAction(sessionId: string): Promise<ActionResu
     const actor = await requireActionPermission("users.manage");
     await adminRevokeSession(actor, sessionId, await clientIp());
     return { ok: true, message: "Sitzung beendet." };
+  });
+}
+
+export async function resetMfaAction(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await requireActionPermission("users.manage");
+    await adminResetTotp(actor, id, await clientIp());
+    return { ok: true, message: "Zwei-Faktor-Anmeldung zurückgesetzt. Der Benutzer muss sie ggf. neu einrichten." };
   });
 }

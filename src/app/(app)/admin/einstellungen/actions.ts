@@ -14,6 +14,7 @@ export async function saveSecurityAction(fd: FormData): Promise<ActionResult> {
     const value = securitySettingsSchema.parse({
       sessionTimeoutMinutes: Number(o.sessionTimeoutMinutes), sessionMaxHours: Number(o.sessionMaxHours),
       maxFailedLogins: Number(o.maxFailedLogins), lockoutMinutes: Number(o.lockoutMinutes),
+      mfaRequiredRoles: fd.getAll("mfaRole").map(String),
     });
     await saveSecuritySettings(value, actor.id);
     await audit({ userId: actor.id, username: actor.username, action: "SETTINGS_SECURITY", entityType: "AppSetting", entityId: "security", summary: "Sicherheitseinstellungen geändert", details: value, ipAddress: await clientIp() });

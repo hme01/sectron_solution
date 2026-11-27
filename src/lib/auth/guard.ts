@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE, validateSessionToken } from "./session";
 import { effectivePermissions, type Permission } from "./permissions";
+import { getSecuritySettings } from "@/server/settings";
 
 export interface CurrentUser {
   id: string;
@@ -16,6 +17,9 @@ export interface CurrentUser {
   permissions: Set<Permission>;
   mustChangePassword: boolean;
   sessionId: string;
+  totpEnabled: boolean;
+  /** Zwei-Faktor-Anmeldung ist für die Rolle Pflicht */
+  mfaRequired: boolean;
 }
 
 export class ForbiddenError extends Error {
@@ -39,6 +43,7 @@ export async function loadUserForSession(sessionId: string, userId: string): Pro
     include: { role: { include: { permissions: true } }, permissionOverrides: true },
   });
   if (!user || user.status !== "ACTIVE") return null;
+  const settings = await getSecuritySettings();
   return {
     id: user.id,
     username: user.username,
@@ -49,6 +54,8 @@ export async function loadUserForSession(sessionId: string, userId: string): Pro
     permissions: effectivePermissions(user.role.permissions.map((p) => p.permission), user.permissionOverrides),
     mustChangePassword: user.mustChangePassword,
     sessionId,
+    totpEnabled: user.totpEnabled,
+    mfaRequired: settings.mfaRequiredRoles.includes(user.role.key),
   };
 }
 
@@ -75,6 +82,7 @@ export async function requirePageUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.mustChangePassword) redirect("/passwort-aendern");
+  if (user.mfaRequired && !user.totpEnabled) redirect("/zwei-faktor");
   return user;
 }
 
@@ -94,6 +102,7 @@ export async function requireActionUser(): Promise<CurrentUser> {
 export async function requireActionPermission(...perms: Permission[]): Promise<CurrentUser> {
   const user = await requireActionUser();
   if (user.mustChangePassword) throw new ForbiddenError("Bitte zuerst das Passwort ändern.");
+  if (user.mfaRequired && !user.totpEnabled) throw new ForbiddenError("Bitte zuerst die Zwei-Faktor-Anmeldung einrichten.");
   assertCan(user, ...perms);
   return user;
 }
