@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { ConflictError, UserError } from "@/server/action";
 import { calculatePayslip, checkPayslip, createCorrection, createDraft, finalizePayslip, yearToDate } from "@/server/services/payroll";
+import { batchCalculate, batchCheck, batchFinalize, previousRecurringItems } from "@/server/services/payroll-batch";
 import { readDocument } from "@/server/services/documents";
 import { updateTax } from "@/server/services/employees";
 import type { PayrollResult } from "@/lib/payroll/engine/types";
@@ -166,5 +167,36 @@ describe("Abrechnungsworkflow, Archiv und Jahreswerte", () => {
     expect(feb.sv.oneTimePayment?.kv).toBe(0);
     expect(feb.sv.oneTimePayment?.rv).toBe(5000);
     expect(feb.tax.incomeTaxOther).toBeGreaterThan(0);
+  });
+  it("Sammelabrechnung: mehrere Mitarbeiter berechnen, prüfen, abschließen; wiederkehrende Lohnarten übernehmen", async () => {
+    const admin = await createTestUser("ADMIN");
+    const a = await createMinijobEmployee(admin.user, { entryDate: "2026-01-01" });
+    const b = await createMinijobEmployee(admin.user, { entryDate: "2026-01-01" });
+    // Vormonat mit wiederkehrender Lohnart (Jobticket) und Einmalzahlung (wird nicht übernommen)
+    const prevId = await createDraft(admin.user, a, 2026, 8, null);
+    await calculatePayslip(admin.user, prevId, await lock(prevId), { time: { regularHours: 20 }, manualItems: [
+      { code: "510", name: "Deutschlandticket", category: "FAHRTKOSTEN", taxTreatment: "STEUERFREI", svTreatment: "FREI", amount: 58 },
+      { code: "420", name: "Prämie", category: "BONUS", taxTreatment: "SONSTIGER_BEZUG", svTreatment: "EINMALIG", amount: 100 },
+    ] }, null);
+    const recurring = await previousRecurringItems(a, 2026, 9);
+    expect(recurring.map((i) => i.code)).toEqual(["510"]);
+
+    const calc = await batchCalculate(admin.user, 2026, 9, [
+      { employeeId: a, time: { regularHours: 30 } },
+      { employeeId: b, time: { regularHours: 25, sundayHours: 4 } },
+    ], true, null);
+    expect(calc.every((r) => r.ok)).toBe(true);
+    const pa = await prisma.payslip.findFirstOrThrow({ where: { employeeId: a, year: 2026, month: 9 }, include: { items: true } });
+    expect(pa.items.map((i) => i.code).sort()).toEqual(["102", "510"]);
+
+    const checked = await batchCheck(admin.user, 2026, 9, true, null);
+    expect(checked.filter((r) => r.ok).length).toBeGreaterThanOrEqual(2);
+    const fin = await batchFinalize(admin.user, 2026, 9, null);
+    expect(fin.filter((r) => r.ok).length).toBeGreaterThanOrEqual(2);
+    expect((await prisma.payslip.findFirstOrThrow({ where: { employeeId: b, year: 2026, month: 9 } })).status).toBe("FINALIZED");
+
+    // Abgeschlossene Zeilen bleiben bei erneutem Lauf unverändert
+    const again = await batchCalculate(admin.user, 2026, 9, [{ employeeId: a, time: { regularHours: 99 } }], false, null);
+    expect(again[0]!.message).toMatch(/abgeschlossen/);
   });
 });

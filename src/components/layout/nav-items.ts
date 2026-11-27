@@ -11,7 +11,8 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "LayoutDashboard", permission: "dashboard.view", group: "main" },
   { href: "/mitarbeiter", label: "Mitarbeiter", icon: "Users", permission: "employees.view", group: "main" },
-  { href: "/abrechnungen/neu", label: "Neue Abrechnung", icon: "Calculator", permission: "payroll.create", group: "main" },
+  { href: "/abrechnungen/monat", label: "Monatsabrechnung", icon: "Sheet", permission: "payroll.view", group: "main" },
+  { href: "/abrechnungen/neu", label: "Einzelabrechnung", icon: "Calculator", permission: "payroll.create", group: "main" },
   { href: "/abrechnungen", label: "Abrechnungsarchiv", icon: "Archive", permission: "payroll.view", group: "main" },
   { href: "/urlaub", label: "Urlaub", icon: "CalendarDays", permission: "vacation.view", group: "main" },
   { href: "/auswertungen", label: "Auswertungen", icon: "BarChart3", permission: "reports.view", group: "main" },

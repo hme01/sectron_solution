@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered,
-  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X,
+  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet,
 } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "./nav-items";
 
-const ICONS = { Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered, ScrollText, Settings, UserCog, Users } as const;
+const ICONS = { Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered, ScrollText, Settings, UserCog, Users, Sheet } as const;
 
 export function AppSidebar({
   items,
@@ -26,7 +26,7 @@ export function AppSidebar({
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : href === "/abrechnungen" ? pathname === "/abrechnungen" || (/^\/abrechnungen\/(?!neu)/.test(pathname)) : pathname.startsWith(href);
+    href === "/" ? pathname === "/" : href === "/abrechnungen" ? pathname === "/abrechnungen" || (/^\/abrechnungen\/(?!neu|monat)/.test(pathname)) : pathname.startsWith(href);
 
   const nav = (group: NavItem["group"]) =>
     items
