@@ -114,7 +114,58 @@ export function BatchGrid({
 
   return (
     <div className="grid gap-6">
-      <Card>
+      {/* Smartphone: eine Karte je Mitarbeiter */}
+      <div className="grid gap-3 md:hidden">
+        {rows.map((r) => {
+          const editable = EDITABLE(r.status) && perms.create;
+          return (
+            <Card key={r.employeeId} className="p-4">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  aria-label={`${r.name} auswählen`}
+                  disabled={!editable}
+                  checked={selected.has(r.employeeId)}
+                  onChange={(e) => setSelected((s) => { const n = new Set(s); if (e.target.checked) n.add(r.employeeId); else n.delete(r.employeeId); return n; })}
+                  className="mt-0.5 size-6 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{r.name}</div>
+                  <div className="text-xs text-muted-foreground">{r.personnelNumber} · {r.typeLabel}{r.payType === "SALARY" ? " · Gehalt" : ""}</div>
+                </div>
+                <div className="text-right">
+                  {r.status ? <PayslipStatusBadge status={r.status} /> : <span className="text-xs text-muted-foreground">offen</span>}
+                  <div className="mt-1 text-sm font-medium tabular">{eur(r.payout)}</div>
+                </div>
+              </div>
+              {(r.blocking > 0 || (r.warnings > 0 && r.status === "CALCULATED")) && (
+                <p className={`mt-2 text-xs ${r.blocking ? "text-destructive" : "text-[oklch(0.55_0.13_65)]"}`}>{r.blocking ? `${r.blocking} blockierende(r) Hinweis(e)` : `${r.warnings} Warnung(en)`}</p>
+              )}
+              <div className="mt-3 grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
+                {FIELDS.map((f) => (
+                  <label key={f.key} className="grid gap-1 text-xs text-muted-foreground">
+                    {f.label}
+                    <input
+                      inputMode="decimal"
+                      disabled={!editable}
+                      value={values[r.employeeId]?.[f.key] ?? ""}
+                      onChange={(e) => setValues((v) => ({ ...v, [r.employeeId]: { ...v[r.employeeId], [f.key]: e.target.value } }))}
+                      className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-2 text-right text-base text-foreground disabled:bg-muted/50 disabled:text-muted-foreground"
+                      placeholder={r.payType === "SALARY" && f.key === "regularHours" ? "–" : "0"}
+                    />
+                  </label>
+                ))}
+              </div>
+              {r.payslipId && (
+                <Button variant="outline" size="sm" className="mt-3 w-full" asChild><Link href={`/abrechnungen/${r.payslipId}`}>Details</Link></Button>
+              )}
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Tablet, Laptop, PC, TV: Tabelle */}
+      <Card className="hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">

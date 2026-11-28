@@ -36,7 +36,18 @@ export default async function UsersPage() {
           </>
         }
       />
-      <Card>
+      <div className="grid gap-2 md:hidden">
+        {users.map((u) => (
+          <Link key={u.id} href={`/admin/benutzer/${u.id}`} className="rounded-xl border bg-card px-4 py-3 shadow-xs active:bg-accent">
+            <div className="flex items-center justify-between gap-3">
+              <span className="truncate font-medium">{u.displayName}{u.id === me.id && <span className="ml-1 text-xs text-muted-foreground">(Sie)</span>}</span>
+              <UserStatusBadge status={u.status} />
+            </div>
+            <div className="truncate text-xs text-muted-foreground">{u.username} · {u.role.name} · letzte Anmeldung {formatDateTime(u.lastLoginAt)}</div>
+          </Link>
+        ))}
+      </div>
+      <Card className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>

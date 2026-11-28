@@ -23,7 +23,7 @@ export default async function ChangePasswordPage() {
         <ChangePasswordForm />
         {!user.mustChangePassword && (
           <p className="mt-4 text-center text-sm">
-            <Link href="/" className="text-primary hover:underline">Zurück zur Anwendung</Link>
+            <Link href="/" className="inline-block py-2 text-primary hover:underline pointer-coarse:py-3">Zurück zur Anwendung</Link>
           </p>
         )}
       </CardContent>

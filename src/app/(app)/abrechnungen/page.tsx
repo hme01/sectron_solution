@@ -45,8 +45,8 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
         description="Alle Abrechnungen mit Versionen. Abgeschlossene Abrechnungen sind unveränderlich; Korrekturen erscheinen als neue Version."
         actions={can(user, "payroll.create") && <Button asChild><Link href="/abrechnungen/neu"><Plus /> Neue Abrechnung</Link></Button>}
       />
-      <form className="mb-4 grid gap-2 sm:grid-cols-[1fr_140px_160px_170px_auto]">
-        <div className="relative">
+      <form className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-[1fr_140px_160px_170px_auto]">
+        <div className="relative col-span-2 lg:col-span-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input name="q" defaultValue={sp.q ?? ""} placeholder="Mitarbeiter oder Personalnummer" className="pl-9" />
         </div>
@@ -67,7 +67,31 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
       {rows.length === 0 ? (
         <EmptyState title="Keine Abrechnungen gefunden" description="Passen Sie die Filter an oder erstellen Sie eine neue Abrechnung." />
       ) : (
-        <Card>
+        <>
+        <div className="grid gap-2 md:hidden">
+          {rows.map((r) => (
+            <div key={r.id} className={`rounded-xl border bg-card px-4 py-3 shadow-xs ${r.status === "CORRECTED" ? "opacity-70" : ""}`}>
+              <Link href={`/abrechnungen/${r.id}`} className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{r.employee.lastName}, {r.employee.firstName}</div>
+                  <div className="text-xs text-muted-foreground">{monthLabel(r.year, r.month)} · {r.employee.personnelNumber} · V{r.version}</div>
+                </div>
+                <PayslipStatusBadge status={r.status} />
+              </Link>
+              <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted-foreground">Brutto <span className="tabular text-foreground">{formatEuro(r.grossTotal)}</span></span>
+                <span className="font-medium tabular">{formatEuro(r.payout)}</span>
+                {r.pdfDocumentId && can(user, "payroll.pdf") && (
+                  <Button variant="outline" size="icon" asChild><a href={`/api/payslips/${r.id}/pdf`} aria-label="PDF herunterladen"><FileDown /></a></Button>
+                )}
+              </div>
+            </div>
+          ))}
+          <div className="rounded-xl bg-muted px-4 py-3 text-sm">
+            Summe gültiger Versionen ({valid.length}): Brutto <span className="tabular font-medium">{formatEuro(sum("grossTotal"))}</span> · Auszahlung <span className="tabular font-medium">{formatEuro(sum("payout"))}</span>
+          </div>
+        </div>
+        <Card className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -107,6 +131,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
             </TableFooter>
           </Table>
         </Card>
+        </>
       )}
       {rows.length === 500 && <p className="mt-2 text-xs text-muted-foreground">Es werden maximal 500 Einträge angezeigt – bitte Filter verwenden.</p>}
     </>

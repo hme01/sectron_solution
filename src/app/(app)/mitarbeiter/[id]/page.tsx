@@ -52,7 +52,7 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
 
   return (
     <>
-      <Link href="/mitarbeiter" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Mitarbeiter</Link>
+      <Link href="/mitarbeiter" className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"><ArrowLeft className="size-4" /> Mitarbeiter</Link>
       <PageHeader
         title={`${p.firstName} ${p.lastName}`}
         description={

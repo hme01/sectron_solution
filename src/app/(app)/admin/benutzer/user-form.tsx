@@ -67,7 +67,7 @@ export function ResetLinkButton({ action }: { action: () => Promise<ClientAction
   return (
     <div className="grid gap-3">
       <div>
-        <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => {
+        <Button type="button" variant="outline" className="h-auto min-h-9 whitespace-normal text-left" disabled={pending} onClick={() => start(async () => {
           const r = await action();
           if (r.ok && r.data) { setRes(r.data); setError(null); } else if (!r.ok) setError(r.error);
         })}>

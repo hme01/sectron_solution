@@ -34,7 +34,7 @@ export default async function EmployeeVacationPage({ params, searchParams }: { p
   const editable = can(user, "vacation.edit");
   return (
     <>
-      <Link href={`/urlaub?jahr=${year}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Urlaubsübersicht</Link>
+      <Link href={`/urlaub?jahr=${year}`} className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"><ArrowLeft className="size-4" /> Urlaubsübersicht</Link>
       <PageHeader title={`Urlaub ${year}: ${e.firstName} ${e.lastName}`} description={`Pers.-Nr. ${e.personnelNumber}`} actions={
         <form className="flex items-center gap-2">
           <NativeSelect name="jahr" defaultValue={String(year)}>{[cur.year - 2, cur.year - 1, cur.year, cur.year + 1].map((y) => <option key={y} value={y}>{y}</option>)}</NativeSelect>

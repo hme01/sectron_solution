@@ -31,7 +31,7 @@ export default async function MfaPage() {
           disable={disableTotpAction}
         />
         {(user.totpEnabled || !user.mfaRequired) && (
-          <p className="text-center text-sm"><Link href="/" className="text-primary hover:underline">Zurück zur Anwendung</Link></p>
+          <p className="text-center text-sm"><Link href="/" className="inline-block py-2 text-primary hover:underline pointer-coarse:py-3">Zurück zur Anwendung</Link></p>
         )}
       </CardContent>
     </Card>

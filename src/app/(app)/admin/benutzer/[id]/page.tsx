@@ -32,7 +32,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <Link href="/admin/benutzer" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Benutzerverwaltung</Link>
+      <Link href="/admin/benutzer" className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"><ArrowLeft className="size-4" /> Benutzerverwaltung</Link>
       <PageHeader
         title={user.displayName}
         description={<span className="flex items-center gap-2">{user.username} · {user.email} · <UserStatusBadge status={user.status} /></span>}
@@ -107,7 +107,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
                         <span className={`text-xs ${effective.has(p) ? "text-success" : "text-muted-foreground"}`}>
                           {effective.has(p) ? "wirksam: erlaubt" : "wirksam: nicht erlaubt"} {rolePerms.has(p) ? "(Rolle: ja)" : "(Rolle: nein)"}
                         </span>
-                        <select name={`perm:${p}`} defaultValue={value} className="h-8 rounded-md border bg-card px-2 text-sm">
+                        <select name={`perm:${p}`} defaultValue={value} className="h-8 w-full rounded-md border bg-card px-2 text-sm sm:w-auto pointer-coarse:h-11">
                           <option value="role">wie Rolle</option>
                           <option value="grant">zusätzlich erlauben</option>
                           <option value="deny">entziehen</option>

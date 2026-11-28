@@ -24,7 +24,7 @@ export default async function SetPasswordPage({ params }: { params: Promise<{ to
           <p className="text-sm text-destructive">Der Link ist ungültig oder abgelaufen. Bitte wenden Sie sich an Ihren Administrator.</p>
         )}
         <p className="mt-4 text-center text-sm">
-          <Link href="/login" className="text-primary hover:underline">Zur Anmeldung</Link>
+          <Link href="/login" className="inline-block py-2 text-primary hover:underline pointer-coarse:py-3">Zur Anmeldung</Link>
         </p>
       </CardContent>
     </Card>

@@ -28,7 +28,7 @@ function StepBar({ status }: { status: string }) {
   const steps = ["Mitarbeiter", "Monat", "Stammdaten", "Arbeitszeit", "Lohnarten", "Berechnen", "Prüfen", "Abschließen"];
   const active = status === "DRAFT" ? 5 : status === "CALCULATED" ? 6 : status === "CHECKED" ? 7 : 8;
   return (
-    <ol className="mb-6 grid grid-cols-4 gap-2 text-xs sm:grid-cols-8">
+    <ol className="mb-6 grid grid-cols-2 gap-1.5 text-xs min-[400px]:grid-cols-4 lg:grid-cols-8">
       {steps.map((s, i) => (
         <li key={s} className={`rounded-md border px-2 py-1.5 text-center ${i + 1 <= active ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground"}`}>
           {i + 1}. {s}
@@ -76,7 +76,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <Link href="/abrechnungen" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Abrechnungsarchiv</Link>
+      <Link href="/abrechnungen" className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"><ArrowLeft className="size-4" /> Abrechnungsarchiv</Link>
       <PageHeader
         title={`Lohnabrechnung ${monthLabel(p.year, p.month)}`}
         description={

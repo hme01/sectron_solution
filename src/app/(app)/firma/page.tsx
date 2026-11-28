@@ -89,7 +89,7 @@ export default async function CompanyPage() {
             {editable && (
               <>
                 <ActionForm action={uploadLogoAction} className="grid gap-3">
-                  <input type="file" name="logo" accept="image/png,image/jpeg" className="text-sm" />
+                  <input type="file" name="logo" accept="image/png,image/jpeg" className="w-full min-w-0 text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-2" />
                   <SubmitButton variant="outline">Logo hochladen</SubmitButton>
                 </ActionForm>
                 {c.logoDocumentId && <ActionButton action={removeLogoAction} variant="ghost" confirmMessage="Logo entfernen?">Logo entfernen</ActionButton>}

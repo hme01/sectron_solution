@@ -32,7 +32,21 @@ export default async function VacationPage({ searchParams }: { searchParams: Pro
         <div className="w-32"><NativeSelect name="jahr" defaultValue={String(year)}>{[cur.year - 1, cur.year, cur.year + 1].map((y) => <option key={y} value={y}>{y}</option>)}</NativeSelect></div>
         <Button type="submit" variant="secondary">Anzeigen</Button>
       </form>
-      <Card>
+      <div className="grid gap-2 md:hidden">
+        {employees.map((e, i) => {
+          const o = overviews[i]!;
+          return (
+            <Link key={e.id} href={`/urlaub/${e.id}?jahr=${year}`} className="rounded-xl border bg-card px-4 py-3 shadow-xs active:bg-accent">
+              <div className="flex items-center justify-between gap-3">
+                <span className="truncate font-medium">{e.lastName}, {e.firstName}</span>
+                <span className={`tabular text-lg font-semibold ${o.remaining < 0 ? "text-destructive" : ""}`}>{formatNumber(o.remaining, 1)}</span>
+              </div>
+              <div className="text-xs text-muted-foreground">Anspruch {formatNumber(o.entitlement, 1)} · Rest Vorjahr {formatNumber(o.carryOver, 1)} · genommen {formatNumber(o.taken, 1)}</div>
+            </Link>
+          );
+        })}
+      </div>
+      <Card className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow><TableHead>Pers.-Nr.</TableHead><TableHead>Name</TableHead><TableHead className="text-right">Jahresurlaub</TableHead><TableHead className="text-right">Rest Vorjahr</TableHead><TableHead className="text-right">Genommen</TableHead><TableHead className="text-right">Verbleibend</TableHead><TableHead /></TableRow>

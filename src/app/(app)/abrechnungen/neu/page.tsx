@@ -18,7 +18,7 @@ export const metadata = { title: "Neue Lohnabrechnung" };
 function Steps({ active }: { active: number }) {
   const steps = ["Mitarbeiter", "Monat", "Stammdaten", "Arbeitszeit", "Lohnarten", "Berechnen", "Prüfen", "Abschließen"];
   return (
-    <ol className="mb-6 grid grid-cols-4 gap-2 text-xs sm:grid-cols-8">
+    <ol className="mb-6 grid grid-cols-2 gap-1.5 text-xs min-[400px]:grid-cols-4 lg:grid-cols-8">
       {steps.map((s, i) => (
         <li key={s} className={`rounded-md border px-2 py-1.5 text-center ${i + 1 <= active ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground"}`}>
           {i + 1}. {s}
@@ -84,7 +84,28 @@ export default async function NewPayslipPage({ searchParams }: { searchParams: P
       {employees.length === 0 ? (
         <EmptyState title="Keine Mitarbeiter im gewählten Monat beschäftigt" />
       ) : (
-        <Card>
+        <>
+        <div className="grid gap-2 md:hidden">
+          {employees.map((e) => {
+            const ps = e.payslips[0];
+            const type = e.employments[0]?.employmentType;
+            return (
+              <div key={e.id} className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{e.lastName}, {e.firstName}</div>
+                  <div className="truncate text-xs text-muted-foreground">{e.personnelNumber} · {type ? EMPLOYMENT_TYPES[type as keyof typeof EMPLOYMENT_TYPES] : "kein Beschäftigungsstand"}</div>
+                  {ps && <div className="mt-1"><PayslipStatusBadge status={ps.status} /></div>}
+                </div>
+                {ps ? (
+                  <Button size="sm" variant="outline" asChild><Link href={`/abrechnungen/${ps.id}`}>Öffnen</Link></Button>
+                ) : (
+                  <StartPayslipButton action={createDraftAction.bind(null, e.id, year, month)} label="Starten" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <Card className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow><TableHead>Pers.-Nr.</TableHead><TableHead>Name</TableHead><TableHead>Beschäftigungsart</TableHead><TableHead>Eintritt</TableHead><TableHead>Austritt</TableHead><TableHead>Abrechnung</TableHead><TableHead /></TableRow>
@@ -114,6 +135,7 @@ export default async function NewPayslipPage({ searchParams }: { searchParams: P
             </TableBody>
           </Table>
         </Card>
+        </>
       )}
     </>
   );

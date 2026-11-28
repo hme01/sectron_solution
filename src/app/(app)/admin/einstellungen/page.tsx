@@ -45,32 +45,26 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <CardTitle>Krankenkassen</CardTitle>
               <CardDescription>Kassenindividueller Zusatzbeitrag und Umlagesätze (U1/U2) – bitte die aktuellen Werte der jeweiligen Kasse eintragen.</CardDescription>
             </CardHeader>
-            <Table>
-              <TableHeader>
-                <TableRow><TableHead>Name</TableHead><TableHead>Betriebsnr.</TableHead><TableHead>Zusatzbeitrag %</TableHead><TableHead>U1 %</TableHead><TableHead>U2 %</TableHead><TableHead>Aktiv</TableHead><TableHead /></TableRow>
-              </TableHeader>
-              <TableBody>
-                {insurers.map((i) => (
-                  <TableRow key={i.id}>
-                    <TableCell colSpan={7} className="p-0">
-                      <ActionForm action={saveInsurerAction.bind(null, i.id)} className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto_auto] items-center gap-2 px-3 py-2">
-                        <Field name="name" defaultValue={i.name} aria-label="Name" />
-                        <Field name="betriebsnummer" defaultValue={i.betriebsnummer ?? ""} aria-label="Betriebsnummer" />
-                        <Field name="additionalRate" defaultValue={formatNumber(i.additionalRate)} aria-label="Zusatzbeitrag" />
-                        <Field name="u1Rate" defaultValue={formatNumber(i.u1Rate)} aria-label="U1" />
-                        <Field name="u2Rate" defaultValue={formatNumber(i.u2Rate)} aria-label="U2" />
-                        <input type="checkbox" name="active" defaultChecked={i.active} className="size-4" aria-label="Aktiv" />
-                        <SubmitButton size="sm" variant="outline">Speichern</SubmitButton>
-                      </ActionForm>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_1fr_auto_auto] gap-2 border-y bg-muted/50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid sm:px-6">
+              <span>Name</span><span>Betriebsnr.</span><span>Zusatzbeitrag %</span><span>U1 %</span><span>U2 %</span><span>Aktiv</span><span />
+            </div>
+            <div className="divide-y">
+              {insurers.map((i) => (
+                <ActionForm key={i.id} action={saveInsurerAction.bind(null, i.id)} className="grid grid-cols-2 items-end gap-2 px-4 py-3 sm:px-6 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto_auto] md:items-center">
+                  <Field name="name" defaultValue={i.name} aria-label="Name" className="col-span-2 md:col-span-1" label={<span className="md:sr-only">Name</span>} />
+                  <Field name="betriebsnummer" defaultValue={i.betriebsnummer ?? ""} aria-label="Betriebsnummer" label={<span className="md:sr-only">Betriebsnr.</span>} />
+                  <Field name="additionalRate" defaultValue={formatNumber(i.additionalRate)} aria-label="Zusatzbeitrag" label={<span className="md:sr-only">Zusatzbeitrag %</span>} />
+                  <Field name="u1Rate" defaultValue={formatNumber(i.u1Rate)} aria-label="U1" label={<span className="md:sr-only">U1 %</span>} />
+                  <Field name="u2Rate" defaultValue={formatNumber(i.u2Rate)} aria-label="U2" label={<span className="md:sr-only">U2 %</span>} />
+                  <label className="flex h-11 items-center gap-2 text-sm md:h-auto"><input type="checkbox" name="active" defaultChecked={i.active} className="size-5 md:size-4" aria-label="Aktiv" /><span className="md:sr-only">aktiv</span></label>
+                  <SubmitButton size="sm" variant="outline">Speichern</SubmitButton>
+                </ActionForm>
+              ))}
+            </div>
             <CardContent className="border-t pt-4">
               <h4 className="mb-3 text-sm font-semibold">Neue Krankenkasse</h4>
-              <ActionForm action={saveInsurerAction.bind(null, null)} resetOnSuccess className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
-                <Field name="name" label="Name" />
+              <ActionForm action={saveInsurerAction.bind(null, null)} resetOnSuccess className="grid grid-cols-2 gap-3 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
+                <Field name="name" label="Name" className="col-span-2 lg:col-span-1" />
                 <Field name="betriebsnummer" label="Betriebsnr." />
                 <Field name="additionalRate" label="Zusatzbeitrag %" defaultValue="0" />
                 <Field name="u1Rate" label="U1 %" defaultValue="0" />

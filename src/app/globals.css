@@ -116,6 +116,13 @@
       font-size: max(16px, 1rem) !important;
     }
   }
+  /* Raster und Formulargruppen dürfen schmaler als ihr Inhalt werden (breite Tabellen scrollen innen) */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  fieldset {
+    min-width: 0;
+  }
   /* Deutlich sichtbarer Fokus für Tastatur und Fernbedienung (TV) */
   :focus-visible {
     outline: 3px solid var(--brand-orange);

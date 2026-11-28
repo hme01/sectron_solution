@@ -182,8 +182,8 @@ export function SelectField({
 
 export function CheckboxField({ name, label, hint, className, ...props }: Omit<React.ComponentProps<"input">, "name" | "type"> & { name: string; label: React.ReactNode; hint?: React.ReactNode }) {
   return (
-    <div className={cn("flex items-start gap-2.5", className)}>
-      <input type="checkbox" id={name} name={name} value="on" className="mt-0.5 size-4 rounded border-input accent-[var(--primary)]" {...props} />
+    <div className={cn("flex items-start gap-2.5 pointer-coarse:min-h-11 pointer-coarse:items-center", className)}>
+      <input type="checkbox" id={name} name={name} value="on" className="mt-0.5 size-4 shrink-0 rounded border-input accent-[var(--primary)] pointer-coarse:mt-0 pointer-coarse:size-6" {...props} />
       <div className="grid gap-0.5">
         <Label htmlFor={name} className="font-normal">{label}</Label>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}

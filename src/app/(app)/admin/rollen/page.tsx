@@ -15,7 +15,7 @@ export default async function RolesPage() {
   const roles = await prisma.role.findMany({ include: { permissions: true, _count: { select: { users: true } } }, orderBy: { createdAt: "asc" } });
   return (
     <>
-      <Link href="/admin/benutzer" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Benutzerverwaltung</Link>
+      <Link href="/admin/benutzer" className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"><ArrowLeft className="size-4" /> Benutzerverwaltung</Link>
       <PageHeader title="Rollen & Rechte" description="Zentrale Rechteverwaltung. Alle Rechte werden serverseitig geprüft." />
       <div className="grid gap-6 xl:grid-cols-2">
         {roles.map((role) => {
