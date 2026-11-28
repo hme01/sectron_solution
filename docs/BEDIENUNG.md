@@ -59,6 +59,24 @@ Abrechnungen mit blockierenden Hinweisen bleiben „Berechnet“ und müssen ein
    - „Als geprüft markieren“.
 8. **Abschließen & PDF erzeugen** → die Abrechnung ist unveränderlich archiviert; PDF herunterladen.
 
+### Aufbau der PDF-Abrechnung
+
+Die Abrechnung („Abrechnung der Brutto-Netto-Bezüge“) ist bewusst neutral schwarz/weiß gehalten:
+
+| Bereich | Inhalt / Herkunft |
+|---|---|
+| Kopfraster | Pers.-Nr., Abteilung, **Kostenstelle** (Personalakte → Beschäftigung), SV-Nummer, Steuer-ID, Eintritt/Austritt, Geburtsdatum, Kasse, Steuerklasse (Faktor) / Kinderfreibeträge, Personengruppe, KV-Beitragssatz / AN-Anteil, Konfession, PV-Zuschlag (kinderlos ja/nein / Kinder für Abschlag), Freibetrag und Hinzurechnung (monatlich / ×12), Übergangsbereich (Midijob), **MFB** = Mehrfachbeschäftigung (Personalakte → Sozialversicherung) |
+| SV-Tage / St.-Tage | monatlich und kumuliert im Kalenderjahr je Zweig (nur Zweige mit beitragspflichtigem Entgelt), BGR = Beitragsgruppenschlüssel |
+| Urlaub | Resturlaub Vorjahr, Jahresanspruch, im Monat genommen, Resturlaub zum Monatsende (aus der Urlaubsverwaltung) |
+| Freies Feld rechts | Hinweise: Korrekturversion mit Grund, Teilmonat, Pauschsteuer, Midijob-Bemessung, Märzklausel, PKV-Zuschuss |
+| Anschrift | Absender, „persönlich / vertraulich“, Anrede, Name, Anschrift – passend für Fensterkuverts (DIN 5008 Form B) |
+| Lohnarten | Nr., Bezeichnung, bezahlte Menge, Faktor, %-Zuschlag, Kennzeichen St/SV/GB (Legende in der Fußnote), Betrag; bei mehr als 11 Lohnarten werden die übrigen in einer Sammelzeile zusammengefasst (Einzelaufstellung im Lohnkonto) |
+| Steuer / Sozialversicherung | Monatswerte und Jahressummen (Σ) für Steuer-Brutto, LSt, KiSt, SolZ, KV/PV/RV/AV-Brutto und -Beitrag; Steuer- und SV-rechtliche Abzüge |
+| Unten | Nettoentgelt, aufgelaufene Jahreswerte, Netto-Be-/Abzüge (inkl. Sachbezüge), Summe Netto-Be-/Abzüge, Auszahlungsbetrag, Bankverbindung, Fußnoten |
+
+Ein in den Firmendaten hochgeladenes Logo wird optional links oberhalb der Anschrift gedruckt. VWL und
+betriebliche Altersversorgung sind als Lohnarten nicht vorgesehen und erscheinen daher mit 0,00 EUR.
+
 Ändert sich nach der Berechnung eine Stammdate, verlangt das Programm eine Neuberechnung.
 
 ## Korrekturen

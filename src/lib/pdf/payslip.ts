@@ -1,368 +1,441 @@
 /**
- * PDF-Lohnabrechnung (DIN A4, eine Seite) – Aufbau angelehnt an die übliche
- * Brutto/Netto-Abrechnung (Kopfdaten, Brutto-Bezüge, Steuer/SV, Verdienst-
- * bescheinigung mit Jahreswerten, Netto-Be-/Abzüge, Auszahlung, AG-Kosten).
+ * PDF-Lohnabrechnung „Abrechnung der Brutto-Netto-Bezüge“ (DIN A4, eine Seite, schwarz/weiß).
  *
- * Erzeugt ausschließlich aus den gespeicherten Momentaufnahmen der Abrechnung
- * (Ergebnis, Stamm- und Firmendaten) – dadurch reproduzierbar.
+ * Aufbau (von oben nach unten):
+ *   Titel + Abrechnungsmonat · Kopfraster (Stamm-, SV- und Steuerdaten) · SV-/Steuertage mit
+ *   Beitragsgruppen · Urlaub · Absender + Anschrift (Fensterkuvert DIN 5008 Form B) · Lohnarten ·
+ *   Gesamtbrutto · Steuer/Sozialversicherung mit Jahressummen (Σ) · Nettoentgelt ·
+ *   Aufgelaufene Jahreswerte · Netto-Be-/Abzüge · Bankverbindung · Auszahlungsbetrag · Fußnoten.
+ *
+ * Erzeugt ausschließlich aus den gespeicherten Momentaufnahmen der Abrechnung (Ergebnis,
+ * Stamm- und Firmendaten) – dadurch reproduzierbar. Koordinaten in pt, Ursprung oben links.
+ * Bewusst ohne Markenfarben: die Abrechnung bleibt neutral schwarz/weiß.
  */
 import PDFDocument from "pdfkit";
 import { decryptString } from "@/lib/crypto";
-import type { PayrollResult } from "@/lib/payroll/engine/types";
+import type { PayrollResult, ResultLine } from "@/lib/payroll/engine/types";
+import { payslipCumulative, type PayslipCumulative } from "@/lib/payroll/cumulative";
 import { readDocumentForPdf } from "./logo";
 
 export interface PayslipPdfInput {
   payslip: { id: string; year: number; month: number; version: number; correctionReason?: string | null; finalizedAt: Date | null };
   result: PayrollResult;
   master: {
-    employee: { personnelNumber: string; salutation?: string | null; firstName: string; lastName: string; birthDate: string; street: string | null; zip: string | null; city: string | null; entryDate: string; exitDate: string | null; department?: string | null };
+    employee: {
+      personnelNumber: string; salutation?: string | null; firstName: string; lastName: string; birthDate: string;
+      street: string | null; zip: string | null; city: string | null; entryDate: string; exitDate: string | null;
+      department?: string | null; costCenter?: string | null;
+    };
     employment: { employmentType: string; payType: string; hourlyWage: number | null; monthlySalary: number | null; weeklyHours: number | null };
-    tax: { taxIdEnc: string | null; taxClass: number; factor: number | null; childAllowances: number; denomination: string; monthlyAllowance: number; minijobFlatTax: boolean };
-    sv: { svNumberEnc: string | null; healthInsurerName: string | null; kvAdditionalRate: number; personGroup: string; kvKey: string; rvKey: string; avKey: string; pvKey: string };
+    tax: { taxIdEnc: string | null; taxClass: number; factor: number | null; childAllowances: number; denomination: string; monthlyAllowance: number; monthlyAddition?: number; minijobFlatTax: boolean };
+    sv: { svNumberEnc: string | null; healthInsurerName: string | null; kvAdditionalRate: number; personGroup: string; kvKey: string; rvKey: string; avKey: string; pvKey: string; multipleEmployment?: boolean };
     bank: { accountHolder: string | null; ibanEnc: string | null; bic: string | null; bankName: string | null };
   };
   company: { name: string; legalForm?: string | null; street: string | null; zip: string | null; city: string | null; betriebsnummer?: string | null; logoDocumentId?: string | null };
-  vacation?: { entitlement: number; taken: number; remaining: number } | null;
-  /** Zeiterfassung des Monats (Urlaubs-/Krankheitstage, Fehlzeiten) */
-  time?: { vacationDays?: number; sickDays?: number; otherAbsenceDays?: number } | null;
+  /** Urlaubsstand zum Monatsende (aus der Urlaubsverwaltung) */
+  vacation?: { carryOver: number; entitlement: number; takenInMonth: number; remaining: number } | null;
+  /** Kumulierte SV-/Steuertage und AN-Beiträge je Zweig (inkl. Abrechnungsmonat) */
+  cumulative?: PayslipCumulative | null;
   draft?: boolean;
 }
 
+/** Name der Software in der Fußzeile */
+export const PAYSLIP_SOFTWARE = "Sectron Lohn";
+
 const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-const ROMAN = ["", "I", "II", "III", "IV", "V", "VI"];
 
-const eur = (v: number | null | undefined) =>
-  v === null || v === undefined ? "" : v.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const qty = (v: number | null | undefined, digits = 2) =>
-  v === null || v === undefined ? "" : v.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: 4 });
+const de = (v: number, digits = 2) => v.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const eur = (v: number | null | undefined) => `${de(v ?? 0)} EUR`;
+const qty = (v: number | null | undefined) =>
+  v === null || v === undefined ? "" : v.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const pct = (v: number) => `${de(v)}%`;
 const dmy = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
+const yesNo = (b: boolean | undefined) => (b ? "ja" : "nein");
 
-// Layout-Konstanten (pt)
-const L = 40;
-const R = 555;
-const W = R - L;
-const AMOUNT_COL = 470; // rechte Betragsspalte
-const GRAY = "#6b7280";
-const LINE = "#9ca3af";
+// ------------------------------------------------------------------ Layout (pt)
+const RULE = "#8c8c8c";
+const INK = "#000000";
+const XL = 35.1;
+const XR = 565.2;
+/** Kopfraster */
+const HEAD_X = [35.1, 123.9, 212.6, 301.4, 437.5, 565.2] as const;
+const HEAD_Y = 48.8;
+const RH = 14.15;
+const hy = (row: number) => HEAD_Y + row * RH;
+/** SV-Tage-Tabelle: Beschriftung | KV | RV | AV | PV | St.-Tage */
+const DAYS_X = [301.4, 352.6, 380.9, 409.2, 437.5, 465.8, 515.5] as const;
+/** Lohnarten-Tabelle */
+const LA_X = [35.1, 60.5, 301.4, 352.6, 389.7, 429.2, 446.3, 463.3, 480.4, 565.2] as const;
+const LA_TOP = 269.7;
+const LA_HEAD = 280.9;
+const LA_BOTTOM = 405.8;
+/** rechte Summenspalte */
+const SX = 480.4;
+/** Steuer/SV-Raster */
+const TX = [35.1, 105.8, 179.75, 253.6, 327.3, 398.0, 480.4, 565.2] as const;
+const TY = [434.1, 445.5, 468.2, 485.0, 496.5, 519.2, 536.2] as const;
+/** Jahreswerte / Netto-Be-/Abzüge */
+const JW_X = [35.1, 128.75, 222.4] as const;
+const JW_TOP = 558.9;
+const JW_RH = 11.335;
+const NB_X = [227.8, 253.6, 480.4] as const;
+const NB_BOTTOM = 695.0;
+const BOX_BOTTOM = 763.3;
+
+type Align = "left" | "right" | "center";
 
 export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> {
   const { result: r, master: m, company: c, payslip: p } = input;
+  const cum = input.cumulative ?? payslipCumulative([], r);
+  const created = p.finalizedAt ?? new Date();
   const doc = new PDFDocument({
     size: "A4",
     margin: 0,
     pdfVersion: "1.7",
     compress: true,
     info: {
-      Title: `Lohnabrechnung ${MONTHS[p.month - 1]} ${p.year} – ${m.employee.lastName}, ${m.employee.firstName}`,
+      Title: `Abrechnung der Brutto-Netto-Bezüge ${MONTHS[p.month - 1]} ${p.year} – ${m.employee.lastName}, ${m.employee.firstName}`,
       Author: c.name,
-      Subject: "Abrechnung der Brutto/Netto-Bezüge",
-      Creator: "Lohnabrechnung (interne Software)",
-      CreationDate: p.finalizedAt ?? new Date(),
-      ModDate: p.finalizedAt ?? new Date(),
+      Subject: `Entgeltbescheinigung nach § 108 GewO, Dokument ${p.id}${p.version > 1 ? `, Version ${p.version}` : ""}`,
+      Keywords: [r.tax.papName ? `PAP ${r.tax.papName} ${r.tax.papVersion ?? ""}`.trim() : "Pauschsteuer", `Engine ${r.engineVersion}`].join("; "),
+      Creator: PAYSLIP_SOFTWARE,
+      CreationDate: created,
+      ModDate: created,
     },
   });
   const chunks: Buffer[] = [];
   doc.on("data", (b: Buffer) => chunks.push(b));
   const done = new Promise<Buffer>((resolve) => doc.on("end", () => resolve(Buffer.concat(chunks))));
 
-  const label = (t: string, x: number, y: number, w?: number, align: "left" | "right" | "center" = "left") =>
-    doc.font("Helvetica").fontSize(5.8).fillColor(GRAY).text(t, x, y, { width: w, align, lineBreak: false });
-  const val = (t: string, x: number, y: number, w?: number, align: "left" | "right" | "center" = "left", size = 8.5, bold = false) =>
-    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(size).fillColor("#111827").text(t, x, y, { width: w, align, lineBreak: false });
-  const hline = (y: number, x1 = L, x2 = R, color = LINE, width = 0.5) => doc.moveTo(x1, y).lineTo(x2, y).lineWidth(width).strokeColor(color).stroke();
-  const vline = (x: number, y1: number, y2: number, color = LINE) => doc.moveTo(x, y1).lineTo(x, y2).lineWidth(0.5).strokeColor(color).stroke();
-  const sectionTitle = (t: string, y: number) => {
-    doc.font("Helvetica-Bold").fontSize(7).fillColor("#111827").text(t, L, y, { lineBreak: false });
-    hline(y + 9, L, R, "#111827", 0.7);
+  // ---------------------------------------------------------------- Zeichenhilfen
+  const font = (size: number, bold = false) => doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(size);
+  const width = (s: string, size: number, bold = false) => font(size, bold).widthOfString(s);
+  /** Text mit Ausrichtung an x (links), x2 (rechts) bzw. Mitte; verkleinert/kürzt bei Platzmangel. */
+  const text = (s: string, x: number, y: number, o: { size: number; bold?: boolean; align?: Align; x2?: number; max?: number } = { size: 8 }) => {
+    if (!s) return x;
+    let size = o.size;
+    let str = s;
+    const max = o.max ?? (o.x2 !== undefined ? o.x2 - x : Infinity);
+    while (width(str, size, o.bold) > max && size > o.size * 0.8) size -= 0.2;
+    if (width(str, size, o.bold) > max) {
+      while (str.length > 1 && width(`${str}…`, size, o.bold) > max) str = str.slice(0, -1);
+      str = `${str}…`;
+    }
+    const w = width(str, size, o.bold);
+    const xx = o.align === "right" ? (o.x2 ?? x) - w : o.align === "center" ? x + ((o.x2 ?? x) - x - w) / 2 : x;
+    // verkleinerte Schrift auf derselben Grundlinie halten (Versalhöhe Helvetica 0,718 em)
+    font(size, o.bold).fillColor(INK).text(str, xx, y + (o.size - size) * 0.718, { lineBreak: false });
+    return xx;
   };
-  /** Kopf-Zelle: Beschriftung oben, Wert darunter */
-  const cell = (lbl: string, v: string, x: number, y: number, w: number, align: "left" | "right" = "left") => {
-    label(lbl, x + 1, y, w - 2, align);
-    val(v, x + 1, y + 7.5, w - 2, align, 8.5);
+  const hline = (y: number, x1: number, x2: number) => doc.moveTo(x1, y).lineTo(x2, y).lineWidth(0.5).strokeColor(RULE).stroke();
+  const vline = (x: number, y1: number, y2: number) => doc.moveTo(x, y1).lineTo(x, y2).lineWidth(0.5).strokeColor(RULE).stroke();
+  /** Summenzeichen Σ als Vektorgrafik (unabhängig von Schriftarten im PDF-Betrachter) */
+  const sigma = (x: number, capTop: number, h = 5.6) => {
+    const w = h * 0.78;
+    doc
+      .moveTo(x + w, capTop + h * 0.2).lineTo(x + w, capTop).lineTo(x, capTop).lineTo(x + w * 0.48, capTop + h / 2)
+      .lineTo(x, capTop + h).lineTo(x + w, capTop + h).lineTo(x + w, capTop + h * 0.8)
+      .lineWidth(h * 0.09).lineJoin("miter").strokeColor(INK).stroke();
+  };
+  /** Kopfzelle: Beschriftung fett links, Wert rechtsbündig */
+  const headCell = (label: string, value: string, x1: number, x2: number, row: number) => {
+    const y = hy(row) + 5.6;
+    text(label, x1 + 3, y, { size: 6.8, bold: true });
+    const lw = width(label, 6.8, true);
+    text(value, x1 + 3 + lw + 4, y, { size: 6.8, align: "right", x2: x2 - 3 });
   };
 
-  // ------------------------------------------------------------------ Kopf
+  // ---------------------------------------------------------------- Entwurf-Wasserzeichen
   if (input.draft) {
-    doc.save().rotate(-30, { origin: [300, 420] }).font("Helvetica-Bold").fontSize(70).fillColor("#e5e7eb").text("ENTWURF", 90, 380, { lineBreak: false }).restore();
+    doc.save().rotate(-30, { origin: [300, 420] }).font("Helvetica-Bold").fontSize(70).fillColor("#e6e6e6").text("ENTWURF", 90, 380, { lineBreak: false }).restore();
   }
-  let y = 34;
-  doc.font("Helvetica-Bold").fontSize(12).fillColor("#111827").text("Abrechnung der Brutto/Netto-Bezüge", L, y, { lineBreak: false });
-  doc.font("Helvetica").fontSize(11).text(`für ${MONTHS[p.month - 1]} ${p.year}`, L + 232, y + 1, { lineBreak: false });
-  const created = p.finalizedAt ?? new Date();
-  val(created.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }), R - 150, y, 100, "right", 9);
-  val("Blatt 1", R - 45, y, 45, "right", 9);
-  if (p.version > 1) val(`Korrektur – Version ${p.version}`, R - 150, y + 12, 150, "right", 7.5, true);
 
-  // Logo
+  // ---------------------------------------------------------------- Titel
+  text("Abrechnung der Brutto-Netto-Bezüge", 38.5, 31.7, { size: 12.5, bold: true });
+  text(`${MONTHS[p.month - 1]} ${p.year}`, 300, 31.7, { size: 12.5, bold: true, align: "right", x2: 556.5 });
+
+  // ---------------------------------------------------------------- Kopfraster
+  const flat = r.taxMethod !== "INDIVIDUAL";
+  const svNumber = decryptString(m.sv.svNumberEnc) ?? "";
+  const taxId = decryptString(m.tax.taxIdEnc) ?? "";
+  const kvTotal = r.sv.kv.employeeRate + r.sv.kv.employerRate;
+  const kvInfo = r.sv.privateInsurance || m.sv.kvKey === "0"
+    ? "privat"
+    : m.sv.kvKey === "6"
+      ? `pauschal ${pct(r.sv.kv.employerRate)}`
+      : `${pct(Math.round((kvTotal - m.sv.kvAdditionalRate) * 100) / 100)} / ${pct(r.sv.kv.employeeRate)}`;
+  const stkl = flat
+    ? "pauschal"
+    : `${r.tax.taxClass}${m.tax.factor ? ` (${de(m.tax.factor, 3)})` : ""} / ${de(m.tax.childAllowances, 1)}`;
+  const allowance = (v: number | undefined) => (v ? `${de(v)} / ${de(v * 12)}` : "");
+  const pvInfo = r.sv.pv.gross > 0 ? `${yesNo(r.sv.pvChildless)} / ${r.sv.pvReductionChildren > 0 ? r.sv.pvReductionChildren : "-"}` : "";
+
+  headCell("Pers.-Nr.", m.employee.personnelNumber, HEAD_X[0], HEAD_X[1], 0);
+  headCell("Abteilung", m.employee.department ?? "", HEAD_X[1], HEAD_X[2], 0);
+  headCell("Kst.-St.", m.employee.costCenter ?? "", HEAD_X[2], HEAD_X[3], 0);
+  headCell("SV-Nummer", svNumber, HEAD_X[3], HEAD_X[4], 0);
+  headCell("Steuer ID Nr.", taxId, HEAD_X[4], HEAD_X[5], 0);
+  headCell("Eintritt", dmy(m.employee.entryDate), HEAD_X[0], HEAD_X[1], 1);
+  headCell("Austritt", dmy(m.employee.exitDate), HEAD_X[1], HEAD_X[2], 1);
+  headCell("Geb.datum", dmy(m.employee.birthDate), HEAD_X[2], HEAD_X[3], 1);
+  headCell("Kasse", m.sv.healthInsurerName ?? "", HEAD_X[3], HEAD_X[4], 1);
+  headCell("St.Kl. (Faktor) / Kinder", stkl, HEAD_X[4], HEAD_X[5], 1);
+  headCell("Personengruppe", r.sv.personGroup, HEAD_X[2], HEAD_X[3], 2);
+  headCell("KV / AN-Beitrag KV", kvInfo, HEAD_X[3], HEAD_X[4], 2);
+  headCell("Konfession", flat ? "" : m.tax.denomination, HEAD_X[4], HEAD_X[5], 2);
+  headCell("PV-Zuschlag", pvInfo, HEAD_X[3], HEAD_X[4], 3);
+  headCell("Freibetrag mtl. / jährl.", flat ? "" : allowance(m.tax.monthlyAllowance), HEAD_X[4], HEAD_X[5], 3);
+  headCell("Übergangsbereich", yesNo(r.regime === "MIDIJOB"), HEAD_X[3], 395.0, 4);
+  headCell("MFB", yesNo(m.sv.multipleEmployment), 395.0, HEAD_X[4], 4);
+  headCell("Hinzurech. mtl. / jährl.", flat ? "" : allowance(m.tax.monthlyAddition), HEAD_X[4], HEAD_X[5], 4);
+
+  for (let i = 0; i <= 3; i++) hline(hy(i), XL, XR);
+  for (const x of HEAD_X.slice(0, 3)) vline(x, hy(0), hy(3));
+  vline(HEAD_X[4], hy(0), hy(5));
+  hline(hy(4), HEAD_X[3], XR);
+  hline(hy(5), HEAD_X[3], XR);
+  vline(395.0, hy(4), hy(5));
+
+  // ---------------------------------------------------------------- SV-Tage / St.-Tage / BGR
+  const cap = (row: number) => hy(row) + 5.6;
+  const centerIn = (s: string, x1: number, x2: number, row: number, bold = false) => text(s, x1, cap(row), { size: 6.8, bold, align: "center", x2 });
+  centerIn("SV-Tage", DAYS_X[1], DAYS_X[5], 5, true);
+  centerIn("St.-Tage", DAYS_X[5], DAYS_X[6], 5, true);
+  ["KV", "RV", "AV", "PV"].forEach((t, i) => centerIn(t, DAYS_X[i + 1]!, DAYS_X[i + 2]!, 6, true));
+  const dayRow = (label: string, d: PayslipCumulative["month"], row: number) => {
+    text(label, DAYS_X[0] + 3, cap(row), { size: 6.8, bold: true });
+    [d.kv, d.rv, d.av, d.pv].forEach((v, i) => centerIn(String(v), DAYS_X[i + 1]!, DAYS_X[i + 2]!, row));
+    centerIn(String(d.tax), DAYS_X[5], DAYS_X[6], row);
+  };
+  dayRow("monatlich", cum.month, 7);
+  dayRow("kumuliert", cum.year, 8);
+  text("BGR", DAYS_X[0] + 3, cap(9), { size: 6.8, bold: true });
+  r.sv.contributionGroupKey.split("").slice(0, 4).forEach((k, i) => centerIn(k, DAYS_X[i + 1]!, DAYS_X[i + 2]!, 9));
+
+  for (let i = 6; i <= 8; i++) hline(hy(i), DAYS_X[0], DAYS_X[6]);
+  for (let i = 9; i <= 12; i++) hline(hy(i), DAYS_X[0], XR);
+  vline(DAYS_X[1], hy(5), hy(10));
+  vline(DAYS_X[5], hy(5), hy(10));
+  vline(DAYS_X[6], hy(5), hy(9));
+  for (const x of DAYS_X.slice(2, 5)) vline(x, hy(6), hy(10));
+  vline(DAYS_X[3], hy(10), hy(12));
+
+  // ---------------------------------------------------------------- Urlaub
+  const v = input.vacation;
+  headCell("Urlaub Vorjahr", de(v?.carryOver ?? 0), DAYS_X[0], DAYS_X[3], 10);
+  headCell("Urlaub - monatlich genommen", de(v?.takenInMonth ?? 0), DAYS_X[3], XR, 10);
+  headCell("Urlaubsanspruch", de(v?.entitlement ?? 0), DAYS_X[0], DAYS_X[3], 11);
+  headCell("Resturlaub", de(v?.remaining ?? 0), DAYS_X[3], XR, 11);
+
+  // Rahmen des rechten Kopfblocks bis zur Lohnarten-Tabelle
+  vline(HEAD_X[3], hy(0), LA_TOP);
+  vline(XR, hy(0), LA_TOP);
+
+  // ---------------------------------------------------------------- Hinweise (freies Feld unter dem Urlaub)
+  const hints: string[] = [];
+  if (p.version > 1) hints.push(`Korrekturabrechnung – Version ${p.version}${p.correctionReason ? `: ${p.correctionReason}` : ""}`);
+  if (r.period.partial) hints.push(`Teilmonat ${dmy(r.period.from)} – ${dmy(r.period.to)}¹`);
+  if (r.taxMethod === "MINIJOB_FLAT") hints.push("Lohnsteuer pauschal 2 % (§ 40a Abs. 2 EStG) – trägt der Arbeitgeber");
+  if (r.taxMethod === "SHORT_TERM_FLAT") hints.push("Lohnsteuer pauschal 25 % (§ 40a Abs. 1 EStG) – trägt der Arbeitgeber");
+  if (r.regime === "SHORT_TERM") hints.push("Kurzfristige Beschäftigung – sozialversicherungsfrei");
+  if (r.regime === "MIDIJOB" && r.sv.midijob) hints.push(`Übergangsbereich: beitragspflichtige Einnahme ${de(r.sv.midijob.be)} EUR, AN-Anteil aus ${de(r.sv.midijob.beEmployee)} EUR`);
+  if (r.sv.oneTimePayment?.assignedToPreviousYear) hints.push(`Einmalzahlung dem Vorjahr ${p.year - 1} zugeordnet (Märzklausel)`);
+  if (r.sv.privateInsurance) hints.push(`Privat versichert: AG-Zuschuss KV ${de(r.sv.privateInsurance.kvSubsidy)} EUR / PV ${de(r.sv.privateInsurance.pvSubsidy)} EUR (steuer- und SV-frei)`);
+  hints.slice(0, 6).forEach((h, i) => text(h, HEAD_X[3] + 3, hy(12) + 4 + i * 7.9, { size: 6.2, x2: XR - 3 }));
+
+  // ---------------------------------------------------------------- Logo (optional aus den Firmendaten)
   if (c.logoDocumentId) {
     const logo = await readDocumentForPdf(c.logoDocumentId);
     if (logo) {
       try {
-        doc.image(logo, L + 380, 6, { fit: [100, 24], align: "right" });
+        doc.image(logo, 69.7, 97, { fit: [200, 30] });
       } catch {
         /* Logo ignorieren, wenn nicht darstellbar */
       }
     }
   }
 
-  // Kopfdaten-Raster (zwei Zeilen links, Zeit-/Urlaubsblock rechts)
-  y = 62;
-  const headL = L, headW = 330;
-  hline(y);
-  const svNumber = decryptString(m.sv.svNumberEnc) ?? "";
-  const taxId = decryptString(m.tax.taxIdEnc) ?? "";
-  const flat = r.taxMethod !== "INDIVIDUAL";
-  const row1: [string, string, number][] = [
-    ["Personal-Nr.", m.employee.personnelNumber, 50],
-    ["Geburtsdatum", dmy(m.employee.birthDate), 50],
-    ["StKl", flat ? "" : ROMAN[m.tax.taxClass] ?? "", 22],
-    ["Faktor", m.tax.factor ? qty(m.tax.factor, 3) : "", 30],
-    ["Ki.Frbtr.", flat || !m.tax.childAllowances ? "" : qty(m.tax.childAllowances, 1), 30],
-    ["Konfession", flat || m.tax.denomination === "--" ? "" : m.tax.denomination, 38],
-    ["Freibetrag mtl.", flat ? "" : eur(m.tax.monthlyAllowance || null), 52],
-    ["Midijob", r.regime === "MIDIJOB" ? "ja" : "", 30],
-    ["St.-Tg.", String(r.period.taxDays), 28],
-  ];
-  let x = headL;
-  for (const [l, v, w] of row1) {
-    cell(l, v, x, y + 2, w);
-    x += w;
-  }
-  hline(y + 19, headL, headL + headW);
-  const row2: [string, string, number][] = [
-    ["SV-Nummer", svNumber, 72],
-    ["Krankenkasse", (m.sv.healthInsurerName ?? "").toUpperCase(), 128],
-    ["KK %", r.regime === "MINIJOB" ? "" : qty(m.sv.kvAdditionalRate), 26],
-    ["PGRS", r.sv.personGroup, 26],
-    ["BGRS", r.sv.contributionGroupKey, 30],
-    ["SV-Tg.", String(r.period.svDays), 28],
-  ];
-  x = headL;
-  for (const [l, v, w] of row2) {
-    cell(l, v, x, y + 21, w);
-    x += w;
-  }
-  hline(y + 38, headL, headL + headW);
-  const row3: [string, string, number][] = [
-    ["Eintritt", dmy(m.employee.entryDate), 60],
-    ["Austritt", dmy(m.employee.exitDate), 60],
-    ["Steuer-ID", taxId, 90],
-  ];
-  x = headL;
-  for (const [l, v, w] of row3) {
-    cell(l, v, x, y + 40, w);
-    x += w;
-  }
-  hline(y + 57, headL, headL + headW);
-
-  // Rechter Block: Urlaub / Zeiten
-  const rx = 385, rw = R - rx;
-  const v = input.vacation;
-  const colW = rw / 4;
-  const rightRows: [string, string][][] = [
-    [["Url. Anspr.", v ? qty(v.entitlement, 1) : ""], ["Url. Tg. gen.", v ? qty(v.taken, 1) : ""], ["Resturlaub", v ? qty(v.remaining, 1) : ""], ["", ""]],
-    [["Anw. Tage", ""], ["Urlaub Tage", qty(input.time?.vacationDays || null, 1)], ["Krankh. Tage", qty(input.time?.sickDays || null, 1)], ["Fehlz. Tage", qty(input.time?.otherAbsenceDays || null, 1)]],
-    [["Zeitlohn Std.", qty(hours(r, "base"))], ["Überstd.", qty(hours(r, "overtime"))], ["Bez. Std.", qty(r.totals.hoursPaid || null)], ["", ""]],
-  ];
-  rightRows.forEach((row, i) => {
-    row.forEach(([l, vv], j) => cell(l, vv === "0,00" || vv === "0,0" ? "" : vv, rx + j * colW, y + 2 + i * 19, colW, "right"));
-    hline(y + 19 + i * 19, rx, R);
-  });
-
-  // Absenderzeile + Anschrift (Fensterkuvert DIN 5008)
-  y = 136;
-  const sender = [c.name, c.street, [c.zip, c.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
-  doc.font("Helvetica").fontSize(6).fillColor(GRAY).text(sender, L + 10, y, { width: 240, lineBreak: false, underline: true });
-  doc.font("Helvetica-Bold").fontSize(8).fillColor("#111827").text(`*Pers.-Nr. ${m.employee.personnelNumber}*`, L + 10, y + 14, { lineBreak: false });
-  const addr = [
-    [m.employee.salutation, m.employee.firstName, m.employee.lastName].filter(Boolean).join(" "),
-    m.employee.street ?? "",
+  // ---------------------------------------------------------------- Absender + Anschrift (DIN 5008 Form B)
+  const companyName = [c.name, c.legalForm && !c.name.includes(c.legalForm) ? c.legalForm : null].filter(Boolean).join(" ");
+  text(companyName, 69.7, 135.1, { size: 7.5, x2: 282 });
+  text([c.street, [c.zip, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", "), 69.7, 146.6, { size: 7.5, x2: 282 });
+  hline(159.2, 69.7, 282);
+  text("persönlich / vertraulich", 70.2, 172.6, { size: 10, bold: true });
+  const salutation = m.employee.salutation === "Herr" ? "Herrn" : m.employee.salutation === "Frau" ? "Frau" : null;
+  const address = [
+    salutation,
+    `${m.employee.firstName} ${m.employee.lastName}`,
+    m.employee.street,
     [m.employee.zip, m.employee.city].filter(Boolean).join(" "),
-  ].filter(Boolean);
-  doc.font("Helvetica").fontSize(10).fillColor("#111827");
-  addr.forEach((line, i) => doc.text(line, L + 10, y + 34 + i * 13, { lineBreak: false }));
+  ].filter((l): l is string => !!l);
+  address.forEach((line, i) => text(line, 70.2, 188.3 + i * 15.6, { size: 10, x2: 290 }));
 
-  // Hinweise zur Abrechnung
-  const hx = 330;
-  doc.font("Helvetica-Bold").fontSize(7).fillColor("#111827").text("Hinweise zur Abrechnung", hx, y, { lineBreak: false });
-  hline(y + 9, hx, R, "#111827", 0.7);
-  const hints: [string, string][] = [];
-  if (r.taxMethod === "MINIJOB_FLAT") hints.push(["Pauschsteuer 2 % § 40a Abs. 2 EStG (AG)", eur(r.totals.flatTaxedGross)]);
-  if (r.taxMethod === "SHORT_TERM_FLAT") hints.push(["Pauschsteuer 25 % § 40a Abs. 1 EStG (AG)", eur(r.totals.flatTaxedGross)]);
-  if (r.regime === "SHORT_TERM") hints.push(["Kurzfristige Beschäftigung – SV-frei", ""]);
-  if (r.sv.privateInsurance) hints.push(["AG-Zuschuss PKV/PPV (steuer- und SV-frei)", eur(r.sv.privateInsurance.kvSubsidy + r.sv.privateInsurance.pvSubsidy)]);
-  if (r.regime === "MIDIJOB" && r.sv.midijob) hints.push(["Übergangsbereich (Midijob) – BE gesamt / AN", `${eur(r.sv.midijob.be)} / ${eur(r.sv.midijob.beEmployee)}`]);
-  if (r.period.partial) hints.push([`Teilmonat ${dmy(r.period.from)}–${dmy(r.period.to)}`, ""]);
-  if (r.sv.oneTimePayment) hints.push([r.sv.oneTimePayment.assignedToPreviousYear ? `Einmalzahlung → ${p.year - 1} (Märzklausel) KV/RV` : "Einmalzahlung (SV-pflichtig KV/RV)", `${eur(r.sv.oneTimePayment.kv)} / ${eur(r.sv.oneTimePayment.rv)}`]);
-  if (p.version > 1 && p.correctionReason) hints.push([`Korrektur: ${p.correctionReason.slice(0, 60)}`, ""]);
-  hints.slice(0, 5).forEach(([t, a], i) => {
-    val(t, hx, y + 13 + i * 11, 170, "left", 7.5);
-    val(a, R - 80, y + 13 + i * 11, 80, "right", 8);
-  });
+  // ---------------------------------------------------------------- Lohnarten
+  const laHead: [string, Align][] = [
+    ["Lohnart", "left"], ["Bezeichnung", "center"], ["bezahlte Menge", "center"], ["Faktor", "center"],
+    ["%-Zuschlag", "center"], ["St*", "center"], ["SV*", "center"], ["GB*", "center"], ["Betrag", "center"],
+  ];
+  laHead.forEach(([t, a], i) => text(t, LA_X[i]! + (a === "left" ? 2.5 : 0), LA_TOP + 3.4, { size: 6.8, align: a, x2: LA_X[i + 1]! }));
+  hline(LA_TOP, XL, XR);
+  hline(LA_HEAD, XL, XR);
+  hline(LA_BOTTOM, XL, XR);
+  for (const x of LA_X.slice(0, -2)) vline(x, LA_TOP, LA_BOTTOM);
 
-  // ------------------------------------------------------------------ Brutto-Bezüge
-  y = 228;
-  sectionTitle("Brutto-Bezüge", y);
-  doc.font("Helvetica-Bold").fontSize(7).text("Betrag", AMOUNT_COL, y, { width: R - AMOUNT_COL - 2, align: "right", lineBreak: false });
-  y += 12;
-  const cols = { code: L + 2, name: L + 32, unit: 250, qty: 280, rate: 330, pct: 385, st: 425, sv: 440, gb: 455 };
-  label("Lohnart", cols.code, y); label("Bezeichnung", cols.name, y); label("Einheit", cols.unit, y); label("Menge", cols.qty, y, 45, "right");
-  label("Faktor", cols.rate, y, 50, "right"); label("Prozent", cols.pct, y, 35, "right"); label("St", cols.st, y); label("SV", cols.sv, y); label("GB", cols.gb, y);
-  y += 9;
-  const grossLines = r.lines.filter((l) => l.inGross);
-  const brTop = y;
-  const maxLines = 17;
-  grossLines.slice(0, maxLines).forEach((l, i) => {
-    const yy = y + i * 11;
-    val(l.code, cols.code, yy, 28, "left", 8);
-    val(l.name.slice(0, 44), cols.name, yy, 215, "left", 8);
-    val(unitLabel(l.unit), cols.unit, yy, 28, "left", 8);
-    val(l.quantity !== null ? qty(l.quantity) : "", cols.qty, yy, 45, "right", 8);
-    val(l.rate !== null ? qty(l.rate) : "", cols.rate, yy, 50, "right", 8);
-    val(l.percent !== null ? qty(l.percent) : "", cols.pct, yy, 35, "right", 8);
-    val(l.taxFlag.replace("/", ""), cols.st, yy, 14, "left", 7);
-    val(l.svFlag.replace("/", ""), cols.sv, yy, 14, "left", 7);
-    val("J", cols.gb, yy, 10, "left", 7);
-    val(eur(l.amount), AMOUNT_COL, yy, R - AMOUNT_COL - 2, "right", 8.5);
-  });
-  if (grossLines.length > maxLines) val(`… ${grossLines.length - maxLines} weitere Positionen (Summe im Gesamt-Brutto enthalten)`, cols.name, y + maxLines * 11, 300, "left", 7);
-  y = brTop + 195;
-  vline(AMOUNT_COL - 4, brTop - 21, y + 16);
-  hline(y);
-  label("Gesamt-Brutto", AMOUNT_COL, y + 2, R - AMOUNT_COL - 2, "right");
-  val(eur(r.totals.grossTotal), AMOUNT_COL, y + 9, R - AMOUNT_COL - 2, "right", 9.5, true);
+  const gross = r.lines.filter((l) => l.inGross);
+  const MAX_ROWS = 11;
+  const rows: ResultLine[] = gross.length > MAX_ROWS ? gross.slice(0, MAX_ROWS - 1) : gross;
+  const step = gross.length <= 8 ? 14.1 : (LA_BOTTOM - LA_HEAD - 7) / Math.min(gross.length, MAX_ROWS);
+  const partialMark = (l: ResultLine) => (r.period.partial && (l.category === "GEHALT" || l.category === "GRUNDLOHN") ? "¹" : "");
+  const laRow = (i: number, l: Pick<ResultLine, "code" | "name" | "quantity" | "rate" | "percent" | "taxFlag" | "svFlag" | "amount"> & { gb?: string }) => {
+    const y = LA_HEAD + 4.4 + i * step;
+    text(l.code, LA_X[0], y, { size: 8, align: "right", x2: LA_X[1] - 2.5 });
+    text(l.name, LA_X[1] + 3.9, y, { size: 8, x2: LA_X[2] - 3 });
+    text(qty(l.quantity), LA_X[2], y, { size: 8, align: "right", x2: LA_X[3] - 3 });
+    text(qty(l.rate), LA_X[3], y, { size: 8, align: "right", x2: LA_X[4] - 3 });
+    text(qty(l.percent), LA_X[4], y, { size: 8, align: "right", x2: LA_X[5] - 3 });
+    text(l.taxFlag, LA_X[5], y, { size: 7.5, align: "center", x2: LA_X[6] });
+    text(l.svFlag, LA_X[6], y, { size: 7.5, align: "center", x2: LA_X[7] });
+    text(l.gb ?? "J", LA_X[7], y, { size: 7.5, align: "center", x2: LA_X[8] });
+    text(eur(l.amount), SX, y, { size: 8, align: "right", x2: XR - 3.4 });
+  };
+  rows.forEach((l, i) => laRow(i, { ...l, name: `${l.name}${partialMark(l)}` }));
+  if (gross.length > MAX_ROWS) {
+    const rest = gross.slice(MAX_ROWS - 1);
+    laRow(MAX_ROWS - 1, {
+      code: "", name: `weitere Lohnarten (${rest.length}, Einzelaufstellung im Lohnkonto)`, quantity: null, rate: null, percent: null,
+      taxFlag: "", svFlag: "", amount: Math.round(rest.reduce((s, l) => s + l.amount, 0) * 100) / 100,
+    });
+  }
 
-  // ------------------------------------------------------------------ Steuer / SV
-  y += 24;
-  sectionTitle("Steuer/Sozialversicherung", y);
-  label("Steuerrechtliche Abzüge", AMOUNT_COL, y + 1, R - AMOUNT_COL - 2, "right");
-  y += 12;
-  const sCols = [L, L + 50, L + 140, L + 230, L + 320];
-  label("St", sCols[0]! + 2, y); label("Steuer-Brutto", sCols[1]!, y, 85, "right"); label("Lohnsteuer", sCols[2]!, y, 85, "right");
-  label("Kirchensteuer", sCols[3]!, y, 85, "right"); label("Solidaritätszuschlag", sCols[4]!, y, 85, "right");
-  y += 8;
-  const taxRows: [string, number, number, number, number][] = flat
-    ? []
-    : [
-        ["L", r.totals.taxLaufend, r.tax.incomeTax, r.tax.churchTax, r.tax.solidarity],
-        ...(r.totals.taxSonstig > 0 ? [["S", r.totals.taxSonstig, r.tax.incomeTaxOther, r.tax.churchTaxOther, r.tax.solidarityOther] as [string, number, number, number, number]] : []),
-      ];
-  if (taxRows.length === 0) taxRows.push(["", 0, 0, 0, 0]);
-  taxRows.forEach(([k, b, lst, kist, soli], i) => {
-    const yy = y + i * 11;
-    val(k, sCols[0]! + 2, yy, 20, "left", 8);
-    val(b ? eur(b) : "", sCols[1]!, yy, 85, "right", 8.5);
-    val(lst ? eur(lst) : "", sCols[2]!, yy, 85, "right", 8.5);
-    val(kist ? eur(kist) : "", sCols[3]!, yy, 85, "right", 8.5);
-    val(soli ? eur(soli) : "", sCols[4]!, yy, 85, "right", 8.5);
-  });
-  val(eur(r.tax.total), AMOUNT_COL, y, R - AMOUNT_COL - 2, "right", 9.5, r.tax.total > 0);
-  y += 26;
-  hline(y - 3, L, AMOUNT_COL - 4);
-  const svw = (AMOUNT_COL - 4 - L - 22) / 8;
-  const svx = (i: number) => L + 22 + i * svw;
-  label("SV", L + 2, y);
-  ["KV-Brutto", "RV-Brutto", "AV-Brutto", "PV-Brutto", "KV-Beitrag", "RV-Beitrag", "AV-Beitrag", "PV-Beitrag"].forEach((t, i) => label(t, svx(i), y, svw - 2, "right"));
-  label("SV-rechtliche Abzüge", AMOUNT_COL, y, R - AMOUNT_COL - 2, "right");
-  y += 8;
-  const svFlag = r.sv.oneTimePayment ? "L/E" : "L";
-  val(svFlag, L + 2, y, 20, "left", 8);
-  [r.sv.kv.gross, r.sv.rv.gross, r.sv.av.gross, r.sv.pv.gross, r.sv.kv.employee, r.sv.rv.employee, r.sv.av.employee, r.sv.pv.employee].forEach((n, i) =>
-    val(n ? eur(n) : "", svx(i), y, svw - 2, "right", 8),
-  );
-  val(eur(r.sv.employeeTotal), AMOUNT_COL, y, R - AMOUNT_COL - 2, "right", 9.5, r.sv.employeeTotal > 0);
-  y += 16;
-  hline(y);
-  label("Netto-Verdienst", AMOUNT_COL, y + 2, R - AMOUNT_COL - 2, "right");
-  val(eur(r.net.netEarnings), AMOUNT_COL, y + 9, R - AMOUNT_COL - 2, "right", 9.5, true);
+  // ---------------------------------------------------------------- rechte Summenspalte (Gesamtbrutto … Auszahlungsbetrag)
+  vline(SX, LA_TOP, BOX_BOTTOM);
+  vline(XR, LA_TOP, BOX_BOTTOM);
+  const sumBox = (label: string, value: number, labelTop: number, valueBottom: number) => {
+    const labelBottom = labelTop + 11.2;
+    text(label, SX, labelTop + 2.9, { size: 7, align: "center", x2: XR });
+    hline(labelBottom, SX, XR);
+    const valueCap = labelBottom + (valueBottom - labelBottom) / 2 - 2.9;
+    text(eur(value), SX, valueCap, { size: 8.5, align: "right", x2: XR - 3.4 });
+    hline(valueBottom, SX, XR);
+  };
+  sumBox("Gesamtbrutto", r.totals.grossTotal, LA_BOTTOM, TY[0]);
 
-  // ------------------------------------------------------------------ Verdienstbescheinigung (Jahreswerte) + Netto-Be-/Abzüge
-  y += 26;
-  const vbW = 270;
-  doc.font("Helvetica-Bold").fontSize(7).fillColor("#111827").text(`Verdienstbescheinigung (Jahreswerte ${p.year})`, L, y, { lineBreak: false });
-  hline(y + 9, L, L + vbW, "#111827", 0.7);
-  doc.font("Helvetica-Bold").fontSize(7).text("Netto-Bezüge/Netto-Abzüge", L + vbW + 12, y, { lineBreak: false });
-  hline(y + 9, L + vbW + 12, AMOUNT_COL - 4, "#111827", 0.7);
-  label("Betrag", AMOUNT_COL, y + 1, R - AMOUNT_COL - 2, "right");
-  y += 13;
+  // ---------------------------------------------------------------- Steuer / Sozialversicherung
+  text("Steuer / Sozialversicherung", 39, 414.1, { size: 12.5, bold: true });
   const ya = r.ytdAfter;
-  const left: [string, number][] = [
-    ["Gesamt-Brutto", ya.grossTotal],
-    ["Steuer-Brutto", ya.taxLaufend + ya.taxSonstig],
-    ["Lohnsteuer", ya.incomeTax],
-    ["Kirchensteuer", ya.churchTax],
-    ["Solidaritätszuschlag", ya.solidarity],
-    ["Steuerfreie Bezüge", ya.taxFree],
-    ["Pauschalsteuer (AG)", ya.flatTax],
+  const taxBlock: [string, number, number][] = [
+    ["Steuer - Brutto", r.totals.taxGross, ya.taxLaufend + ya.taxSonstig],
+    ["Lohnsteuer", r.tax.incomeTax + r.tax.incomeTaxOther, ya.incomeTax],
+    ["Kirchensteuer", r.tax.churchTax + r.tax.churchTaxOther, ya.churchTax],
+    ["SolZ", r.tax.solidarity + r.tax.solidarityOther, ya.solidarity],
+    ["KV - Brutto", r.sv.kv.gross, ya.kvGross],
+    ["PV - Brutto", r.sv.pv.gross, ya.pvGross],
+    ["Steuerrechtl. Abzüge", r.tax.total, ya.incomeTax + ya.churchTax + ya.solidarity],
   ];
-  const right: [string, number][] = [
-    ["KV-Brutto", ya.kvGross],
-    ["RV-Brutto", ya.rvGross],
-    ["AV-Brutto", ya.avGross],
-    ["PV-Brutto", ya.pvGross],
-    ["SV-Beiträge AN", ya.svEmployee],
-    ["Netto-Verdienst", ya.netPay],
-    ["Auszahlung", ya.payout],
+  const svBlock: [string, number, number][] = [
+    ["RV - Brutto", r.sv.rv.gross, ya.rvGross],
+    ["AV - Brutto", r.sv.av.gross, ya.avGross],
+    ["KV - Beitrag", r.sv.kv.employee, cum.employee.kv],
+    ["PV - Beitrag", r.sv.pv.employee, cum.employee.pv],
+    ["RV - Beitrag", r.sv.rv.employee, cum.employee.rv],
+    ["AV - Beitrag", r.sv.av.employee, cum.employee.av],
+    ["SV - rechtl. Abzüge", r.sv.employeeTotal, ya.svEmployee],
   ];
-  left.forEach(([t, n], i) => {
-    label(t, L + 2, y + i * 10 + 1);
-    val(n ? eur(n) : "", L + 60, y + i * 10, 70, "right", 8);
-  });
-  vline(L + 135, y - 3, y + 72);
-  right.forEach(([t, n], i) => {
-    label(t, L + 140, y + i * 10 + 1);
-    val(n ? eur(n) : "", L + 190, y + i * 10, 78, "right", 8);
-  });
-  const netLines = r.lines.filter((l) => !l.inGross || l.category === "SACHBEZUG");
-  netLines.slice(0, 7).forEach((l, i) => {
-    const sign = l.category === "NETTOBEZUG" ? "" : "-";
-    val(l.code, L + vbW + 14, y + i * 10, 25, "left", 8);
-    val(l.category === "SACHBEZUG" ? `${l.name} (Sachbezug)` : l.name, L + vbW + 40, y + i * 10, 150, "left", 8);
-    val(`${sign}${eur(l.amount)}`, AMOUNT_COL, y + i * 10, R - AMOUNT_COL - 2, "right", 8.5);
-  });
-  vline(AMOUNT_COL - 4, y - 13, y + 75);
-  y += 78;
+  const gridBlock = (cells: [string, number, number][], top: number, labelBottom: number, valueBottom: number, sumBottom: number) => {
+    cells.forEach(([label, month, year], i) => {
+      const x1 = TX[i]!;
+      const x2 = TX[i + 1]!;
+      text(label, x1, top + 2.9, { size: 7.2, align: "center", x2 });
+      text(eur(month), x1, labelBottom + 2.7, { size: 8.5, align: "right", x2: x2 - 3 });
+      const left = text(eur(year), x1 + 10, valueBottom + 6.8, { size: 8.5, align: "right", x2: x2 - 3 });
+      sigma(Math.max(x1 + 3, Math.min(x1 + 7.6, left - 7.8)), valueBottom + 6.8, 5.4);
+    });
+    for (const y of [top, labelBottom, valueBottom, sumBottom]) hline(y, XL, XR);
+  };
+  gridBlock(taxBlock, TY[0], TY[1], TY[2], TY[3]);
+  gridBlock(svBlock, TY[3], TY[4], TY[5], TY[6]);
+  for (const x of TX.slice(0, -2)) vline(x, TY[0], TY[6]);
+  sigma(35.6, 543.3, 3.6);
+  text("Gesamtsumme", 41.2, 543.1, { size: 5 });
 
-  // ------------------------------------------------------------------ Fußbereich: Bank, AG-Kosten, Auszahlung
-  hline(y, L, R, "#111827", 0.7);
+  sumBox("Nettoentgelt", r.net.netEarnings, TY[6], 570.1);
+
+  // ---------------------------------------------------------------- Aufgelaufene Jahreswerte
+  const jy = (row: number) => JW_TOP + row * JW_RH;
+  text("Aufgelaufene Jahreswerte", JW_X[0], jy(0) + 2.9, { size: 6.8, align: "center", x2: JW_X[2] });
+  const yearValues: [string, number][] = [
+    ["Gesamtbrutto", ya.grossTotal], ["Steuer - Brutto", ya.taxLaufend + ya.taxSonstig],
+    ["Lohnsteuer", ya.incomeTax], ["Kirchensteuer", ya.churchTax],
+    ["SolZ", ya.solidarity], ["KV - Brutto", ya.kvGross],
+    ["PV - Brutto", ya.pvGross], ["RV - Brutto", ya.rvGross],
+    ["AV - Brutto", ya.avGross], ["KV - Beitrag", cum.employee.kv],
+    ["PV - Beitrag", cum.employee.pv], ["RV - Beitrag", cum.employee.rv],
+    // VWL und Entgeltumwandlung (bAV) sind als Lohnarten nicht vorgesehen → stets 0,00
+    ["AV - Beitrag", cum.employee.av], ["VWL - Gesamt", 0],
+    ["Betriebl. Altersversorgung", 0], ["Auszahlungsbetrag", ya.payout],
+  ];
+  yearValues.forEach(([label, value], i) => {
+    const col = i % 2;
+    const pair = Math.floor(i / 2);
+    const x1 = JW_X[col]!;
+    const x2 = JW_X[col + 1]!;
+    text(label, x1, jy(1 + pair * 2) + 2.9, { size: 7, align: "center", x2 });
+    text(eur(value), x1, jy(2 + pair * 2) + 2.7, { size: 8, align: "right", x2: x2 - 3 });
+  });
+  for (let i = 0; i <= 17; i++) hline(jy(i), JW_X[0], JW_X[2]);
+  vline(JW_X[0], jy(0), jy(17));
+  vline(JW_X[1], jy(1), jy(17));
+  vline(JW_X[2], jy(0), jy(17));
+
+  // ---------------------------------------------------------------- Netto-Be-/Abzüge
+  text("Nr.", NB_X[0], JW_TOP + 2.9, { size: 6.8, align: "center", x2: NB_X[1] });
+  text("Netto - Bezüge / Netto - Abzüge", NB_X[1], JW_TOP + 2.9, { size: 6.8, align: "center", x2: NB_X[2] });
+  hline(JW_TOP, NB_X[0], NB_X[2]);
+  hline(570.1, NB_X[0], NB_X[2]);
+  vline(NB_X[0], JW_TOP, NB_BOTTOM);
+  vline(NB_X[1], JW_TOP, NB_BOTTOM);
+  const net = r.lines
+    .filter((l) => l.category === "NETTOBEZUG" || l.category === "NETTOABZUG" || l.category === "SACHBEZUG")
+    .map((l) => ({
+      code: l.code,
+      name: l.category === "SACHBEZUG" ? `Abzug ${l.name}` : l.name,
+      amount: l.category === "NETTOBEZUG" ? l.amount : -l.amount,
+    }));
+  const NET_ROWS = 8;
+  const netRows = net.length > NET_ROWS ? [...net.slice(0, NET_ROWS - 1), { code: "", name: `weitere Netto-Be-/Abzüge (${net.length - NET_ROWS + 1})`, amount: Math.round(net.slice(NET_ROWS - 1).reduce((s, l) => s + l.amount, 0) * 100) / 100 }] : net;
+  netRows.forEach((l, i) => {
+    const y = 574.5 + i * 14.1;
+    text(l.code, NB_X[0], y, { size: 8, align: "right", x2: NB_X[1] - 3.5 });
+    text(l.name, NB_X[1] + 2.9, y, { size: 8, x2: NB_X[2] - 3 });
+    text(eur(l.amount), SX, y, { size: 8, align: "right", x2: XR - 3.4 });
+  });
+  hline(NB_BOTTOM, NB_X[0], NB_X[2]);
+  sumBox("Summe Netto Be-/Abzüge", Math.round((r.net.payout - r.net.netEarnings) * 100) / 100, NB_BOTTOM, 729.1);
+  sumBox("Auszahlungsbetrag", r.net.payout, 729.1, BOX_BOTTOM);
+
+  // ---------------------------------------------------------------- Bankverbindung
   const iban = decryptString(m.bank.ibanEnc);
-  label("Bank", L + 2, y + 3);
-  val(m.bank.bankName ?? "", L + 2, y + 10, 160, "left", 8);
-  label("Konto (IBAN / BIC)", L + 2, y + 22);
-  val(iban ? `${iban.replace(/(.{4})/g, "$1 ").trim()}${m.bank.bic ? "  /  " + m.bank.bic : ""}` : "", L + 2, y + 29, 250, "left", 8);
-  const fx = 262, fw = 58;
-  label("SV-AG-Anteil", fx, y + 3, fw, "right");
-  val(eur(r.employer.svEmployer), fx, y + 10, fw, "right", 8.5);
-  label("Zus. AG-Kosten", fx + fw + 5, y + 3, fw, "right");
-  val(eur(r.employer.additionalCosts), fx + fw + 5, y + 10, fw, "right", 8.5);
-  label("Gesamtkosten", fx + 2 * (fw + 5), y + 3, fw, "right");
-  val(eur(r.employer.totalCost), fx + 2 * (fw + 5), y + 10, fw, "right", 8.5);
-  doc.rect(AMOUNT_COL - 4, y + 1, R - AMOUNT_COL + 4, 36).lineWidth(1).strokeColor("#111827").stroke();
-  label("Auszahlungsbetrag", AMOUNT_COL, y + 5, R - AMOUNT_COL - 4, "right");
-  val(eur(r.net.payout), AMOUNT_COL, y + 16, R - AMOUNT_COL - 4, "right", 12, true);
-  y += 42;
+  const bank: string[] = [
+    iban ? `IBAN: ${iban.replace(/(.{4})/g, "$1 ").trim()}` : "IBAN: –",
+    m.bank.bic ? `BIC: ${m.bank.bic}` : "",
+    m.bank.bankName ? `Bank: ${m.bank.bankName}` : "",
+  ].filter(Boolean);
+  bank.forEach((line, i) => text(line, 254.1, 717.9 + i * 11.5, { size: 8, x2: SX - 6 }));
 
-  // Legende / Rechtliches
-  hline(y, L, R, LINE, 0.4);
-  const legend = [
-    "St (Steuer): L = laufender Bezug, S = sonstiger Bezug, F = steuerfrei, P = pauschal versteuert (AG), N = Netto-Be-/Abzug.",
-    "SV: L = laufendes Entgelt, E = Einmalzahlung, F = beitragsfrei. GB = Bestandteil des Gesamt-Brutto. Std = Stunden, Tage = Kalendertage, EUR = Euro.",
-    `Berechnung: ${r.tax.papName ? `Lohnsteuer nach amtlichem Programmablaufplan ${r.tax.papName} ${r.tax.papVersion ?? ""}` : "Pauschsteuer, keine individuelle Lohnsteuer"}; Berechnungsengine ${r.engineVersion}. Dokument-ID ${p.id}${p.version > 1 ? `, Version ${p.version}` : ""}.`,
-  ];
-  legend.forEach((t, i) => doc.font("Helvetica").fontSize(5.5).fillColor(GRAY).text(t, L, y + 3 + i * 7, { width: W, lineBreak: false }));
-  doc.font("Helvetica").fontSize(6).fillColor(GRAY).text("– Dies ist eine Entgeltbescheinigung nach § 108 Abs. 3 Satz 1 der Gewerbeordnung –", L, 815, { width: W, align: "center", lineBreak: false });
+  // ---------------------------------------------------------------- Fußnoten
+  const foot = (s: string, x: number, y: number) => text(s, x, y, { size: 5.3 });
+  foot("1", 36.1, 759.8);
+  foot("Teilmonatsentgelt: Es wird die Tageslohnsteuertabelle angewandt und/oder die automatische Lohnartenkürzung durchgeführt.", 41, 759.8);
+  foot("*", 36.1, 770.2);
+  foot("E=Einmalbezug, F=Frei, F/L=Teilweise frei (SFN-Zuschlag), L=Laufender Bezug, P=Pauschale Versteuerung, S=Sonstiger Bezug,", 41, 770.2);
+  foot("GB=Gesamtbrutto, J=Mit Auswirkung auf das Gesamtbrutto, N=Ohne Auswirkung auf das Gesamtbrutto", 41, 777.4);
+  foot("Entgeltbescheinigung nach § 108 Absatz 3 Satz 1 der Gewerbeordnung", 36.1, 786.7);
+
+  // ---------------------------------------------------------------- Fußzeile
+  text(PAYSLIP_SOFTWARE, 36.1, 807.2, { size: 8 });
+  text("1/1", 250, 807.2, { size: 8, align: "center", x2: 345 });
+  text(created.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }), 400, 807.2, { size: 8, align: "right", x2: 564.8 });
 
   doc.end();
   return done;
-}
-
-function unitLabel(u: string | null): string {
-  if (!u) return "";
-  return ({ STD: "Std", TAG: "Tage", EUR: "", KM: "km", STK: "Stk" } as Record<string, string>)[u] ?? u;
-}
-
-function hours(r: PayrollResult, kind: "base" | "overtime"): number | null {
-  const lines = r.lines.filter((l) => l.unit === "STD" && l.percent === null && (kind === "base" ? ["GRUNDLOHN"].includes(l.category) : l.category === "MEHRARBEIT"));
-  const s = lines.reduce((a, l) => a + (l.quantity ?? 0), 0);
-  return s || null;
 }

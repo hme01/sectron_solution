@@ -75,7 +75,7 @@ export default async function CompanyPage() {
         <Card className="h-fit">
           <CardHeader>
             <CardTitle>Firmenlogo</CardTitle>
-            <CardDescription>PNG oder JPEG, max. 1 MB. Erscheint auf der PDF-Abrechnung.</CardDescription>
+            <CardDescription>Optional, PNG oder JPEG, max. 1 MB. Wird auf der PDF-Abrechnung links oberhalb der Anschrift gedruckt – ohne Logo bleibt die Abrechnung im neutralen Standardlayout.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             <div className="flex h-32 items-center justify-center rounded-lg border bg-muted/40">

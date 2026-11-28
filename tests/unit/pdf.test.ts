@@ -38,6 +38,19 @@ describe("PDF-Lohnabrechnung", () => {
     expect(pdf.length).toBeGreaterThan(3000);
   });
 
+  it("bleibt bei vielen Lohnarten und Netto-Be-/Abzügen einseitig", async () => {
+    const many = {
+      ...result,
+      lines: [
+        ...Array.from({ length: 15 }, (_, i) => ({ ...result.lines[0]!, code: String(100 + i), name: `Lohnart ${i + 1}` })),
+        ...Array.from({ length: 10 }, (_, i) => ({ ...result.lines[0]!, code: String(900 + i), name: `Abzug ${i + 1}`, category: "NETTOABZUG" as const, inGross: false, taxFlag: "N", svFlag: "N" })),
+      ],
+    };
+    const pdf = await renderPayslipPdf({ ...input, result: many, draft: true, payslip: { ...input.payslip, version: 2, correctionReason: "Nachberechnung Zuschläge" } });
+    const s = pdf.toString("latin1");
+    expect((s.match(/\/Type \/Page\b/g) ?? []).length).toBe(1);
+  });
+
   it("ist stabil reproduzierbar (gleiche Eingaben → gleiche Dateigröße)", async () => {
     const a = await renderPayslipPdf(input);
     const b = await renderPayslipPdf(input);

@@ -14,7 +14,7 @@ const date = (v: Date | string | null | undefined) => (!v ? "" : typeof v === "s
 export interface PersonalDefaults {
   personnelNumber?: string; salutation?: string | null; firstName?: string; lastName?: string; birthDate?: Date | string | null;
   street?: string | null; zip?: string | null; city?: string | null; email?: string | null; phone?: string | null;
-  department?: string | null; jobTitle?: string | null; entryDate?: Date | string | null; exitDate?: Date | string | null; notes?: string | null;
+  department?: string | null; costCenter?: string | null; jobTitle?: string | null; entryDate?: Date | string | null; exitDate?: Date | string | null; notes?: string | null;
 }
 
 export function PersonalFields({ d = {} }: { d?: PersonalDefaults }) {
@@ -40,7 +40,8 @@ export function PersonalFields({ d = {} }: { d?: PersonalDefaults }) {
       </FormSection>
       <FormSection title="Beschäftigung">
         <div className="grid gap-4 sm:grid-cols-6">
-          <Field name="department" label="Abteilung" defaultValue={s(d.department)} className="sm:col-span-3" />
+          <Field name="department" label="Abteilung" defaultValue={s(d.department)} className="sm:col-span-2" />
+          <Field name="costCenter" label="Kostenstelle" defaultValue={s(d.costCenter)} className="sm:col-span-1" />
           <Field name="jobTitle" label="Tätigkeit" defaultValue={s(d.jobTitle)} className="sm:col-span-3" />
           <Field name="entryDate" label="Eintrittsdatum" type="date" defaultValue={date(d.entryDate)} required className="sm:col-span-3" />
           <Field name="exitDate" label="Austrittsdatum" type="date" defaultValue={date(d.exitDate)} className="sm:col-span-3" />
@@ -128,7 +129,7 @@ export function TaxFields({ d = {}, isMinijob, isShortTerm = false, companyState
 
 export interface SvDefaults {
   svNumber?: string | null; healthInsurerId?: string | null; kvAdditionalRate?: number; kvKey?: string; rvKey?: string; avKey?: string; pvKey?: string;
-  personGroup?: string; numberOfChildren?: number; childrenUnder25?: number; midijob?: boolean;
+  personGroup?: string; numberOfChildren?: number; childrenUnder25?: number; midijob?: boolean; multipleEmployment?: boolean;
   privateKvPremium?: number | null; privatePvPremium?: number | null; privateBasisPremium?: number | null;
 }
 
@@ -185,6 +186,7 @@ export function SvFields({ d = {}, insurers, employmentType }: { d?: SvDefaults;
       ) : (
         <input type="hidden" name="midijob" value="" />
       )}
+      <CheckboxField name="multipleEmployment" label="Mehrfachbeschäftigung (MFB)" defaultChecked={d.multipleEmployment ?? false} hint="Weitere Beschäftigung bei einem anderen Arbeitgeber" className="sm:col-span-2 self-end pb-2" />
     </div>
   );
 }

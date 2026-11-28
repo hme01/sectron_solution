@@ -40,13 +40,20 @@ export async function vacationOverview(employeeId: string, year: number) {
   return { year, entitlement, carryOver, taken, remaining: entitlement + carryOver - taken, entries, stored: !!ent, note: ent?.note ?? null, suggestedCarryOver };
 }
 
-/** Für die PDF: Urlaubsstand bis Ende des Abrechnungsmonats. */
+/**
+ * Für die PDF: Urlaubsstand zum Ende des Abrechnungsmonats
+ * (Resturlaub Vorjahr, Jahresanspruch, im Monat genommen, verbleibend).
+ * Urlaubseinträge zählen in dem Monat, in dem sie beginnen.
+ */
 export async function vacationSummary(employeeId: string, year: number, month: number) {
   const ov = await vacationOverview(employeeId, year);
+  const monthStart = new Date(Date.UTC(year, month - 1, 1));
   const monthEnd = new Date(Date.UTC(year, month, 0));
-  const taken = ov.entries.filter((e) => e.type === "URLAUB" && e.startDate <= monthEnd).reduce((s, e) => s + Number(e.days), 0);
-  if (!ov.entitlement && !taken) return null;
-  return { entitlement: ov.entitlement + ov.carryOver, taken, remaining: ov.entitlement + ov.carryOver - taken };
+  const vac = ov.entries.filter((e) => e.type === "URLAUB");
+  const taken = vac.filter((e) => e.startDate <= monthEnd).reduce((s, e) => s + Number(e.days), 0);
+  const takenInMonth = vac.filter((e) => e.startDate >= monthStart && e.startDate <= monthEnd).reduce((s, e) => s + Number(e.days), 0);
+  if (!ov.entitlement && !ov.carryOver && !taken) return null;
+  return { carryOver: ov.carryOver, entitlement: ov.entitlement, takenInMonth, taken, remaining: ov.entitlement + ov.carryOver - taken };
 }
 
 export const entitlementSchema = z.object({

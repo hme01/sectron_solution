@@ -16,6 +16,7 @@ import { companySnapshot } from "./company";
 import { storeDocument } from "./documents";
 import { renderPayslipPdf } from "@/lib/pdf/payslip";
 import { vacationSummary } from "./vacation";
+import { payslipCumulative } from "@/lib/payroll/cumulative";
 import { Prisma } from "@/generated/prisma/client";
 
 // ---------------------------------------------------------------------------
@@ -96,6 +97,30 @@ export async function yearToDate(employeeId: string, year: number, beforeMonth: 
   const expected = Math.max(0, beforeMonth - firstMonth);
   ytd.complete = new Set(rows.map((r) => r.month)).size >= expected;
   return ytd;
+}
+
+/**
+ * PDF einer Abrechnung aus den gespeicherten Momentaufnahmen (Ergebnis, Stamm- und Firmendaten)
+ * erzeugen – für die Entwurfsvorschau (Wasserzeichen) und beim Abschluss.
+ */
+export async function renderPayslipFromSnapshots(
+  p: { id: string; employeeId: string; year: number; month: number; version: number; correctionReason: string | null; result: unknown; masterDataSnapshot: unknown; companySnapshot: unknown },
+  opts: { finalizedAt: Date | null; draft?: boolean },
+): Promise<Buffer> {
+  const result = p.result as PayrollResult;
+  const previous = await prisma.payslip.findMany({
+    where: { employeeId: p.employeeId, year: p.year, month: { lt: p.month }, status: "FINALIZED" },
+    select: { result: true },
+  });
+  return renderPayslipPdf({
+    payslip: { id: p.id, year: p.year, month: p.month, version: p.version, correctionReason: p.correctionReason, finalizedAt: opts.finalizedAt },
+    result,
+    master: p.masterDataSnapshot as MasterDataSnapshot,
+    company: p.companySnapshot as Awaited<ReturnType<typeof companySnapshot>>,
+    vacation: await vacationSummary(p.employeeId, p.year, p.month),
+    cumulative: payslipCumulative(previous.map((x) => x.result as unknown as PayrollResult).filter(Boolean), result),
+    draft: opts.draft,
+  });
 }
 
 /**
@@ -181,7 +206,7 @@ async function loadContext(employeeId: string, year: number, month: number) {
     employee: {
       id: e.id, personnelNumber: e.personnelNumber, salutation: e.salutation, firstName: e.firstName, lastName: e.lastName,
       birthDate: e.birthDate.toISOString().slice(0, 10), street: e.street, zip: e.zip, city: e.city, country: e.country,
-      department: e.department, jobTitle: e.jobTitle, entryDate: e.entryDate.toISOString().slice(0, 10), exitDate: e.exitDate?.toISOString().slice(0, 10) ?? null,
+      department: e.department, costCenter: e.costCenter, jobTitle: e.jobTitle, entryDate: e.entryDate.toISOString().slice(0, 10), exitDate: e.exitDate?.toISOString().slice(0, 10) ?? null,
     },
     employment: {
       id: employment.id, validFrom: employment.validFrom.toISOString().slice(0, 10), employmentType: employment.employmentType, payType: employment.payType,
@@ -199,7 +224,7 @@ async function loadContext(employeeId: string, year: number, month: number) {
       healthInsurerBetriebsnummer: e.socialInsurance.healthInsurer?.betriebsnummer ?? null,
       kvAdditionalRate: Number(e.socialInsurance.kvAdditionalRate), kvKey: e.socialInsurance.kvKey, rvKey: e.socialInsurance.rvKey,
       avKey: e.socialInsurance.avKey, pvKey: e.socialInsurance.pvKey, personGroup: e.socialInsurance.personGroup,
-      numberOfChildren: e.socialInsurance.numberOfChildren, childrenUnder25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob,
+      numberOfChildren: e.socialInsurance.numberOfChildren, childrenUnder25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob, multipleEmployment: e.socialInsurance.multipleEmployment,
       u1Rate: e.socialInsurance.healthInsurer ? Number(e.socialInsurance.healthInsurer.u1Rate) : 0,
       u2Rate: e.socialInsurance.healthInsurer ? Number(e.socialInsurance.healthInsurer.u2Rate) : 0,
       privateKvPremium: e.socialInsurance.privateKvPremium ? Number(e.socialInsurance.privateKvPremium) : null,
@@ -400,14 +425,7 @@ export async function finalizePayslip(actor: CurrentUser, id: string, lockVersio
   if (snap?.hash !== ctx.masterHash) throw new UserError("Stamm- oder Firmendaten wurden seit der Berechnung geändert. Bitte neu berechnen und prüfen.");
 
   const finalizedAt = new Date();
-  const pdf = await renderPayslipPdf({
-    payslip: { id: p.id, year: p.year, month: p.month, version: p.version, correctionReason: p.correctionReason, finalizedAt },
-    result,
-    master: p.masterDataSnapshot as unknown as MasterDataSnapshot,
-    company: p.companySnapshot as unknown as Awaited<ReturnType<typeof companySnapshot>>,
-    time: (p.input as unknown as PayslipInput).time,
-    vacation: await vacationSummary(p.employeeId, p.year, p.month),
-  });
+  const pdf = await renderPayslipFromSnapshots(p, { finalizedAt });
   await prisma.$transaction(async (tx) => {
     const doc = await storeDocument({ kind: "PAYSLIP_PDF", filename: `Lohnabrechnung_${p.year}-${String(p.month).padStart(2, "0")}_${p.employee.personnelNumber}_v${p.version}.pdf`, mimeType: "application/pdf", data: pdf, employeeId: p.employeeId, createdById: actor.id }, tx);
     await bumpLock(tx, id, lockVersion, { status: "FINALIZED", finalizedAt, finalizedById: actor.id, pdfDocumentId: doc.id, pdfSha256: doc.sha256 });

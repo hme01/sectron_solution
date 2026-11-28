@@ -57,7 +57,14 @@ Ausführliche Anleitung mit Screenshots-Hinweisen und Fehlerbehebung: [docs/INST
   Minijob, Midijob, kurzfristige Beschäftigung, privat Versicherte (AG-Zuschuss), Einmalzahlungen inkl.
   Märzklausel, steuerfreie SFN-Zuschläge, Teilmonate, Sachbezüge, Pauschalierung, Umlagen, Arbeitgeberkosten,
   Jahreswerte. Nachvollziehbarer Rechenweg in der Oberfläche.
-- **PDF:** DIN A4, eine Seite, angelehnt an die gewohnte Brutto/Netto-Abrechnung.
+- **PDF:** „Abrechnung der Brutto-Netto-Bezüge“ – DIN A4, eine Seite, neutral schwarz/weiß im klassischen
+  Raster: Kopfdaten (Pers.-Nr., Abteilung, Kostenstelle, SV-Nummer, Steuer-ID, Kasse, St.Kl./Kinder, KV-Satz,
+  PV-Zuschlag, Übergangsbereich, MFB, Freibetrag/Hinzurechnung), SV-/Steuertage monatlich/kumuliert mit
+  Beitragsgruppen, Urlaub, Anschrift für Fensterkuvert (DIN 5008), Lohnarten mit St/SV/GB-Kennzeichen,
+  Steuer/SV mit Jahressummen (Σ), Nettoentgelt, aufgelaufene Jahreswerte, Netto-Be-/Abzüge, Bankverbindung,
+  Auszahlungsbetrag, Entgeltbescheinigung nach § 108 GewO.
+- **Oberfläche:** Sectron-Logo und Markenfarben (Navy/Orange), bedienbar auf Smartphone (iOS/Android), Tablet,
+  Laptop, PC, großen Monitoren und Fernsehern; als Web-App auf dem Startbildschirm installierbar.
 - **Archiv:** Suche nach Mitarbeiter, Personalnummer, Monat, Jahr, Status. Status *Entwurf, Berechnet, Geprüft,
   Abgeschlossen, Korrigiert*. Korrekturen als neue Version; Original bleibt unverändert (inkl. PDF-Prüfsumme).
 - **Urlaub:** Anspruch, Resturlaub Vorjahr, genommen, verbleibend, Historie; Vorbelegung im Assistenten.

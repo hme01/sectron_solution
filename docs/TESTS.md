@@ -15,7 +15,8 @@ Migrationen und Grunddaten ein und rufen die echten Services, Server-Logik und A
 |---|---|
 | `tests/unit/lohnsteuer-bmf.test.ts` | 113 amtliche Prüffälle der BMF-Schnittstelle 2026 (LSt, Soli, KiSt-Bemessung, sonstige Bezüge, Tageslohn, privat Versicherte, Beschäftigte ohne RV/AV) |
 | `tests/unit/payroll-engine.test.ts` | Referenzabrechnung März 2026, Steuerklassen/KV/PV/RV/AV, BBG, PV-Zuschlag/-Abschläge/Sachsen, Kirchensteuer, Teilmonat, Einmalzahlung, Märzklausel (Zuordnung zum Vorjahr, Vorjahresraum, Sperre ohne Vorjahreswerte), private KV/PV (Zuschuss, Höchstbeträge), kurzfristige Beschäftigung (Umlagen, Pauschsteuer 25 %, Befristung), SFN-Zuschläge, Sachbezug-Freigrenze, Pauschalierung, Netto-Be-/Abzüge, Midijob, blockierende Fälle, automatische Positionen |
-| `tests/unit/pdf.test.ts` | PDF: DIN A4, genau eine Seite, stabile Erzeugung |
+| `tests/unit/pdf.test.ts` | PDF: DIN A4, genau eine Seite (auch bei vielen Lohnarten/Netto-Positionen, Korrektur, Entwurf), stabile Erzeugung |
+| `tests/unit/cumulative.test.ts` | SV-/Steuertage je Zweig, kumulierte Tage und AN-Beiträge für die Abrechnung |
 | `tests/unit/security.test.ts` | AES-256-GCM (Manipulationserkennung), Log-Schwärzung, Audit-Maskierung, Passwortrichtlinie, Standardrollen |
 | `tests/unit/validation.test.ts` | IBAN, BIC, Steuer-ID, SV-Nummer, deutsches Zahlenformat |
 | `tests/unit/sepa.test.ts` | SEPA-Datei: Summen, Kategorie SALA, Zeichensatz, **Validierung gegen das ISO-20022-Schema pain.001.001.09** (mit xmllint) |

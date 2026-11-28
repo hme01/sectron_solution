@@ -112,6 +112,7 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
                   <DataRow label="Geburtsdatum" value={formatDate(p.birthDate)} />
                   <DataRow label="Anschrift" value={[p.street, [p.zip, p.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "–"} />
                   <DataRow label="Abteilung" value={p.department} />
+                  <DataRow label="Kostenstelle" value={p.costCenter} />
                   <DataRow label="Tätigkeit" value={p.jobTitle} />
                   <DataRow label="Eintritt" value={formatDate(p.entryDate)} />
                   <DataRow label="Austritt" value={formatDate(p.exitDate)} />
@@ -227,6 +228,7 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
                   <DataRow label="Beitragsgruppe" value={`${contributionGroupKey(e.sv!)} (KV ${KV_KEYS[e.sv!.kvKey as keyof typeof KV_KEYS]}, RV ${RV_KEYS[e.sv!.rvKey as keyof typeof RV_KEYS]}, AV ${AV_KEYS[e.sv!.avKey as keyof typeof AV_KEYS]}, PV ${PV_KEYS[e.sv!.pvKey as keyof typeof PV_KEYS]})`} />
                   <DataRow label="Kinder (PV)" value={`${e.sv!.numberOfChildren} (davon unter 25: ${e.sv!.childrenUnder25})`} />
                   <DataRow label="Midijob" value={e.sv!.midijob ? "ja" : "nein"} />
+                  <DataRow label="Mehrfachbeschäftigung" value={e.sv!.multipleEmployment ? "ja" : "nein"} />
                 </dl>
               )}
             </CardContent>

@@ -2,12 +2,8 @@ import { NextResponse } from "next/server";
 import { can, getCurrentUser } from "@/lib/auth/guard";
 import { prisma } from "@/lib/db";
 import { readDocument } from "@/server/services/documents";
-import { renderPayslipPdf } from "@/lib/pdf/payslip";
-import { vacationSummary } from "@/server/services/vacation";
 import { audit } from "@/server/audit";
-import type { PayrollResult } from "@/lib/payroll/engine/types";
-import type { PayslipInput, MasterDataSnapshot } from "@/server/services/payroll";
-import type { CompanySnapshot } from "@/server/services/company";
+import { renderPayslipFromSnapshots } from "@/server/services/payroll";
 
 export const dynamic = "force-dynamic";
 
@@ -33,14 +29,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     return new NextResponse(new Uint8Array(doc.data), { headers: { ...headers, "Content-Disposition": `attachment; filename="${doc.filename}"` } });
   }
   if (!p.result || !p.masterDataSnapshot || !p.companySnapshot) return NextResponse.json({ error: "Noch nicht berechnet" }, { status: 409 });
-  const pdf = await renderPayslipPdf({
-    payslip: { id: p.id, year: p.year, month: p.month, version: p.version, correctionReason: p.correctionReason, finalizedAt: null },
-    result: p.result as unknown as PayrollResult,
-    master: p.masterDataSnapshot as unknown as MasterDataSnapshot,
-    company: p.companySnapshot as unknown as CompanySnapshot,
-    time: (p.input as unknown as PayslipInput).time,
-    vacation: await vacationSummary(p.employeeId, p.year, p.month),
-    draft: true,
-  });
+  const pdf = await renderPayslipFromSnapshots(p, { finalizedAt: null, draft: true });
   return new NextResponse(new Uint8Array(pdf), { headers: { ...headers, "Content-Disposition": `inline; filename="Entwurf_${p.year}-${String(p.month).padStart(2, "0")}_${p.employee.personnelNumber}.pdf"` } });
 }

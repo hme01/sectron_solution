@@ -60,7 +60,7 @@ export async function employeeDataExport(actor: CurrentUser, employeeId: string,
     hinweis: "Datenauskunft gemäß Art. 15 DSGVO – alle in der Lohnabrechnungssoftware zu dieser Person gespeicherten Daten.",
     person: {
       personalnummer: e.personnelNumber, anrede: e.salutation, vorname: e.firstName, nachname: e.lastName, geburtsdatum: iso(e.birthDate),
-      anschrift: { strasse: e.street, plz: e.zip, ort: e.city, land: e.country }, email: e.email, telefon: e.phone, abteilung: e.department,
+      anschrift: { strasse: e.street, plz: e.zip, ort: e.city, land: e.country }, email: e.email, telefon: e.phone, abteilung: e.department, kostenstelle: e.costCenter,
       taetigkeit: e.jobTitle, eintritt: iso(e.entryDate), austritt: iso(e.exitDate), status: e.status, notizen: e.notes, angelegtAm: e.createdAt,
     },
     steuer: e.taxData && {
@@ -71,7 +71,7 @@ export async function employeeDataExport(actor: CurrentUser, employeeId: string,
     sozialversicherung: e.socialInsurance && {
       svNummer: decryptString(e.socialInsurance.svNumberEnc), krankenkasse: e.socialInsurance.healthInsurer?.name ?? null,
       zusatzbeitrag: num(e.socialInsurance.kvAdditionalRate), beitragsgruppe: contributionGroupKey(e.socialInsurance), personengruppe: e.socialInsurance.personGroup,
-      kinder: e.socialInsurance.numberOfChildren, kinderUnter25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob,
+      kinder: e.socialInsurance.numberOfChildren, kinderUnter25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob, mehrfachbeschaeftigung: e.socialInsurance.multipleEmployment,
       privateKv: num(e.socialInsurance.privateKvPremium), privatePv: num(e.socialInsurance.privatePvPremium), basisbeitrag: num(e.socialInsurance.privateBasisPremium),
     },
     bankverbindung: e.bankAccount && { kontoinhaber: e.bankAccount.accountHolder, iban: decryptString(e.bankAccount.ibanEnc), bic: e.bankAccount.bic, bank: e.bankAccount.bankName },

@@ -219,6 +219,8 @@ model Employee {
   email           String?
   phone           String?
   department      String?
+  /// Kostenstelle (Kst.-St. auf der Abrechnung)
+  costCenter      String?
   jobTitle        String?
   entryDate       DateTime       @db.Date
   exitDate        DateTime?      @db.Date
@@ -293,6 +295,8 @@ model EmployeeSocialInsurance {
   childrenUnder25      Int            @default(0)
   /// Midijob (Übergangsbereich § 20 Abs. 2 SGB IV) anwenden
   midijob              Boolean        @default(false)
+  /// Mehrfachbeschäftigung (MFB): weitere Beschäftigung bei einem anderen Arbeitgeber
+  multipleEmployment   Boolean        @default(false)
   /// Private Kranken-/Pflegeversicherung: Monatsbeiträge (für AG-Zuschuss § 257 SGB V / § 61 SGB XI)
   privateKvPremium     Decimal?       @db.Decimal(10, 2)
   privatePvPremium     Decimal?       @db.Decimal(10, 2)
