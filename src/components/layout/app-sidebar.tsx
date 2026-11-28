@@ -28,10 +28,12 @@ export function AppSidebar({
   logoutAction: () => Promise<void>;
 }) {
   const pathname = usePathname();
-  const [open, setOpen] = React.useState(false);
+  // Das Menü gilt nur für die Seite, auf der es geöffnet wurde → schließt sich bei Seitenwechsel automatisch
+  const [openedOn, setOpenedOn] = React.useState<string | null>(null);
+  const open = openedOn === pathname;
+  const setOpen = React.useCallback((value: boolean) => setOpenedOn(value ? pathname : null), [pathname]);
 
-  // Menü bei Seitenwechsel schließen, Escape-Taste, Hintergrund nicht scrollen lassen
-  React.useEffect(() => setOpen(false), [pathname]);
+  // Escape-Taste, Hintergrund nicht scrollen lassen
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -42,7 +44,7 @@ export function AppSidebar({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : href === "/abrechnungen" ? pathname === "/abrechnungen" || /^\/abrechnungen\/(?!neu|monat)/.test(pathname) : pathname.startsWith(href);
@@ -77,7 +79,7 @@ export function AppSidebar({
           <img src="/brand/sectron-logo-white.svg" alt="Sectron Solutions GmbH" className="h-8 w-auto" />
         </Link>
         <button
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen(!open)}
           aria-label={open ? "Menü schließen" : "Menü öffnen"}
           aria-expanded={open}
           aria-controls="app-navigation"
