@@ -7,7 +7,7 @@
 | Inhalt | vollständige PostgreSQL-Datenbank (`pg_dump`, Custom-Format) – inkl. archivierter PDFs, Logos, Audit-Protokoll |
 | Verschlüsselung | AES-256-GCM (authentifiziert) mit `BACKUP_ENCRYPTION_KEY`; Manipulation oder falscher Schlüssel werden erkannt |
 | Speicherort | Ordner `backups/` auf dem Host (Bind-Mount) – **getrennt** vom Datenbank-Volume; optional zusätzlich `BACKUP_COPY_DIR` (z. B. NAS) |
-| Häufigkeit | täglich automatisch (`BACKUP_TIME`, Standard 02:30) durch den Dienst `backup`; zusätzlich manuell (Oberfläche *Backups*, `backup.bat`) und automatisch vor jeder Wiederherstellung (`pre-restore`) und jedem Server-Update (`pre-update`) |
+| Häufigkeit | täglich automatisch (`BACKUP_TIME`, Standard 02:30) durch den Dienst `backup` – ist das letzte Backup beim Start des Dienstes älter als 24 Stunden (PC war aus), wird es nach 3 Minuten nachgeholt; zusätzlich manuell (Oberfläche *Backups*, `backup.bat`) und automatisch vor jeder Wiederherstellung (`pre-restore`) und jedem Server-Update (`pre-update`) |
 | Aufbewahrung | die neuesten `BACKUP_KEEP` Dateien (Standard 30); ältere werden entfernt. Für Monats-/Jahresstände Dateien zusätzlich extern archivieren |
 | Prüfung | Wiederherstellungstest in eine temporäre Datenbank mit Abgleich der Zeilenzahlen je Tabelle und der SHA-256-Prüfsumme – sonntags automatisch, jederzeit über Oberfläche/`backup.bat` |
 | Manifest | zu jeder Datei eine `.json` mit Zeitpunkt, Größe, SHA-256, Zeilenzahlen und Prüfergebnis |

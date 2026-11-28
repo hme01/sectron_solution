@@ -52,10 +52,22 @@ Details zum monatlichen Ablauf: [BEDIENUNG.md](BEDIENUNG.md).
 |---|---|
 | Starten | `start.bat` (schnell, da Image bereits gebaut) |
 | Stoppen | `stop.bat` – Daten bleiben erhalten |
-| Backup sofort | `backup.bat` (zusätzlich zum automatischen täglichen Backup um 02:30 Uhr, wenn der PC läuft) |
+| Backup sofort | `backup.bat` (zusätzlich zum automatischen täglichen Backup um 02:30 Uhr; war der PC zu dieser Zeit aus, wird es nach dem nächsten Start nachgeholt) |
 | Wiederherstellen | `restore.bat` → Backup auswählen → `JA` eingeben |
 | Protokolle | `logs.bat` |
 | Aktualisieren | neue Programmversion einspielen (z. B. `git pull`), dann `backup.bat` und `start.bat` – Migrationen laufen automatisch |
+
+### Immer erreichbar (automatischer Start)
+
+1. **Docker Desktop** → Zahnrad (Settings) → **General** → „Start Docker Desktop when you sign in to your computer“
+   einschalten → *Apply*.
+2. Die Lohnabrechnung einfach **laufen lassen** (nicht mit `stop.bat` beenden). Nach jedem Neustart und jeder
+   Anmeldung am PC startet Docker Desktop, und die Lohnabrechnung ist nach etwa einer Minute wieder unter
+   <http://localhost:3000> erreichbar (Neustartrichtlinie `unless-stopped`).
+   `stop.bat` entfernt die Container – danach ist wieder `start.bat` nötig (Daten bleiben erhalten).
+3. **Als App öffnen:** In Microsoft Edge <http://localhost:3000> aufrufen → Menü „…“ → *Apps* →
+   *Diese Website als App installieren*. Die Lohnabrechnung erscheint dann mit eigenem Symbol im Startmenü
+   und lässt sich an die Taskleiste anheften. Alternativ ein Lesezeichen anlegen.
 
 Backups liegen in `C:\Lohnabrechnung\backups` (verschlüsselt). Kopieren Sie diese regelmäßig zusätzlich auf ein
 externes Medium oder NAS.

@@ -56,6 +56,7 @@ Alle Angaben beziehen sich auf tatsächlich ausgeführte Läufe in der Entwicklu
 | Browser-Test (Playwright) gegen Entwicklungsserver | Minijob Mai 2026: erfassen → berechnen → PDF-Vorschau (Entwurf, HTTP 200) → prüfen → abschließen → PDF-Download; PDF zeigt kumulierte SV-Tage (RV 90 nach März–Mai) und Σ-Jahreswerte (RV-Beitrag 19,49 + 21,66 + 21,66 = 62,81 €) |
 | PDF-Sichtprüfung (pdftoppm) | Layout mit der Vorlage verglichen: Angestellter mit Gehalt/Überstunden/Netto-Be-/Abzügen, Minijob-Referenzfall (Auszahlung 521,95 €), Überlauf mit 14 Lohnarten/10 Netto-Positionen, Korrektur und Entwurf – jeweils genau eine Seite |
 | Geräteprüfung `npm run test:responsive` (15 Geräteprofile × 22 Seiten) | **alle 15 Geräte ohne Überlauf** (Galaxy Z Fold 280 px, iPhone SE/15/15 Pro Max/quer, Pixel 7, Galaxy S9+, iPad Mini, iPad Pro quer, Laptop 1280/1366, Desktop 1920, Monitor 2560, TV Full HD, TV 4K). Einziger Hinweis auf Touch-Geräten: Mitarbeiter-Link auf der Abrechnungsseite 20 px hoch → auf 44 px vergrößert, Nachprüfung iPhone SE: 0 Hinweise |
+| Backup-Dienst: Nachholen verpasster Backups | `scripts/backup-scheduler.ts` gestartet: leeres Backup-Verzeichnis → „wird nachgeholt (3 Min.)“; Verzeichnis mit Backup < 24 h → kein Nachholen |
 | Docker-Image | in diesem Lauf nicht neu gebaut (Docker-Dienst in der Entwicklungsumgebung nicht gestartet); die neue Migration wird beim Containerstart automatisch eingespielt |
 
 ## Nicht automatisiert getestet / offen
