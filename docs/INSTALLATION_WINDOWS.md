@@ -65,7 +65,8 @@ externes Medium oder NAS.
 | Problem | Lösung |
 |---|---|
 | „Docker Desktop ist nicht gestartet“ | Docker Desktop öffnen, warten bis „Engine running“, erneut `start.bat` |
-| Port 3000 oder 5432 belegt | In `.env` `APP_PORT=3001` bzw. `DB_PORT=5433` setzen, `start.bat` erneut ausführen |
+| „ports are not available … Port 3000“ bzw. „Zugriff auf einen Socket … unzulässig“ | Port belegt oder von Windows reserviert: in `.env` z. B. `APP_PORT=3100` setzen, `start.bat` erneut ausführen und `http://localhost:3100` öffnen |
+| Gleiche Meldung mit Port 5432 (ältere Programmversion) | Ab dieser Version veröffentlicht die Datenbank keinen Port mehr – aktuelle Version verwenden. Nur für Datenbank-Werkzeuge: `docker-compose.db-port.yml` (siehe Datei) |
 | Skript wird von Windows blockiert | Rechtsklick auf die `.bat` → Eigenschaften → „Zulassen“; die Skripte rufen PowerShell mit `-ExecutionPolicy Bypass` nur für sich selbst auf |
 | Anwendung startet nicht | `logs.bat` öffnen; häufig: falsche/fehlende Werte in `.env` |
 | Startpasswort vergessen | `docker compose exec app npx tsx scripts/create-admin.ts admin admin@firma.de NeuesPasswort2026!` (setzt Passwort zurück, Änderung bei Anmeldung erzwungen) |

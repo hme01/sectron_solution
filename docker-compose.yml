@@ -21,9 +21,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    # Nur lokal erreichbar (z. B. für Datenbank-Werkzeuge); im Serverbetrieb entfernt
-    ports:
-      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    # Kein Port nach außen: die Anwendung erreicht die Datenbank im internen Docker-Netz.
+    # (Windows reserviert teils Portbereiche wie 5432 – ein veröffentlichter Port würde den Start verhindern.)
+    # Für Datenbank-Werkzeuge/Entwicklung optional: docker-compose.db-port.yml
     logging: &logging
       driver: json-file
       options:

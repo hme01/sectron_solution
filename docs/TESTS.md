@@ -62,7 +62,7 @@ Alle Angaben beziehen sich auf tatsächlich ausgeführte Läufe in der Entwicklu
 
 | Bereich | Status |
 |---|---|
-| Windows-Skripte (`start.bat`, `stop.bat`, `backup.bat`, `restore.bat`, `logs.bat`) | **auf Windows nicht ausgeführt** (keine Windows-/PowerShell-Umgebung verfügbar). Die darin aufgerufenen Docker-Befehle wurden unter Linux identisch getestet. Bitte beim ersten Start prüfen. |
+| Windows-Skripte (`start.bat`, `stop.bat`, `backup.bat`, `restore.bat`, `logs.bat`) | Erster Lauf von `start.bat` auf einem Windows-11-PC mit Docker Desktop (28.11.2026, vom Anwender ausgeführt): `.env` erzeugt, Image gebaut; Start scheiterte, weil Windows Port 5432 reserviert hatte („Zugriff auf einen Socket … unzulässig“) → Datenbank veröffentlicht seitdem keinen Port mehr. Erfolgreicher Start danach noch zu bestätigen; `stop.bat`, `backup.bat`, `restore.bat`, `logs.bat` auf Windows noch nicht ausgeführt. |
 | HTTPS mit echter Domain (Caddy + Let's Encrypt) | Konfiguration validiert, Zertifikatsbezug nicht getestet (benötigt öffentliche Domain) |
 | Server-Skripte (`generate-env.sh`, `deploy.sh`, `restore.sh`) | Syntax geprüft (`bash -n`); vollständiger Lauf auf einem VPS steht aus |
 | Midijob | rechnerisch getestet, aber nicht gegen amtliche Beispielrechnung validiert (siehe BERECHNUNG.md) |

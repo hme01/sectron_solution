@@ -1,0 +1,11 @@
+# =============================================================================
+# Optional: Datenbank auf dem eigenen PC erreichbar machen (Datenbank-Werkzeuge, Entwicklung)
+#   docker compose -f docker-compose.yml -f docker-compose.db-port.yml up -d
+# Nur an 127.0.0.1 gebunden. Port über DB_PORT in .env (Standard 5432) – meldet Windows
+# „ports are not available“, einen anderen Port wählen (z. B. DB_PORT=15432).
+# Im normalen Betrieb NICHT nötig.
+# =============================================================================
+services:
+  db:
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
