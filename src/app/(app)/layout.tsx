@@ -13,11 +13,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [company, settings] = await Promise.all([prisma.company.findFirst({ select: { name: true } }), getSecuritySettings()]);
   const items = NAV_ITEMS.filter((i) => can(user, i.permission));
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       <AppSidebar items={items} user={{ displayName: user.displayName, roleName: user.roleName }} companyName={company?.name ?? "Firma noch nicht erfasst"} logoutAction={logoutAction} />
       <SessionWatcher timeoutMinutes={settings.sessionTimeoutMinutes} />
-      <main className="lg:pl-64">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+      <main className="lg:pl-64 3xl:pl-72">
+        <div className="mx-auto w-full max-w-7xl px-[max(1rem,env(safe-area-inset-left))] py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8 lg:py-8 2xl:max-w-[96rem]">{children}</div>
       </main>
     </div>
   );

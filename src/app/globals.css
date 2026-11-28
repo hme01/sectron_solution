@@ -4,32 +4,47 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* Sectron Solutions – Markenfarben (aus dem Firmenlogo) */
+  --brand-navy: #0e1b2a;
+  --brand-navy-600: #1a2c42;
+  --brand-navy-500: #26405e;
+  --brand-steel: #b9c4ce;
+  --brand-steel-100: #eef1f4;
+  --brand-orange: #e39b2e;
+  --brand-orange-600: #c9841c;
+
   --radius: 0.5rem;
-  --background: oklch(0.985 0.002 247);
-  --foreground: oklch(0.21 0.02 257);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 257);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.02 257);
-  --primary: oklch(0.45 0.13 255);
-  --primary-foreground: oklch(0.98 0.01 255);
-  --secondary: oklch(0.96 0.006 255);
-  --secondary-foreground: oklch(0.25 0.03 257);
-  --muted: oklch(0.96 0.005 255);
-  --muted-foreground: oklch(0.5 0.02 257);
-  --accent: oklch(0.95 0.015 255);
-  --accent-foreground: oklch(0.25 0.03 257);
-  --destructive: oklch(0.56 0.2 27);
-  --destructive-foreground: oklch(0.98 0 0);
-  --success: oklch(0.55 0.13 155);
-  --warning: oklch(0.72 0.15 75);
-  --border: oklch(0.91 0.008 255);
-  --input: oklch(0.89 0.01 255);
-  --ring: oklch(0.55 0.13 255);
-  --sidebar: oklch(0.24 0.04 258);
-  --sidebar-foreground: oklch(0.92 0.01 255);
-  --sidebar-muted: oklch(0.7 0.03 255);
-  --sidebar-accent: oklch(0.32 0.05 258);
+  --background: #f4f6f8;
+  --foreground: #0e1b2a;
+  --card: #ffffff;
+  --card-foreground: #0e1b2a;
+  --popover: #ffffff;
+  --popover-foreground: #0e1b2a;
+  --primary: #0e1b2a;
+  --primary-foreground: #ffffff;
+  --secondary: #e6eaee;
+  --secondary-foreground: #0e1b2a;
+  --muted: #eef1f4;
+  --muted-foreground: #5b6878;
+  --accent: #e9edf1;
+  --accent-foreground: #0e1b2a;
+  --destructive: #c4372c;
+  --destructive-foreground: #ffffff;
+  --success: #2f8a57;
+  --warning: #e39b2e;
+  --border: #dde3e9;
+  --input: #c9d2db;
+  --ring: #e39b2e;
+  --sidebar: #0e1b2a;
+  --sidebar-foreground: #e8edf2;
+  --sidebar-muted: #b9c4ce;
+  --sidebar-accent: #1a2c42;
+}
+
+/* Zusätzliche Breakpoints für große Monitore und Fernseher */
+@theme {
+  --breakpoint-3xl: 120rem;
+  --breakpoint-4xl: 160rem;
 }
 
 @theme inline {
@@ -58,6 +73,9 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-accent: var(--sidebar-accent);
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-steel: var(--brand-steel);
+  --color-brand-orange: var(--brand-orange);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -69,9 +87,42 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    /* Schrift nicht automatisch vergrößern (iOS Querformat), Tippen ohne Verzögerung */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "tnum" 1;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+  /* Große Bildschirme und Fernseher: gesamte Oberfläche proportional vergrößern (alle Maße in rem) */
+  @media (min-width: 1920px) and (min-height: 900px) {
+    html { font-size: 17px; }
+  }
+  @media (min-width: 2560px) and (min-height: 1300px) {
+    html { font-size: 21px; }
+  }
+  @media (min-width: 3200px) and (min-height: 1700px) {
+    html { font-size: 28px; }
+  }
+  /* iOS zoomt bei Eingabefeldern unter 16 px automatisch – auf Touch-Geräten daher 16 px */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+      font-size: max(16px, 1rem) !important;
+    }
+  }
+  /* Deutlich sichtbarer Fokus für Tastatur und Fernbedienung (TV) */
+  :focus-visible {
+    outline: 3px solid var(--brand-orange);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   }
 }
 

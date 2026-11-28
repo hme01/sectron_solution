@@ -19,7 +19,7 @@ function Stat({ label, value, icon: Icon, hint }: { label: string; value: React.
           <p className="mt-1 text-2xl font-semibold tabular">{value}</p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
-        <div className="rounded-lg bg-primary/10 p-2 text-primary">
+        <div className="rounded-lg bg-brand-orange/15 p-2 text-[#a96a10]">
           <Icon className="size-5" />
         </div>
       </CardContent>

@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * Anmeldung umgeleitet. Die eigentliche Prüfung von Sitzung und Rechten erfolgt
  * serverseitig in jeder Seite, Server Action und API-Route.
  */
-const PUBLIC_PATHS = ["/login", "/passwort-setzen", "/api/health", "/kein-zugriff"];
+const PUBLIC_PATHS = ["/login", "/passwort-setzen", "/api/health", "/kein-zugriff", "/manifest.webmanifest", "/brand"];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -21,5 +21,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|svg|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|.*\\.(?:png|svg|ico|webmanifest)$).*)"],
 };

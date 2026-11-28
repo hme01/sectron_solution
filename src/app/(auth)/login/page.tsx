@@ -11,10 +11,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (user) redirect("/");
   const sp = await searchParams;
   return (
-    <Card className="shadow-xl">
-      <CardHeader className="items-center pt-8 text-center">
-        <div className="mx-auto mb-2 flex size-11 items-center justify-center rounded-lg bg-primary text-lg font-bold text-primary-foreground">L</div>
-        <CardTitle className="text-xl">Lohnabrechnung</CardTitle>
+    <Card className="overflow-hidden border-0 shadow-2xl">
+      <div className="h-1.5 bg-brand-orange" aria-hidden />
+      <CardHeader className="items-center pt-7 text-center">
+        <CardTitle className="text-xl">Anmeldung Lohnabrechnung</CardTitle>
         <CardDescription>Bitte melden Sie sich mit Ihrem persönlichen Benutzerkonto an.</CardDescription>
       </CardHeader>
       <CardContent className="pb-8">
