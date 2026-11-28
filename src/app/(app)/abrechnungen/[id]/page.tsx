@@ -81,7 +81,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
         title={`Lohnabrechnung ${monthLabel(p.year, p.month)}`}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <Link href={`/mitarbeiter/${e.id}`} className="font-medium text-primary hover:underline">{e.lastName}, {e.firstName}</Link> · Pers.-Nr. {e.personnelNumber} · Version {p.version}
+            <Link href={`/mitarbeiter/${e.id}`} className="inline-flex items-center font-medium text-primary hover:underline pointer-coarse:min-h-11">{e.lastName}, {e.firstName}</Link> · Pers.-Nr. {e.personnelNumber} · Version {p.version}
             <PayslipStatusBadge status={p.status} />
           </span>
         }
