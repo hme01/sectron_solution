@@ -38,6 +38,13 @@ Ausführliche Anleitung mit Screenshots-Hinweisen und Fehlerbehebung: [docs/INST
 | `restore.bat` | Backup auswählen und wiederherstellen (vorher automatisches Sicherheits-Backup) |
 | `logs.bat` | Protokolle anzeigen |
 
+### Alternative: Einzelplatz-App ohne Docker
+
+Für einen einzelnen Laptop gibt es zusätzlich die Desktop-App **„Sectron Lohn“**, die über die
+Claude-Desktop-App installiert wird (Daten nur im Ordner `Lohnabrechnung-Daten` auf dem Rechner,
+gleiche Berechnung und gleiches PDF, aber ohne Benutzerverwaltung, SEPA und Lohnkonto). Details und
+Unterschiede: [artifact/README.md](artifact/README.md)
+
 ## Funktionsumfang
 
 - **Mehrbenutzer & Rechte:** eigene Konten, Rollen *Administrator, Lohnbuchhaltung, Personalverwaltung,
@@ -89,6 +96,7 @@ Ausführliche Anleitung mit Screenshots-Hinweisen und Fehlerbehebung: [docs/INST
 | [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) | Aufbau, Datenmodell, Module, Erweiterung |
 | [docs/TECHNOLOGIEN.md](docs/TECHNOLOGIEN.md) | Verwendete Technologien und Versionen |
 | [docs/TESTS.md](docs/TESTS.md) | Automatisierte Tests und dokumentierte Testläufe |
+| [artifact/README.md](artifact/README.md) | Desktop-App ohne Docker (Claude-Artefakt): Installation, Datenablage, Umfang |
 | [CLAUDE.md](CLAUDE.md) | Hinweise für die Weiterentwicklung mit Claude Code |
 
 ## Entwicklung ohne Docker (optional)

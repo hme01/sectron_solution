@@ -59,6 +59,17 @@ Alle Angaben beziehen sich auf tatsächlich ausgeführte Läufe in der Entwicklu
 | Backup-Dienst: Nachholen verpasster Backups | `scripts/backup-scheduler.ts` gestartet: leeres Backup-Verzeichnis → „wird nachgeholt (3 Min.)“; Verzeichnis mit Backup < 24 h → kein Nachholen |
 | Docker-Image | in diesem Lauf nicht neu gebaut (Docker-Dienst in der Entwicklungsumgebung nicht gestartet); die neue Migration wird beim Containerstart automatisch eingespielt |
 
+## Testläufe 15.12.2026 (Desktop-App als Claude-Artefakt)
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` / `npm run lint` | ohne Fehler (gebündeltes `artifact/dist/` vom Lint ausgenommen) |
+| `npm test` | **15 Testdateien, 216 Tests bestanden** (neu: `tests/unit/ytd.test.ts` für die herausgelöste Jahreswert-Summierung; Integrationstests für Jahreswerte/Märzklausel nach dem Umbau weiter grün) |
+| Browser-Kern `artifact/dist/core.js` in Chromium (Playwright) | Minijob-Referenzfall März 2026: Brutto 541,44 €, SV AN 19,49 €, Auszahlung 521,95 €, Gesamtkosten 705,87 € – wie Referenztest. Angestellter 4.200 € + 500 € Prämie (StKl. 1, rk, HE, Zusatzbeitrag 2,9 %): Netto 2.925,75 €, Gesamtkosten 5.710,34 € – **identisch** mit der Server-Engine (per `tsx` gegengerechnet) |
+| PDF aus dem Browser | eine Seite, gleiches Layout wie die Server-PDF (Sichtprüfung nach `pdftoppm`), Entwurf mit Wasserzeichen |
+| Oberfläche `artifact/app.html` mit **simulierter** Desktop-Schnittstelle (Dateisystem im Speicher) | Firma/Krankenkasse/2 Mitarbeiter anlegen, IBAN-Prüfung, Entwürfe, Berechnen, Abschließen mit PDF-Datei unter `Abrechnungen/2026/`, Korrekturversion v2 (alte Version „korrigiert“), Archiv, Tages- und manuelle Sicherung, Installationsseite auf 400 px ohne Überlauf, Ablauf „Zugriff erlauben“ – ohne Seiten- oder Konsolenfehler |
+| Echte Claude-Desktop-App (Installation, Dateizugriff `full-access`, Windows-Pfade) | **nicht getestet** – in der Entwicklungsumgebung nicht verfügbar; erster Lauf erfolgt beim Anwender |
+
 ## Nicht automatisiert getestet / offen
 
 | Bereich | Status |

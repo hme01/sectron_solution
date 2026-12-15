@@ -84,6 +84,18 @@ const BOX_BOTTOM = 763.3;
 
 type Align = "left" | "right" | "center";
 
+/** Fügt die PDF-Datenblöcke zusammen – in Node als Buffer, im Browser (Artefakt-Version) als Uint8Array. */
+function concatChunks(chunks: Uint8Array[]): Buffer {
+  if (typeof Buffer !== "undefined") return Buffer.concat(chunks);
+  const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+  let pos = 0;
+  for (const c of chunks) {
+    out.set(c, pos);
+    pos += c.length;
+  }
+  return out as unknown as Buffer;
+}
+
 export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> {
   const { result: r, master: m, company: c, payslip: p } = input;
   const cum = input.cumulative ?? payslipCumulative([], r);
@@ -103,9 +115,9 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
       ModDate: created,
     },
   });
-  const chunks: Buffer[] = [];
-  doc.on("data", (b: Buffer) => chunks.push(b));
-  const done = new Promise<Buffer>((resolve) => doc.on("end", () => resolve(Buffer.concat(chunks))));
+  const chunks: Uint8Array[] = [];
+  doc.on("data", (b: Uint8Array) => chunks.push(b));
+  const done = new Promise<Buffer>((resolve) => doc.on("end", () => resolve(concatChunks(chunks))));
 
   // ---------------------------------------------------------------- Zeichenhilfen
   const font = (size: number, bold = false) => doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(size);

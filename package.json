@@ -29,7 +29,8 @@
     "backup:verify": "tsx scripts/verify-backup.ts",
     "backup:scheduler": "tsx scripts/backup-scheduler.ts",
     "postinstall": "prisma generate",
-    "test:responsive": "node scripts/responsive-check.mjs"
+    "test:responsive": "node scripts/responsive-check.mjs",
+    "artifact:build": "node artifact/build.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",

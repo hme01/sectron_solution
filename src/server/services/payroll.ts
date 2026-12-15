@@ -8,7 +8,7 @@ import { ConflictError, UserError } from "@/server/action";
 import { calculatePayroll, hasBlockingIssues } from "@/lib/payroll/engine/calculate";
 import { buildAutomaticItems, type CatalogEntry } from "@/lib/payroll/engine/automatic-items";
 import {
-  EMPTY_YTD, ENGINE_VERSION, payItemSchema, timeInputSchema, type PayItem, type PayrollInput, type PayrollResult, type PreviousYearData, type TimeInput, type YearToDate,
+  ENGINE_VERSION, payItemSchema, timeInputSchema, type PayItem, type PayrollInput, type PayrollResult, type PreviousYearData, type TimeInput, type YearToDate,
 } from "@/lib/payroll/engine/types";
 import type { TaxTreatment, SvTreatment, SfnKind, WageCategory } from "@/lib/payroll/wage-types";
 import { activeParameterSet } from "./parameters";
@@ -17,6 +17,7 @@ import { storeDocument } from "./documents";
 import { renderPayslipPdf } from "@/lib/pdf/payslip";
 import { vacationSummary } from "./vacation";
 import { payslipCumulative } from "@/lib/payroll/cumulative";
+import { addPreviousYearAssignments, expectedPriorMonths, sumYearToDate } from "@/lib/payroll/ytd";
 import { Prisma } from "@/generated/prisma/client";
 
 // ---------------------------------------------------------------------------
@@ -63,39 +64,9 @@ export async function yearToDate(employeeId: string, year: number, beforeMonth: 
     where: { employeeId, year, month: { lt: beforeMonth }, status: "FINALIZED" },
     select: { month: true, result: true },
   });
-  const ytd: YearToDate = { ...EMPTY_YTD };
-  for (const r of rows) {
-    const res = r.result as unknown as PayrollResult | null;
-    if (!res) continue;
-    ytd.months += 1;
-    ytd.svDays += res.period.svDays;
-    ytd.grossTotal += res.totals.grossTotal;
-    if (res.taxMethod === "INDIVIDUAL") {
-      ytd.taxLaufend += res.totals.taxLaufend;
-      ytd.taxSonstig += res.totals.taxSonstig;
-    }
-    ytd.kvGross += res.sv.kv.gross;
-    ytd.rvGross += res.sv.rv.gross;
-    ytd.avGross += res.sv.av.gross;
-    ytd.pvGross += res.sv.pv.gross;
-    ytd.incomeTax += res.tax.incomeTax + res.tax.incomeTaxOther;
-    ytd.solidarity += res.tax.solidarity + res.tax.solidarityOther;
-    ytd.churchTax += res.tax.churchTax + res.tax.churchTaxOther;
-    ytd.flatTax += res.employer.flatTaxMinijob + (res.employer.flatTaxShortTerm ?? 0) + res.employer.flatTaxOther;
-    ytd.svEmployee += res.sv.employeeTotal;
-    ytd.svEmployer += res.sv.employerTotal;
-    ytd.taxFree += res.totals.taxFree;
-    ytd.netPay += res.net.netEarnings;
-    ytd.payout += res.net.payout;
-    ytd.employerCost += res.employer.totalCost;
-  }
-  for (const k of Object.keys(ytd) as (keyof YearToDate)[]) {
-    if (typeof ytd[k] === "number") (ytd[k] as number) = Math.round((ytd[k] as number) * 100) / 100;
-  }
+  const ytd = sumYearToDate(rows.map((r) => r.result as unknown as PayrollResult).filter(Boolean));
   // Vollständigkeit: alle Monate seit Eintritt (bzw. Jahresbeginn) bis Vormonat abgeschlossen?
-  const firstMonth = entryDate.getUTCFullYear() === year ? entryDate.getUTCMonth() + 1 : entryDate.getUTCFullYear() < year ? 1 : beforeMonth;
-  const expected = Math.max(0, beforeMonth - firstMonth);
-  ytd.complete = new Set(rows.map((r) => r.month)).size >= expected;
+  ytd.complete = new Set(rows.map((r) => r.month)).size >= expectedPriorMonths(entryDate.toISOString().slice(0, 10), year, beforeMonth);
   return ytd;
 }
 
@@ -132,16 +103,10 @@ export async function previousYearData(employeeId: string, year: number, month: 
   const ytd = await yearToDate(employeeId, year - 1, 13, entryDate);
   const params = await activeParameterSet(year - 1);
   const assigned = await prisma.payslip.findMany({ where: { employeeId, year, month: { lt: month }, status: "FINALIZED" }, select: { result: true } });
-  for (const a of assigned) {
-    const otp = (a.result as unknown as PayrollResult | null)?.sv.oneTimePayment;
-    if (otp?.assignedToPreviousYear) {
-      ytd.kvGross += otp.kv;
-      ytd.rvGross += otp.rv;
-    }
-  }
+  const withAssignments = addPreviousYearAssignments(ytd, assigned.map((a) => a.result as unknown as PayrollResult).filter(Boolean));
   const last = await prisma.payslip.findFirst({ where: { employeeId, year: year - 1, status: "FINALIZED" }, orderBy: { month: "desc" }, select: { masterDataSnapshot: true } });
   const zb = (last?.masterDataSnapshot as { sv?: { kvAdditionalRate?: number } } | null)?.sv?.kvAdditionalRate ?? null;
-  return { params: params?.data ?? null, ytd, kvAdditionalRate: zb };
+  return { params: params?.data ?? null, ytd: withAssignments, kvAdditionalRate: zb };
 }
 
 /** Jahreswerte-Tabelle aus allen abgeschlossenen Abrechnungen des Jahres neu berechnen. */

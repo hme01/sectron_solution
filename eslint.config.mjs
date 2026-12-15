@@ -5,7 +5,7 @@ const config = [
   ...nextVitals,
   ...nextTs,
   {
-    ignores: ["node_modules/**", ".next/**", "src/generated/**", "src/lib/payroll/pap/generated/**", "backups/**", "next-env.d.ts"],
+    ignores: ["node_modules/**", ".next/**", "src/generated/**", "src/lib/payroll/pap/generated/**", "backups/**", "artifact/dist/**", "next-env.d.ts"],
   },
 ];
 

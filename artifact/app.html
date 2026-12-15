@@ -1,0 +1,904 @@
+<title>Sectron Lohn</title>
+<meta name="claude:search" content="Lohnabrechnungsprogramm für Windows und Mac, das als eigene App über die Claude-Desktop-App installiert wird. Man legt Firma, Krankenkassen und Mitarbeiter an, rechnet Monatslöhne mit amtlicher Lohnsteuer brutto-netto ab, schließt Abrechnungen ab und öffnet die PDF-Lohnabrechnung. Dunkelblaue Seitenleiste mit Navigation, helle Formulare und Tabellen; alle Daten liegen in einem Ordner auf dem eigenen Rechner.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f7,#0b141f);--panel:light-dark(#fff,#122030);--ink:light-dark(#0e1b2a,#e8edf2);--soft:light-dark(#566577,#9fb0c1);
+--line:light-dark(#dbe1e7,#25384c);--field:light-dark(#fff,#0f1b29);--navy:#0e1b2a;--navy2:#1a2c42;--steel:#b9c4ce;--orange:#e39b2e;--orange2:#c9841c;
+--ok:light-dark(#11734f,#5fd3a5);--okbg:light-dark(#e5f5ee,#0f2f24);--warn:light-dark(#8a5a00,#f2c46b);--warnbg:light-dark(#fff4dc,#33270c);
+--err:light-dark(#b3261e,#ff9a92);--errbg:light-dark(#fde8e6,#3a1512);--info:light-dark(#29507a,#9cc3ec);--infobg:light-dark(#e8f0f9,#13253a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15}
+h1{font-size:clamp(24px,2.6vw,30px);font-weight:700}
+h2{font-size:19px;font-weight:650;margin-bottom:12px}
+h3{font-size:15px;font-weight:650;margin-bottom:8px}
+p{margin:0 0 8px}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100%}
+.side{background:var(--navy);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.side img{width:150px;height:auto;margin:4px 8px 22px}
+.side button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:#c9d3dd;text-align:left;padding:10px 12px;border-radius:8px;min-height:42px;cursor:pointer;font-weight:500}
+.side button:hover{background:var(--navy2);color:#fff}
+.side button[aria-current=page]{background:var(--navy2);color:#fff;box-shadow:inset 3px 0 0 var(--orange)}
+.side svg{width:18px;height:18px;flex:none}
+.side .foot{margin-top:auto;font-size:12px;color:#8fa0b2;padding:10px 12px;line-height:1.4}
+.side .foot b{color:#fff;font-weight:600}
+main{padding:28px max(3vw,16px) 48px;max-width:1280px;width:100%}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:20px}
+.head p{color:var(--soft);margin:6px 0 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stack>*+*{margin-top:14px}
+.kpi .v{font-size:26px;font-weight:700;margin-top:4px}
+.kpi .l{color:var(--soft);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--soft)}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+:root[data-theme=dark] .btn.pri{background:var(--orange);border-color:var(--orange);color:#1b1206}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{background:var(--orange);border-color:var(--orange);color:#1b1206}}
+.btn.acc{background:var(--orange);border-color:var(--orange);color:#1b1206}
+.btn.dan{color:var(--err)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sp{flex:1}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+label{display:block;font-size:13px;color:var(--soft);margin-bottom:4px}
+input[type=text],input[type=date],input:not([type]),select,textarea{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px}
+textarea{min-height:70px}
+.f{min-width:0}
+.f.bad input,.f.bad select{border-color:var(--err)}
+.f .hint{font-size:12px;color:var(--soft);margin-top:3px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);min-height:40px;margin:0}
+.chk input{width:18px;height:18px}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:16px;margin:0;background:var(--panel)}
+legend{font-weight:650;padding:0 6px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12.5px;color:var(--soft);font-weight:600;background:light-dark(#f7f9fb,#0f1c2b)}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:light-dark(#f7f9fb,#16263a)}
+tfoot td{font-weight:700;border-top:2px solid var(--line)}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;background:var(--infobg);color:var(--info)}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.err{background:var(--errbg);color:var(--err)}.chip.off{background:transparent;border:1px solid var(--line);color:var(--soft)}
+.note{border-radius:10px;padding:10px 14px;font-size:14px;background:var(--infobg);color:var(--info)}
+.note.ok{background:var(--okbg);color:var(--ok)}.note.warn{background:var(--warnbg);color:var(--warn)}.note.err{background:var(--errbg);color:var(--err)}
+.issues{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.issues li{border-radius:8px;padding:8px 12px;font-size:14px}
+.issues .BLOCKING{background:var(--errbg);color:var(--err)}.issues .WARNING{background:var(--warnbg);color:var(--warn)}.issues .INFO{background:var(--infobg);color:var(--info)}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sum div{background:var(--bg);border-radius:10px;padding:10px 12px}
+.sum b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.sum span{font-size:12.5px;color:var(--soft)}
+.sum .pay{background:var(--navy);color:#fff}.sum .pay span{color:var(--steel)}
+.toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));max-width:420px;z-index:9;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.muted{color:var(--soft)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.empty{text-align:center;padding:36px 16px;color:var(--soft)}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+/* Installations-/Freigabebildschirm */
+.gate{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.gate .l{background:var(--navy);color:#fff;padding:clamp(28px,5vw,64px) max(5vw,16px);display:flex;flex-direction:column;justify-content:center;gap:18px;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,5vw,64px))}
+.gate .l img{width:190px}
+.gate .l h1{font-size:clamp(30px,4vw,46px);line-height:1.05}
+.gate .l p{color:#c9d3dd;font-size:17px;max-width:30em}
+.gate .l ul{margin:0;padding-left:20px;color:#dfe6ee;display:grid;gap:6px}
+.gate .r{padding:clamp(28px,5vw,64px) max(5vw,16px);display:flex;flex-direction:column;justify-content:center;gap:16px}
+.gate .r .card{max-width:520px}
+.gate ol{margin:0;padding-left:20px;display:grid;gap:8px}
+@media(max-width:1000px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.shell{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px max(3vw,12px);gap:2px}.side img{width:110px;margin:6px 10px 6px 4px}.side button{width:auto;padding:8px 10px;min-height:40px}.side .foot{display:none}.g2,.g3{grid-template-columns:minmax(0,1fr)}.gate{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div id="root"><div class="gate"><div class="l"><h1>Sectron Lohn</h1><p>Wird geladen …</p></div><div class="r"></div></div></div>
+
+<script src="core.js"></script>
+<script>
+{
+const C = window.LohnCore;
+const root = document.getElementById('root');
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = v => C.formatEuro(v);
+const deNum = v => v === null || v === undefined || v === '' ? '' : String(v).replace('.', ',');
+const deDate = s => s ? s.slice(8,10) + '.' + s.slice(5,7) + '.' + s.slice(0,4) : '';
+const uid = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; };
+const ICON = {
+  start:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>', abr:'<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8"/>',
+  ma:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.5 3.5 5.4"/>',
+  kk:'<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6zM12 8v8M8 12h8"/>', firma:'<path d="M3 21V8l6-3v16M9 21V3l12 4v14M13 9h4M13 13h4M13 17h4"/>',
+  arch:'<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>', sich:'<path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2M21 3v6h-6"/>'
+};
+const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+
+// ------------------------------------------------------------------ Zustand
+const st = { desktop: null, store: null, view: 'start', ui: {}, files: null, toast: null, busy: false };
+const t0 = today();
+st.ui.year = t0.y; st.ui.month = t0.m;
+
+// ------------------------------------------------------------------ Dateien (Ordner "Lohnabrechnung-Daten" im Benutzerordner)
+function makeFiles(desktop, home, platform) {
+  const sep = platform === 'win32' ? '\\' : '/';
+  const join = (...p) => p.join(sep);
+  const base = join(home, 'Lohnabrechnung-Daten');
+  const dataFile = join(base, 'daten.json');
+  const dirs = { base, pdf: join(base, 'Abrechnungen'), backup: join(base, 'Sicherungen'), preview: join(base, 'Vorschau') };
+  const fs = desktop.fs;
+  let mtime = 0;
+  const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
+  return {
+    base, dataFile, dirs, join,
+    async init() { for (const d of Object.values(dirs)) await fs.mkdir(d, { recursive: true }); },
+    async load() {
+      if (!(await fs.exists(dataFile))) { mtime = 0; return C.emptyStore(); }
+      const txt = await fs.readFile(dataFile, 'utf8');
+      mtime = (await fs.stat(dataFile)).mtimeMs;
+      return C.parseStore(JSON.parse(txt));
+    },
+    async save(store) {
+      if (await fs.exists(dataFile)) {
+        const s = await fs.stat(dataFile);
+        if (mtime && s.mtimeMs > mtime + 1) throw new Error('Die Datendatei wurde zwischenzeitlich in einem anderen Fenster geändert. Bitte die App neu laden (Strg+R), damit nichts überschrieben wird.');
+        // Tagessicherung: der erste Speichervorgang eines Tages sichert den vorherigen Stand
+        const daily = join(dirs.backup, `daten-${stamp()}.json`);
+        if (!(await fs.exists(daily))) { await fs.copyFile(dataFile, daily); await this.prune(); }
+      }
+      store.savedAt = new Date().toISOString();
+      const tmp = dataFile + '.tmp';
+      await fs.writeFile(tmp, JSON.stringify(store, null, 1), 'utf8');
+      await fs.rename(tmp, dataFile);
+      mtime = (await fs.stat(dataFile)).mtimeMs;
+    },
+    async backupNow() {
+      if (!(await fs.exists(dataFile))) throw new Error('Es gibt noch keine Daten zum Sichern.');
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      const name = `daten-${stamp()}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-manuell.json`;
+      await fs.copyFile(dataFile, join(dirs.backup, name));
+      return name;
+    },
+    async listBackups() {
+      const list = (await fs.readdir(dirs.backup)).filter(e => e.isFile && /^daten-.*\.json$/.test(e.name));
+      const out = [];
+      for (const e of list) { const s = await fs.stat(join(dirs.backup, e.name)); out.push({ name: e.name, size: s.size, mtime: s.mtimeMs }); }
+      return out.sort((a, b) => b.mtime - a.mtime);
+    },
+    async prune(keep = 30) {
+      const list = (await this.listBackups()).filter(b => !b.name.includes('manuell') && !b.name.includes('vor-wiederherstellung'));
+      for (const b of list.slice(keep)) await fs.rm(join(dirs.backup, b.name));
+    },
+    async readBackup(name) { return C.parseStore(JSON.parse(await fs.readFile(join(dirs.backup, name), 'utf8'))); },
+    async safetyCopy() {
+      if (!(await fs.exists(dataFile))) return;
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      await fs.copyFile(dataFile, join(dirs.backup, `daten-${stamp()}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-vor-wiederherstellung.json`));
+    },
+    async writePdf(dir, name, bytes) { await fs.mkdir(dir, { recursive: true }); const path = join(dir, name); await fs.writeFile(path, bytes); return path; },
+    exists: p => fs.exists(p),
+    open: p => desktop.shell.openPath(p),
+    reveal: p => desktop.shell.showItemInFolder(p),
+  };
+}
+
+async function save(msg) {
+  await st.files.save(st.store);
+  if (msg) toast(msg, 'ok');
+}
+
+// ------------------------------------------------------------------ Hilfen Formulare
+function parseNum(v, label, errs, opts = {}) {
+  let s = String(v ?? '').trim().replace(/\s/g, '').replace(/€/g, '');
+  if (s === '') { if (opts.req) errs.push([opts.name, `${label}: Wert fehlt.`]); return null; }
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s);
+  if (!Number.isFinite(n)) { errs.push([opts.name, `${label}: keine gültige Zahl.`]); return null; }
+  if (opts.min !== undefined && n < opts.min) errs.push([opts.name, `${label}: mindestens ${deNum(opts.min)}.`]);
+  if (opts.max !== undefined && n > opts.max) errs.push([opts.name, `${label}: höchstens ${deNum(opts.max)}.`]);
+  if (opts.int && !Number.isInteger(n)) errs.push([opts.name, `${label}: bitte eine ganze Zahl.`]);
+  return n;
+}
+const fv = (form, name) => { const el = form.elements[name]; if (!el) return ''; return el.type === 'checkbox' ? el.checked : String(el.value ?? '').trim(); };
+function showErrors(form, errs) {
+  form.querySelectorAll('.f.bad').forEach(f => f.classList.remove('bad'));
+  const box = form.querySelector('.errors');
+  if (!errs.length) { if (box) box.hidden = true; return false; }
+  for (const [name] of errs) { const el = name && form.elements[name]; el?.closest('.f')?.classList.add('bad'); }
+  if (box) { box.hidden = false; box.innerHTML = '<b>Bitte prüfen:</b><ul>' + errs.map(e => `<li>${esc(e[1])}</li>`).join('') + '</ul>'; box.scrollIntoView({ block: 'nearest' }); }
+  return true;
+}
+const field = (name, label, value, o = {}) => `<div class="f" style="${o.span ? 'grid-column:span ' + o.span : ''}"><label for="${name}">${esc(label)}</label><input id="${name}" name="${name}" value="${esc(value ?? '')}" ${o.type ? `type="${o.type}"` : 'type="text"'} ${o.mode ? `inputmode="${o.mode}"` : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} ${o.req ? 'required' : ''} autocomplete="off">${o.hint ? `<div class="hint">${esc(o.hint)}</div>` : ''}</div>`;
+const numf = (name, label, value, o = {}) => field(name, label, deNum(value), { ...o, mode: 'decimal' });
+const sel = (name, label, value, options, o = {}) => `<div class="f" style="${o.span ? 'grid-column:span ' + o.span : ''}"><label for="${name}">${esc(label)}</label><select id="${name}" name="${name}">${Object.entries(options).map(([k, v]) => `<option value="${esc(k)}" ${String(k) === String(value ?? '') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>${o.hint ? `<div class="hint">${esc(o.hint)}</div>` : ''}</div>`;
+const chk = (name, label, value) => `<div class="f"><label class="chk"><input type="checkbox" id="${name}" name="${name}" ${value ? 'checked' : ''}>${esc(label)}</label></div>`;
+
+// ------------------------------------------------------------------ Meldungen
+function toast(text, kind = 'info') {
+  st.toast = { text, kind, at: Date.now() };
+  renderToast();
+  const at = st.toast.at;
+  setTimeout(() => { if (st.toast?.at === at) { st.toast = null; renderToast(); } }, kind === 'err' ? 9000 : 4500);
+}
+function renderToast() {
+  let el = document.getElementById('toast');
+  if (!st.toast) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.className = 'toast note ' + (st.toast.kind === 'info' ? '' : st.toast.kind);
+  el.textContent = st.toast.text;
+}
+async function guarded(fn) {
+  if (st.busy) return;
+  st.busy = true;
+  try { await fn(); } catch (e) { console.error(e); toast(e?.message || String(e), 'err'); } finally { st.busy = false; }
+}
+
+// ------------------------------------------------------------------ Daten-Abfragen
+const S = () => st.store;
+const empName = e => `${e.lastName}, ${e.firstName}`;
+const employedIn = (e, y, m) => { const s = `${y}-${String(m).padStart(2,'0')}-01`, end = `${y}-${String(m).padStart(2,'0')}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2,'0')}`; return e.entryDate <= end && (!e.exitDate || e.exitDate >= s); };
+const slipsOf = (empId, y, m) => S().payslips.filter(p => p.employeeId === empId && p.year === y && p.month === m).sort((a, b) => b.version - a.version);
+const latestSlip = (empId, y, m) => slipsOf(empId, y, m)[0] || null;
+const STATUS = { ENTWURF: ['Entwurf', 'warn'], ABGESCHLOSSEN: ['abgeschlossen', 'ok'], KORRIGIERT: ['korrigiert', 'off'] };
+const statusChip = p => { if (!p) return '<span class="chip off">offen</span>'; const [t, k] = STATUS[p.status]; const stale = C.isStale(S(), p); return `<span class="chip ${stale ? 'warn' : k}">${t}${p.status === 'ENTWURF' && !p.result ? ' · nicht berechnet' : ''}${stale ? ' · neu berechnen' : ''}</span>${p.version > 1 ? ` <span class="chip off">Version ${p.version}</span>` : ''}`; };
+const pdfName = (p, e) => `${p.year}-${String(p.month).padStart(2,'0')}_${e.personnelNumber}_${(e.lastName || '').replace(/[^\wÄÖÜäöüß-]+/g, '')}_v${p.version}.pdf`;
+
+// ------------------------------------------------------------------ Gerüst
+const NAV = [['start','Übersicht'],['abr','Abrechnung'],['ma','Mitarbeiter'],['kk','Krankenkassen'],['firma','Firma'],['arch','Archiv'],['sich','Datensicherung']];
+function render() {
+  const v = st.view;
+  root.innerHTML = `<div class="shell">
+    <nav class="side" aria-label="Hauptnavigation"><img src="logo-white.svg" alt="Sectron Solutions">
+      ${NAV.map(([k, t]) => `<button type="button" data-act="nav" data-v="${k}" ${v === k ? 'aria-current="page"' : ''}>${ico(k)}${t}</button>`).join('')}
+      <div class="foot">Daten nur auf diesem Rechner<br><b>${esc(st.files.base)}</b></div>
+    </nav>
+    <main id="main">${VIEWS[v]()}</main></div>`;
+  renderToast();
+  if (v === 'sich') fillBackups();
+}
+function go(view, ui = {}) { st.view = view; Object.assign(st.ui, ui); render(); window.scrollTo(0, 0); }
+
+// ------------------------------------------------------------------ Ansichten
+const VIEWS = {};
+
+VIEWS.start = () => {
+  const s = S(), { year: y, month: m } = st.ui;
+  const active = s.employees.filter(e => !e.archived);
+  const inMonth = active.filter(e => employedIn(e, y, m));
+  const slips = inMonth.map(e => latestSlip(e.id, y, m));
+  const done = slips.filter(p => p && p.status === 'ABGESCHLOSSEN');
+  const payout = done.reduce((a, p) => a + p.result.net.payout, 0);
+  const cost = done.reduce((a, p) => a + p.result.employer.totalCost, 0);
+  const steps = [
+    [!!s.company, 'Firmendaten erfassen', 'firma'],
+    [s.insurers.length > 0, 'Krankenkassen mit Zusatzbeitrag und Umlagesätzen anlegen', 'kk'],
+    [active.length > 0, 'Mitarbeiter anlegen', 'ma'],
+    [s.payslips.some(p => p.status === 'ABGESCHLOSSEN'), 'Erste Abrechnung berechnen und abschließen', 'abr'],
+  ];
+  return `<div class="head"><div><h1>${s.company ? esc(s.company.name) : 'Willkommen'}</h1><p>Abrechnungsmonat ${MONTHS[m-1]} ${y}</p></div>
+    <button class="btn pri" data-act="nav" data-v="abr">${MONTHS[m-1]} abrechnen</button></div>
+  <div class="grid g4">
+    <div class="card kpi"><div class="l">Aktive Mitarbeiter</div><div class="v">${active.length}</div></div>
+    <div class="card kpi"><div class="l">Abgeschlossen im ${MONTHS[m-1]}</div><div class="v">${done.length} / ${inMonth.length}</div></div>
+    <div class="card kpi"><div class="l">Auszahlungen ${MONTHS[m-1]}</div><div class="v">${eur(payout)}</div></div>
+    <div class="card kpi"><div class="l">Personalkosten ${MONTHS[m-1]}</div><div class="v">${eur(cost)}</div></div>
+  </div>
+  ${steps.some(x => !x[0]) ? `<div class="card" style="margin-top:14px"><h2>Einrichtung</h2><div class="stack">${steps.map(([ok, t, v]) => `<div class="row"><span class="chip ${ok ? 'ok' : 'off'}">${ok ? 'erledigt' : 'offen'}</span><span class="sp">${esc(t)}</span>${ok ? '' : `<button class="btn sm" data-act="nav" data-v="${v}">Öffnen</button>`}</div>`).join('')}</div></div>` : ''}
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h2>Gespeichert auf diesem Rechner</h2><p class="mono">${esc(st.files.dataFile)}</p><p class="muted">Letzte Speicherung: ${s.savedAt ? new Date(s.savedAt).toLocaleString('de-DE') : '–'}. Beim ersten Speichern eines Tages wird automatisch eine Sicherung angelegt.</p><div class="row"><button class="btn sm" data-act="openDir">Ordner öffnen</button><button class="btn sm" data-act="nav" data-v="sich">Datensicherung</button></div></div>
+    <div class="card"><h2>Berechnungsgrundlagen</h2><p>Lohnsteuer nach amtlichem Programmablaufplan des BMF, Sozialversicherung nach den Rechengrößen ${C.PARAM_YEARS.join(' und ')}. Engine ${esc(C.ENGINE_VERSION)}.</p><p class="muted">Nicht unterstützte Fälle werden als blockierender Hinweis gemeldet und können nicht abgeschlossen werden.</p></div>
+  </div>`;
+};
+
+// --- Firma
+VIEWS.firma = () => {
+  const c = S().company || { federalState: 'HE', u1Participation: false };
+  const logo = c.logoId && S().logos[c.logoId];
+  return `<div class="head"><div><h1>Firma</h1><p>Erscheint als Absender auf jeder Lohnabrechnung.</p></div></div>
+  <form data-form="firma" class="stack" novalidate>
+    <div class="note err errors" hidden></div>
+    <fieldset><legend>Unternehmen</legend><div class="grid g3">
+      ${field('name', 'Firmenname *', c.name, { span: 2 })}${field('legalForm', 'Rechtsform', c.legalForm, { ph: 'GmbH' })}
+      ${field('managingDirector', 'Geschäftsführung', c.managingDirector, { span: 2 })}${sel('federalState', 'Bundesland (Betriebsstätte) *', c.federalState, C.FEDERAL_STATES)}
+      ${field('street', 'Straße und Hausnummer', c.street, { span: 2 })}${field('zip', 'PLZ', c.zip, { mode: 'numeric' })}
+      ${field('city', 'Ort', c.city)}${field('phone', 'Telefon', c.phone)}${field('email', 'E-Mail', c.email)}
+    </div></fieldset>
+    <fieldset><legend>Behörden</legend><div class="grid g3">
+      ${field('betriebsnummer', 'Betriebsnummer', c.betriebsnummer, { mode: 'numeric', hint: '8 Ziffern (Bundesagentur für Arbeit)' })}${field('taxNumber', 'Steuernummer', c.taxNumber)}${field('taxOffice', 'Finanzamt', c.taxOffice)}
+      ${chk('u1Participation', 'Teilnahme am Umlageverfahren U1 (bis 30 Beschäftigte)', c.u1Participation)}
+    </div></fieldset>
+    <fieldset><legend>Bankverbindung der Firma</legend><div class="grid g3">
+      ${field('iban', 'IBAN', c.iban ? C.formatIban(c.iban) : '', { span: 2 })}${field('bic', 'BIC', c.bic)}${field('bankName', 'Bank', c.bankName)}
+    </div></fieldset>
+    <fieldset><legend>Logo auf der Abrechnung</legend><div class="row">
+      ${logo ? `<img src="${esc(logo)}" alt="Firmenlogo" style="max-height:48px;max-width:220px;background:#fff;padding:4px;border-radius:6px">` : '<span class="muted">Kein Logo – die Abrechnung bleibt im neutralen Standardlayout.</span>'}
+      <span class="sp"></span><label class="btn sm" style="margin:0">Logo wählen …<input type="file" accept="image/png,image/jpeg" data-act="logo" hidden></label>
+      ${logo ? '<button type="button" class="btn sm dan" data-act="logoDel">Logo entfernen</button>' : ''}
+    </div><p class="muted" style="margin-top:8px">PNG oder JPEG, max. 1 MB. Gedruckt links oberhalb der Anschrift.</p></fieldset>
+    <div class="row"><button class="btn pri" type="submit">Firmendaten speichern</button></div>
+  </form>`;
+};
+
+// --- Krankenkassen
+VIEWS.kk = () => {
+  const list = S().insurers.slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const edit = st.ui.kkEdit === 'neu' ? { id: '', name: '', additionalRate: '', u1Rate: '', u2Rate: '' } : list.find(i => i.id === st.ui.kkEdit);
+  return `<div class="head"><div><h1>Krankenkassen</h1><p>Zusatzbeitrag und Umlagesätze U1/U2 laut Satzung der Kasse (Stand des Abrechnungsjahres).</p></div>
+    <button class="btn pri" data-act="kkEdit" data-id="neu">Krankenkasse anlegen</button></div>
+  ${edit ? `<form data-form="kk" data-id="${esc(edit.id)}" class="card stack" novalidate style="margin-bottom:14px"><h2>${edit.id ? 'Krankenkasse bearbeiten' : 'Neue Krankenkasse'}</h2><div class="note err errors" hidden></div>
+    <div class="grid g3">${field('name', 'Name *', edit.name, { span: 2 })}${field('betriebsnummer', 'Betriebsnummer der Kasse', edit.betriebsnummer, { mode: 'numeric' })}
+    ${numf('additionalRate', 'Zusatzbeitrag in % *', edit.additionalRate, { hint: 'z. B. 2,9' })}${numf('u1Rate', 'Umlage U1 in %', edit.u1Rate)}${numf('u2Rate', 'Umlage U2 in %', edit.u2Rate)}</div>
+    <div class="row"><button class="btn pri" type="submit">Speichern</button><button class="btn" type="button" data-act="kkEdit" data-id="">Abbrechen</button>${edit.id && !S().employees.some(e => e.sv.insurerId === edit.id) ? `<span class="sp"></span><button class="btn dan" type="button" data-act="kkDel" data-id="${esc(edit.id)}">Löschen</button>` : ''}</div></form>` : ''}
+  ${list.length ? `<div class="tbl"><table><thead><tr><th>Krankenkasse</th><th>Betriebsnummer</th><th class="n">Zusatzbeitrag</th><th class="n">U1</th><th class="n">U2</th><th class="n">Mitarbeiter</th></tr></thead><tbody>
+    ${list.map(i => `<tr class="click" data-act="kkEdit" data-id="${esc(i.id)}"><td>${esc(i.name)}</td><td>${esc(i.betriebsnummer || '')}</td><td class="n">${deNum(i.additionalRate)} %</td><td class="n">${deNum(i.u1Rate)} %</td><td class="n">${deNum(i.u2Rate)} %</td><td class="n">${S().employees.filter(e => e.sv.insurerId === i.id && !e.archived).length}</td></tr>`).join('')}
+  </tbody></table></div>` : `<div class="card empty"><b>Noch keine Krankenkasse</b>Lege die Kassen deiner Mitarbeiter an – der Zusatzbeitrag fließt in die Berechnung ein.</div>`}`;
+};
+
+// --- Mitarbeiter
+VIEWS.ma = () => {
+  if (st.ui.maEdit) return employeeForm();
+  const q = (st.ui.maQ || '').toLowerCase();
+  const showArch = !!st.ui.maArch;
+  const list = S().employees.filter(e => (showArch || !e.archived) && (!q || `${e.personnelNumber} ${e.firstName} ${e.lastName} ${e.department || ''}`.toLowerCase().includes(q)))
+    .sort((a, b) => a.lastName.localeCompare(b.lastName, 'de') || a.firstName.localeCompare(b.firstName, 'de'));
+  return `<div class="head"><div><h1>Mitarbeiter</h1><p>${S().employees.filter(e => !e.archived).length} aktiv</p></div><button class="btn pri" data-act="maEdit" data-id="neu">Mitarbeiter anlegen</button></div>
+  <div class="row" style="margin-bottom:12px"><div class="f" style="flex:1;max-width:360px"><input id="maQ" type="text" placeholder="Suchen: Name, Personalnummer, Abteilung" value="${esc(st.ui.maQ || '')}" aria-label="Mitarbeiter suchen"></div>
+    <label class="chk"><input type="checkbox" id="maArch" ${showArch ? 'checked' : ''}>Archivierte anzeigen</label></div>
+  ${list.length ? `<div class="tbl"><table><thead><tr><th>Pers.-Nr.</th><th>Name</th><th>Beschäftigung</th><th class="n">Vergütung</th><th>StKl.</th><th>Eintritt</th><th></th></tr></thead><tbody>
+    ${list.map(e => `<tr class="click" data-act="maEdit" data-id="${esc(e.id)}"><td>${esc(e.personnelNumber)}</td><td><b>${esc(empName(e))}</b>${e.jobTitle ? `<div class="muted" style="font-size:13px">${esc(e.jobTitle)}</div>` : ''}</td>
+      <td>${esc(C.EMPLOYMENT_TYPES[e.employment.employmentType] || e.employment.employmentType)}</td>
+      <td class="n">${e.employment.payType === 'HOURLY' ? eur(e.employment.hourlyWage) + ' / Std' : eur(e.employment.monthlySalary)}</td>
+      <td>${e.tax.minijobFlatTax || e.tax.shortTermFlatTax ? 'pauschal' : e.tax.taxClass}</td><td>${deDate(e.entryDate)}${e.exitDate ? ' – ' + deDate(e.exitDate) : ''}</td><td>${e.archived ? '<span class="chip off">archiviert</span>' : ''}</td></tr>`).join('')}
+  </tbody></table></div>` : `<div class="card empty"><b>${q ? 'Keine Treffer' : 'Noch keine Mitarbeiter'}</b>${q ? 'Suchbegriff ändern.' : 'Lege die erste Personalakte an.'}</div>`}`;
+};
+
+function newEmployee() {
+  const nums = S().employees.map(e => Number(e.personnelNumber)).filter(Number.isFinite);
+  const fs = S().company?.federalState || 'HE';
+  return { id: '', personnelNumber: String(nums.length ? Math.max(...nums) + 1 : 1001), salutation: '', firstName: '', lastName: '', birthDate: '', entryDate: '', exitDate: '', country: 'DE',
+    employment: { employmentType: 'VOLLZEIT', payType: 'SALARY', hourlyWage: null, monthlySalary: null, weeklyHours: 40, vacationDaysPerYear: 30 },
+    tax: { taxId: '', taxClass: 1, factor: null, childAllowances: 0, denomination: '--', federalState: fs, monthlyAllowance: 0, monthlyAddition: 0, minijobFlatTax: false, shortTermFlatTax: false },
+    sv: { svNumber: '', insurerId: S().insurers[0]?.id || '', kvKey: '1', rvKey: '1', avKey: '1', pvKey: '1', personGroup: '101', numberOfChildren: 0, childrenUnder25: 0, midijob: false, multipleEmployment: false, privateKvPremium: null, privatePvPremium: null, privateBasisPremium: null },
+    bank: { accountHolder: '', iban: '', bic: '', bankName: '' }, vacationCarryOver: {} };
+}
+
+function employeeForm() {
+  const isNew = st.ui.maEdit === 'neu';
+  const e = isNew ? newEmployee() : S().employees.find(x => x.id === st.ui.maEdit);
+  if (!e) { st.ui.maEdit = null; return VIEWS.ma(); }
+  const y = st.ui.year;
+  const insurers = { '': 'keine gesetzliche Kasse (privat / ohne)' };
+  for (const i of S().insurers) insurers[i.id] = `${i.name} (Zusatzbeitrag ${deNum(i.additionalRate)} %)`;
+  const slipCount = S().payslips.filter(p => p.employeeId === e.id).length;
+  return `<div class="head"><div><h1>${isNew ? 'Neuer Mitarbeiter' : esc(empName(e))}</h1><p>${isNew ? 'Personalakte anlegen' : 'Personalnummer ' + esc(e.personnelNumber)}</p></div>
+    <div class="row"><button class="btn" data-act="maEdit" data-id="">Zurück zur Liste</button>${!isNew ? `<button class="btn" data-act="abrFor" data-id="${esc(e.id)}">Abrechnen</button>` : ''}</div></div>
+  <form data-form="ma" data-id="${esc(e.id)}" class="stack" novalidate>
+    <div class="note err errors" hidden></div>
+    <fieldset><legend>Person</legend><div class="grid g4">
+      ${field('personnelNumber', 'Personalnummer *', e.personnelNumber)}${sel('salutation', 'Anrede', e.salutation, { '': '–', Herr: 'Herr', Frau: 'Frau', divers: 'divers' })}
+      ${field('firstName', 'Vorname *', e.firstName)}${field('lastName', 'Nachname *', e.lastName)}
+      ${field('birthDate', 'Geburtsdatum *', e.birthDate, { type: 'date' })}${field('street', 'Straße und Hausnummer', e.street, { span: 2 })}${field('zip', 'PLZ', e.zip, { mode: 'numeric' })}
+      ${field('city', 'Ort', e.city)}${field('jobTitle', 'Tätigkeit', e.jobTitle)}${field('department', 'Abteilung', e.department)}${field('costCenter', 'Kostenstelle', e.costCenter)}
+      ${field('entryDate', 'Eintritt *', e.entryDate, { type: 'date' })}${field('exitDate', 'Austritt', e.exitDate, { type: 'date' })}
+    </div></fieldset>
+    <fieldset><legend>Beschäftigung und Vergütung</legend><div class="grid g4">
+      ${sel('employment.employmentType', 'Beschäftigungsart *', e.employment.employmentType, C.EMPLOYMENT_TYPES, { hint: 'Setzt passende SV-Schlüssel vor' })}
+      ${sel('employment.payType', 'Vergütung *', e.employment.payType, C.PAY_TYPES)}
+      ${numf('employment.monthlySalary', 'Monatsgehalt (€)', e.employment.monthlySalary)}${numf('employment.hourlyWage', 'Stundenlohn (€)', e.employment.hourlyWage)}
+      ${numf('employment.weeklyHours', 'Wochenstunden', e.employment.weeklyHours)}${numf('employment.vacationDaysPerYear', 'Urlaubstage pro Jahr', e.employment.vacationDaysPerYear)}
+      ${numf('carry', `Resturlaub aus ${y - 1} (Tage)`, e.vacationCarryOver?.[String(y)] ?? '', { hint: `gilt für ${y}` })}
+    </div></fieldset>
+    <fieldset><legend>Steuer</legend><div class="grid g4">
+      ${field('tax.taxId', 'Steuer-ID', e.tax.taxId, { mode: 'numeric', hint: '11 Ziffern' })}${sel('tax.taxClass', 'Steuerklasse *', e.tax.taxClass, { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' })}
+      ${numf('tax.factor', 'Faktor (nur StKl. 4)', e.tax.factor)}${numf('tax.childAllowances', 'Kinderfreibeträge', e.tax.childAllowances, { hint: 'z. B. 0,5 oder 1' })}
+      ${sel('tax.denomination', 'Konfession', e.tax.denomination, C.DENOMINATIONS)}${sel('tax.federalState', 'Bundesland (Kirchensteuer)', e.tax.federalState, C.FEDERAL_STATES)}
+      ${numf('tax.monthlyAllowance', 'Freibetrag monatlich (€)', e.tax.monthlyAllowance)}${numf('tax.monthlyAddition', 'Hinzurechnung monatlich (€)', e.tax.monthlyAddition)}
+      ${chk('tax.minijobFlatTax', 'Minijob: Pauschsteuer 2 % durch Arbeitgeber', e.tax.minijobFlatTax)}${chk('tax.shortTermFlatTax', 'Kurzfristig: Pauschsteuer 25 %', e.tax.shortTermFlatTax)}
+    </div></fieldset>
+    <fieldset><legend>Sozialversicherung</legend><div class="grid g4">
+      ${field('sv.svNumber', 'Versicherungsnummer', e.sv.svNumber, { hint: '12 Stellen, z. B. 65170839J003' })}${sel('sv.insurerId', 'Krankenkasse', e.sv.insurerId || '', insurers, { span: 2 })}
+      ${sel('sv.personGroup', 'Personengruppe *', e.sv.personGroup, C.PERSON_GROUPS)}
+      ${sel('sv.kvKey', 'KV', e.sv.kvKey, C.KV_KEYS)}${sel('sv.rvKey', 'RV', e.sv.rvKey, C.RV_KEYS)}${sel('sv.avKey', 'AV', e.sv.avKey, C.AV_KEYS)}${sel('sv.pvKey', 'PV', e.sv.pvKey, C.PV_KEYS)}
+      ${numf('sv.numberOfChildren', 'Kinder (Elterneigenschaft PV)', e.sv.numberOfChildren)}${numf('sv.childrenUnder25', 'davon unter 25 Jahre', e.sv.childrenUnder25)}
+      ${chk('sv.midijob', 'Übergangsbereich (Midijob)', e.sv.midijob)}${chk('sv.multipleEmployment', 'Mehrfachbeschäftigung', e.sv.multipleEmployment)}
+      ${numf('sv.privateKvPremium', 'PKV-Beitrag mtl. (€)', e.sv.privateKvPremium, { hint: 'nur privat Versicherte' })}${numf('sv.privatePvPremium', 'PPV-Beitrag mtl. (€)', e.sv.privatePvPremium)}${numf('sv.privateBasisPremium', 'Basis-KV/PV für Lohnsteuer (€)', e.sv.privateBasisPremium)}
+    </div></fieldset>
+    <fieldset><legend>Bankverbindung</legend><div class="grid g4">
+      ${field('bank.accountHolder', 'Kontoinhaber', e.bank.accountHolder)}${field('bank.iban', 'IBAN', e.bank.iban ? C.formatIban(e.bank.iban) : '', { span: 2 })}${field('bank.bic', 'BIC', e.bank.bic)}${field('bank.bankName', 'Bank', e.bank.bankName)}
+    </div></fieldset>
+    <div class="row"><button class="btn pri" type="submit">${isNew ? 'Mitarbeiter anlegen' : 'Änderungen speichern'}</button><button class="btn" type="button" data-act="maEdit" data-id="">Abbrechen</button><span class="sp"></span>
+      ${!isNew ? (e.archived ? `<button class="btn" type="button" data-act="maArchive" data-id="${esc(e.id)}" data-on="0">Reaktivieren</button>` : `<button class="btn" type="button" data-act="maArchive" data-id="${esc(e.id)}" data-on="1">Archivieren</button>`) : ''}
+      ${!isNew && !slipCount ? `<button class="btn dan" type="button" data-act="maDel" data-id="${esc(e.id)}">Löschen</button>` : ''}</div>
+    ${!isNew && slipCount ? '<p class="muted">Mitarbeiter mit Abrechnungen können nicht gelöscht, nur archiviert werden (Aufbewahrungspflicht).</p>' : ''}
+  </form>`;
+}
+
+// --- Abrechnung (Monatsliste und Assistent)
+function periodPicker() {
+  const ys = []; for (let y = Math.min(...C.PARAM_YEARS); y <= Math.max(...C.PARAM_YEARS); y++) ys.push(y);
+  if (!ys.includes(st.ui.year)) ys.push(st.ui.year);
+  return `<div class="row"><div class="f"><label for="pMonth">Monat</label><select id="pMonth">${MONTHS.map((n, i) => `<option value="${i+1}" ${st.ui.month === i+1 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="f"><label for="pYear">Jahr</label><select id="pYear">${ys.map(y => `<option ${st.ui.year === y ? 'selected' : ''}>${y}</option>`).join('')}</select></div></div>`;
+}
+
+VIEWS.abr = () => {
+  if (st.ui.slip) return slipView();
+  const { year: y, month: m } = st.ui;
+  const emps = S().employees.filter(e => !e.archived && employedIn(e, y, m)).sort((a, b) => a.lastName.localeCompare(b.lastName, 'de'));
+  const rows = emps.map(e => ({ e, p: latestSlip(e.id, y, m) }));
+  const fin = rows.filter(r => r.p && r.p.status === 'ABGESCHLOSSEN');
+  const tot = k => fin.reduce((a, r) => a + k(r.p.result), 0);
+  const open = rows.filter(r => !r.p).length;
+  return `<div class="head"><div><h1>Abrechnung ${MONTHS[m-1]} ${y}</h1><p>${emps.length} Mitarbeiter im Monat beschäftigt · ${fin.length} abgeschlossen</p></div>
+    <div class="row" style="align-items:end">${periodPicker()}${open ? `<button class="btn pri" data-act="draftAll">Entwürfe für alle anlegen (${open})</button>` : ''}</div></div>
+  ${!S().company ? '<div class="note warn" style="margin-bottom:14px">Bitte zuerst die Firmendaten erfassen.</div>' : ''}
+  ${rows.length ? `<div class="tbl"><table><thead><tr><th>Mitarbeiter</th><th>Status</th><th class="n">Brutto</th><th class="n">Steuern</th><th class="n">SV AN</th><th class="n">Auszahlung</th><th class="n">AG-Kosten</th><th></th></tr></thead><tbody>
+    ${rows.map(({ e, p }) => { const r = p?.result; return `<tr class="click" data-act="openSlip" data-emp="${esc(e.id)}"><td><b>${esc(empName(e))}</b><div class="muted" style="font-size:13px">${esc(e.personnelNumber)} · ${esc(C.EMPLOYMENT_TYPES[e.employment.employmentType] || '')}</div></td><td>${statusChip(p)}${r && C.hasBlockingIssues(r) ? ' <span class="chip err">blockiert</span>' : ''}</td>
+      <td class="n">${r ? eur(r.totals.grossTotal) : ''}</td><td class="n">${r ? eur(r.tax.total) : ''}</td><td class="n">${r ? eur(r.sv.employeeTotal) : ''}</td><td class="n">${r ? eur(r.net.payout) : ''}</td><td class="n">${r ? eur(r.employer.totalCost) : ''}</td><td class="n"><span class="btn sm">${p ? 'Öffnen' : 'Abrechnen'}</span></td></tr>`; }).join('')}
+  </tbody>${fin.length ? `<tfoot><tr><td colspan="2">Summe abgeschlossen (${fin.length})</td><td class="n">${eur(tot(r => r.totals.grossTotal))}</td><td class="n">${eur(tot(r => r.tax.total))}</td><td class="n">${eur(tot(r => r.sv.employeeTotal))}</td><td class="n">${eur(tot(r => r.net.payout))}</td><td class="n">${eur(tot(r => r.employer.totalCost))}</td><td></td></tr></tfoot>` : ''}</table></div>`
+  : `<div class="card empty"><b>Niemand zu abrechnen</b>Im ${MONTHS[m-1]} ${y} ist kein aktiver Mitarbeiter beschäftigt.</div>`}`;
+};
+
+const TIME_FIELDS = [['regularHours','Arbeitsstunden','Stundenlöhner'],['overtimeHours','Überstunden',''],['vacationDays','Urlaubstage',''],['sickDays','Krankheitstage',''],
+  ['sundayHours','Sonntagsstunden',''],['holidayHours','Feiertagsstunden',''],['nightHours','Nachtstunden',''],['otherAbsenceDays','Sonstige Fehltage','nur Dokumentation'],
+  ['sundayPercent','Sonntagszuschlag %',''],['holidayPercent','Feiertagszuschlag %',''],['nightPercent','Nachtzuschlag %',''],['overtimePercent','Überstundenzuschlag %','']];
+
+function slipView() {
+  const p = S().payslips.find(x => x.id === st.ui.slip);
+  if (!p) { st.ui.slip = null; return VIEWS.abr(); }
+  const e = S().employees.find(x => x.id === p.employeeId);
+  const r = p.result, editable = p.status === 'ENTWURF', stale = C.isStale(S(), p);
+  const blocking = r ? C.hasBlockingIssues(r) : false;
+  const warnings = r ? r.issues.filter(i => i.level === 'WARNING').length : 0;
+  const versions = slipsOf(p.employeeId, p.year, p.month);
+  const newer = versions.find(v => v.version > p.version);
+  const later = S().payslips.filter(x => x.employeeId === p.employeeId && x.status === 'ABGESCHLOSSEN' && (x.year > p.year || (x.year === p.year && x.month > p.month))).length;
+  const types = C.manualWageTypes();
+  const items = p.input.manualItems || [];
+  return `<div class="head"><div><h1>${esc(empName(e))} · ${MONTHS[p.month-1]} ${p.year}</h1><p>${statusChip(p)} ${p.correctionReason ? `· Korrektur: ${esc(p.correctionReason)}` : ''}</p></div>
+    <div class="row"><button class="btn" data-act="backAbr">Zur Monatsübersicht</button><button class="btn" data-act="maEdit" data-id="${esc(e.id)}" data-from="abr">Personalakte</button></div></div>
+  ${newer ? `<div class="note warn" style="margin-bottom:14px">Es gibt eine neuere Version (${newer.version}). <button class="btn sm" data-act="slip" data-id="${esc(newer.id)}">Öffnen</button></div>` : ''}
+  ${editable ? `<form data-form="slip" class="stack" novalidate>
+    <div class="note err errors" hidden></div>
+    <fieldset><legend>Zeiten und Fehlzeiten</legend>
+      <p class="muted">${e.employment.payType === 'SALARY' ? `Monatsgehalt ${eur(e.employment.monthlySalary)} wird automatisch angesetzt (bei Teilmonat anteilig).` : `Stundenlohn ${eur(e.employment.hourlyWage)} × Arbeitsstunden; Urlaub und Krankheit werden mit dem Stundensatz fortgezahlt.`}</p>
+      <div class="grid g4">${TIME_FIELDS.map(([k, l, h]) => numf('t.' + k, l, p.input.time[k], { hint: h })).join('')}</div></fieldset>
+    <fieldset><legend>Weitere Lohnarten</legend>
+      <div class="tbl"><table><thead><tr><th>Lohnart</th><th>Bezeichnung</th><th class="n">Menge</th><th class="n">Satz (€)</th><th class="n">Betrag (€)</th><th></th></tr></thead><tbody>
+      ${items.map((it, i) => `<tr><td style="min-width:200px"><select name="i.${i}.code" aria-label="Lohnart">${types.map(w => `<option value="${w.code}" ${w.code === it.code ? 'selected' : ''}>${w.code} ${esc(w.name)}</option>`).join('')}</select></td>
+        <td style="min-width:160px"><input name="i.${i}.name" value="${esc(it.name)}" aria-label="Bezeichnung"></td><td><input name="i.${i}.quantity" value="${deNum(it.quantity)}" inputmode="decimal" aria-label="Menge" style="text-align:right"></td>
+        <td><input name="i.${i}.rate" value="${deNum(it.rate)}" inputmode="decimal" aria-label="Satz" style="text-align:right"></td><td><input name="i.${i}.amount" value="${deNum(it.amount)}" inputmode="decimal" aria-label="Betrag" style="text-align:right"></td>
+        <td><button type="button" class="btn sm dan" data-act="itemDel" data-i="${i}" aria-label="Zeile entfernen">Entfernen</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Keine – z. B. Prämie, Weihnachtsgeld, Fahrtkostenzuschuss, Vorschuss.</td></tr>'}
+      </tbody></table></div>
+      <div class="row" style="margin-top:10px"><select id="newItem" aria-label="Lohnart hinzufügen" style="max-width:360px">${types.map(w => `<option value="${w.code}">${w.code} ${esc(w.name)}</option>`).join('')}</select><button type="button" class="btn sm" data-act="itemAdd">Hinzufügen</button>
+        <span class="muted" style="font-size:13px">Betrag leer lassen = Menge × Satz.</span></div>
+    </fieldset>
+    <div class="row"><button class="btn pri" type="submit">Berechnen</button>${r ? `<button class="btn" type="button" data-act="preview">Entwurf als PDF ansehen</button>` : ''}<span class="sp"></span><button class="btn dan" type="button" data-act="discard">Entwurf verwerfen</button></div>
+  </form>` : ''}
+  ${r ? resultBlock(p, r) : ''}
+  ${editable && r ? `<div class="card stack" style="margin-top:14px"><h2>Abschließen</h2>
+    ${stale ? '<div class="note warn">Stamm- oder Firmendaten wurden nach der Berechnung geändert – bitte neu berechnen.</div>' : ''}
+    ${blocking ? '<div class="note err">Blockierende Hinweise: Dieser Fall wird nicht unterstützt oder ist fehlerhaft und kann nicht abgeschlossen werden.</div>' : ''}
+    ${warnings ? `<label class="chk"><input type="checkbox" id="ack">Ich habe die ${warnings} Warnhinweis${warnings > 1 ? 'e' : ''} geprüft.</label>` : ''}
+    <p class="muted">Abgeschlossene Abrechnungen sind unveränderlich. Das PDF wird in <span class="mono">${esc(st.files.dirs.pdf)}</span> abgelegt; Änderungen danach nur als Korrektur (neue Version).</p>
+    <div class="row"><button class="btn acc" data-act="finalize" ${stale || blocking ? 'disabled' : ''}>Abrechnung abschließen</button></div></div>` : ''}
+  ${p.status !== 'ENTWURF' ? `<div class="card stack" style="margin-top:14px"><h2>Abgeschlossen am ${new Date(p.finalizedAt).toLocaleString('de-DE')}</h2>
+    <p class="muted mono">SHA-256 ${esc(p.pdfSha256 || '')}</p>
+    <div class="row"><button class="btn pri" data-act="openPdf">PDF öffnen</button><button class="btn" data-act="showPdf">Im Ordner zeigen</button></div>
+    ${p.status === 'ABGESCHLOSSEN' && !newer ? `<form data-form="correct" class="stack" novalidate style="margin-top:8px"><div class="note err errors" hidden></div>
+      ${later ? `<div class="note warn">Achtung: ${later} spätere Abrechnung${later > 1 ? 'en sind' : ' ist'} bereits abgeschlossen. Nach einer Korrektur ggf. auch diese korrigieren (Jahreswerte).</div>` : ''}
+      <div class="f"><label for="reason">Korrekturgrund *</label><input id="reason" name="reason" type="text" placeholder="z. B. Stunden nachträglich geändert"></div>
+      <div class="row"><button class="btn" type="submit">Korrektur anlegen (Version ${p.version + 1})</button></div></form>` : ''}
+  </div>` : ''}`;
+}
+
+function resultBlock(p, r) {
+  const flag = l => `${esc(l.taxFlag)} / ${esc(l.svFlag)}`;
+  return `<div class="card stack" style="margin-top:14px"><div class="row"><h2 style="margin:0">Ergebnis</h2><span class="sp"></span><span class="muted" style="font-size:13px">Berechnet ${p.calculatedAt ? new Date(p.calculatedAt).toLocaleString('de-DE') : ''} · ${r.tax.papName ? 'PAP ' + esc(r.tax.papName) : 'Pauschsteuer'} · BGRS ${esc(r.sv.contributionGroupKey)}</span></div>
+    <div class="sum"><div><span>Gesamtbrutto</span><b>${eur(r.totals.grossTotal)}</b></div><div><span>Steuern (LSt ${eur(r.tax.incomeTax + r.tax.incomeTaxOther)})</span><b>${eur(r.tax.total)}</b></div>
+      <div><span>Sozialversicherung AN</span><b>${eur(r.sv.employeeTotal)}</b></div><div class="pay"><span>Auszahlung</span><b>${eur(r.net.payout)}</b></div>
+      <div><span>Nettoentgelt</span><b>${eur(r.net.netEarnings)}</b></div><div><span>SV Arbeitgeber</span><b>${eur(r.sv.employerTotal)}</b></div>
+      <div><span>Umlagen / Pauschsteuer</span><b>${eur(r.employer.additionalCosts)}</b></div><div><span>Gesamtkosten Arbeitgeber</span><b>${eur(r.employer.totalCost)}</b></div></div>
+    <div class="tbl"><table><thead><tr><th>Lohnart</th><th>Bezeichnung</th><th class="n">Menge</th><th class="n">Satz</th><th class="n">Betrag</th><th>St / SV</th></tr></thead><tbody>
+      ${r.lines.map(l => `<tr><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td class="n">${l.quantity != null ? deNum(l.quantity) + (l.unit === 'STD' ? ' Std' : l.unit === 'TAG' ? ' Tg' : '') : ''}</td><td class="n">${l.rate != null ? eur(l.rate) : ''}${l.percent != null ? ' · ' + deNum(l.percent) + ' %' : ''}</td><td class="n">${eur(l.amount)}</td><td>${flag(l)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="grid g2"><div class="tbl"><table><tbody>
+      <tr><td>Lohnsteuer</td><td class="n">${eur(r.tax.incomeTax + r.tax.incomeTaxOther)}</td></tr><tr><td>Solidaritätszuschlag</td><td class="n">${eur(r.tax.solidarity + r.tax.solidarityOther)}</td></tr>
+      <tr><td>Kirchensteuer${r.tax.churchRate ? ' (' + deNum(r.tax.churchRate) + ' %)' : ''}</td><td class="n">${eur(r.tax.churchTax + r.tax.churchTaxOther)}</td></tr></tbody></table></div>
+      <div class="tbl"><table><thead><tr><th>Zweig</th><th class="n">Brutto</th><th class="n">AN</th><th class="n">AG</th></tr></thead><tbody>
+      ${[['KV', r.sv.kv], ['RV', r.sv.rv], ['AV', r.sv.av], ['PV', r.sv.pv]].map(([n, c]) => `<tr><td>${n}</td><td class="n">${eur(c.gross)}</td><td class="n">${eur(c.employee)}</td><td class="n">${eur(c.employer)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    ${r.issues.length ? `<div><h3>Hinweise</h3><ul class="issues">${r.issues.map(i => `<li class="${esc(i.level)}"><b>${i.level === 'BLOCKING' ? 'Blockierend' : i.level === 'WARNING' ? 'Warnung' : 'Info'}:</b> ${esc(i.message)}</li>`).join('')}</ul></div>` : ''}
+    ${r.explanation?.length ? `<details><summary style="cursor:pointer;font-weight:600">Rechenweg anzeigen</summary><ul style="margin:8px 0 0;padding-left:20px;font-size:14px">${r.explanation.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+  </div>`;
+}
+
+// --- Archiv
+VIEWS.arch = () => {
+  const y = st.ui.archYear || st.ui.year;
+  const years = [...new Set(S().payslips.map(p => p.year).concat([y]))].sort((a, b) => b - a);
+  const list = S().payslips.filter(p => p.year === y && p.status !== 'ENTWURF').sort((a, b) => b.month - a.month || a.employeeId.localeCompare(b.employeeId) || b.version - a.version);
+  const emp = id => S().employees.find(e => e.id === id);
+  return `<div class="head"><div><h1>Archiv ${y}</h1><p>Abgeschlossene Abrechnungen und ersetzte Versionen. Unveränderlich.</p></div>
+    <div class="f"><label for="archYear">Jahr</label><select id="archYear">${years.map(v => `<option ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+  ${list.length ? `<div class="tbl"><table><thead><tr><th>Monat</th><th>Mitarbeiter</th><th>Version</th><th>Status</th><th class="n">Brutto</th><th class="n">Auszahlung</th><th>Abgeschlossen</th><th></th></tr></thead><tbody>
+    ${list.map(p => { const e = emp(p.employeeId); return `<tr><td>${MONTHS[p.month-1]}</td><td>${e ? esc(empName(e)) : '–'}</td><td>${p.version}</td><td>${statusChip(p)}</td><td class="n">${eur(p.result.totals.grossTotal)}</td><td class="n">${eur(p.result.net.payout)}</td><td>${new Date(p.finalizedAt).toLocaleDateString('de-DE')}</td>
+      <td class="n"><button class="btn sm" data-act="archPdf" data-id="${esc(p.id)}">PDF</button> <button class="btn sm" data-act="slip" data-id="${esc(p.id)}">Details</button></td></tr>`; }).join('')}
+  </tbody></table></div>` : `<div class="card empty"><b>Noch nichts archiviert</b>Abgeschlossene Abrechnungen erscheinen hier.</div>`}`;
+};
+
+// --- Datensicherung
+VIEWS.sich = () => `<div class="head"><div><h1>Datensicherung</h1><p>Alle Daten liegen in einem Ordner auf diesem Rechner – nichts wird hochgeladen.</p></div></div>
+  <div class="grid g2">
+    <div class="card stack"><h2>Datenordner</h2><p class="mono">${esc(st.files.base)}</p>
+      <ul style="margin:0;padding-left:20px"><li><span class="mono">daten.json</span> – Stammdaten und Abrechnungen</li><li><span class="mono">Abrechnungen</span> – PDF-Lohnabrechnungen</li><li><span class="mono">Sicherungen</span> – tägliche und manuelle Sicherungen (30 Tage)</li></ul>
+      <div class="row"><button class="btn" data-act="openDir">Ordner öffnen</button><button class="btn pri" data-act="backupNow">Sicherung jetzt erstellen</button></div>
+      <p class="muted">Tipp: Den ganzen Ordner regelmäßig zusätzlich auf einen USB-Stick oder ein NAS kopieren. Laufwerksverschlüsselung (BitLocker) schützt die Daten bei Verlust des Laptops.</p></div>
+    <div class="card stack"><h2>Datensicherung einlesen</h2><p>Eine <span class="mono">daten.json</span> oder Sicherungsdatei von einem anderen Rechner übernehmen. Der aktuelle Stand wird vorher gesichert.</p>
+      <label class="btn" style="margin:0;width:max-content">Datei wählen …<input type="file" accept=".json,application/json" data-act="importFile" hidden></label></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Vorhandene Sicherungen</h2><div id="backups" class="muted">Wird geladen …</div></div>
+  ${st.ui.restore ? `<div class="note warn" style="margin-top:14px" id="restoreAsk"><b>Wiederherstellen von ${esc(st.ui.restore.label)}?</b> ${st.ui.restore.summary} Der aktuelle Stand wird vorher als Sicherung abgelegt.
+    <div class="row" style="margin-top:8px"><button class="btn acc" data-act="restoreYes">Ja, wiederherstellen</button><button class="btn" data-act="restoreNo">Abbrechen</button></div></div>` : ''}`;
+
+async function fillBackups() {
+  const el = document.getElementById('backups');
+  if (!el) return;
+  try {
+    const list = await st.files.listBackups();
+    el.className = '';
+    el.innerHTML = list.length ? `<div class="tbl"><table><thead><tr><th>Datei</th><th>Zeitpunkt</th><th class="n">Größe</th><th></th></tr></thead><tbody>${list.map(b => `<tr><td class="mono">${esc(b.name)}</td><td>${new Date(b.mtime).toLocaleString('de-DE')}</td><td class="n">${(b.size / 1024).toLocaleString('de-DE', { maximumFractionDigits: 0 })} KB</td><td class="n"><button class="btn sm" data-act="restoreAsk" data-name="${esc(b.name)}">Wiederherstellen</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Noch keine Sicherung. Die erste entsteht automatisch beim ersten Speichern eines neuen Tages.</p>';
+  } catch (e) { el.textContent = 'Sicherungen konnten nicht gelesen werden: ' + (e?.message || e); }
+}
+
+// ------------------------------------------------------------------ Speichern von Formularen
+function readEmployee(form, existing) {
+  const errs = [], g = n => fv(form, n), N = (n, l, o = {}) => parseNum(g(n), l, errs, { ...o, name: n });
+  const e = structuredClone(existing || newEmployee());
+  e.personnelNumber = g('personnelNumber'); e.salutation = g('salutation'); e.firstName = g('firstName'); e.lastName = g('lastName');
+  e.birthDate = g('birthDate'); e.street = g('street'); e.zip = g('zip'); e.city = g('city'); e.jobTitle = g('jobTitle'); e.department = g('department'); e.costCenter = g('costCenter');
+  e.entryDate = g('entryDate'); e.exitDate = g('exitDate') || null;
+  if (!e.personnelNumber) errs.push(['personnelNumber', 'Personalnummer fehlt.']);
+  else if (S().employees.some(x => x.id !== e.id && x.personnelNumber === e.personnelNumber)) errs.push(['personnelNumber', 'Personalnummer ist bereits vergeben.']);
+  if (!e.firstName) errs.push(['firstName', 'Vorname fehlt.']);
+  if (!e.lastName) errs.push(['lastName', 'Nachname fehlt.']);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.birthDate)) errs.push(['birthDate', 'Geburtsdatum fehlt.']);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.entryDate)) errs.push(['entryDate', 'Eintrittsdatum fehlt.']);
+  if (e.exitDate && e.exitDate < e.entryDate) errs.push(['exitDate', 'Austritt liegt vor dem Eintritt.']);
+  if (e.zip && !C.isValidGermanZip(e.zip)) errs.push(['zip', 'PLZ: 5 Ziffern.']);
+  const em = e.employment;
+  em.employmentType = g('employment.employmentType'); em.payType = g('employment.payType');
+  em.monthlySalary = N('employment.monthlySalary', 'Monatsgehalt', { min: 0, max: 1000000 }); em.hourlyWage = N('employment.hourlyWage', 'Stundenlohn', { min: 0, max: 1000 });
+  em.weeklyHours = N('employment.weeklyHours', 'Wochenstunden', { min: 0, max: 80 }); em.vacationDaysPerYear = N('employment.vacationDaysPerYear', 'Urlaubstage', { min: 0, max: 100 });
+  if (em.payType === 'SALARY' && !em.monthlySalary) errs.push(['employment.monthlySalary', 'Monatsgehalt fehlt (Vergütung: Monatsgehalt).']);
+  if (em.payType === 'HOURLY' && !em.hourlyWage) errs.push(['employment.hourlyWage', 'Stundenlohn fehlt (Vergütung: Stundenlohn).']);
+  const carry = N('carry', 'Resturlaub', { min: 0, max: 100 });
+  e.vacationCarryOver = { ...(e.vacationCarryOver || {}) };
+  if (carry === null) delete e.vacationCarryOver[String(st.ui.year)]; else e.vacationCarryOver[String(st.ui.year)] = carry;
+  const t = e.tax;
+  t.taxId = g('tax.taxId').replace(/\s/g, ''); t.taxClass = Number(g('tax.taxClass')); t.factor = N('tax.factor', 'Faktor', { min: 0.001, max: 0.999 });
+  t.childAllowances = N('tax.childAllowances', 'Kinderfreibeträge', { min: 0, max: 20 }) ?? 0; t.denomination = g('tax.denomination'); t.federalState = g('tax.federalState');
+  t.monthlyAllowance = N('tax.monthlyAllowance', 'Freibetrag', { min: 0 }) ?? 0; t.monthlyAddition = N('tax.monthlyAddition', 'Hinzurechnung', { min: 0 }) ?? 0;
+  t.minijobFlatTax = g('tax.minijobFlatTax'); t.shortTermFlatTax = g('tax.shortTermFlatTax');
+  if (t.taxId && !C.isValidTaxId(t.taxId)) errs.push(['tax.taxId', 'Steuer-ID ist ungültig (11 Ziffern, Prüfziffer).']);
+  if (t.factor !== null && t.taxClass !== 4) errs.push(['tax.factor', 'Der Faktor gilt nur in Steuerklasse 4.']);
+  if (t.minijobFlatTax && t.shortTermFlatTax) errs.push(['tax.shortTermFlatTax', 'Bitte nur eine Pauschsteuer wählen.']);
+  const s = e.sv;
+  s.svNumber = g('sv.svNumber').replace(/\s/g, '').toUpperCase(); s.insurerId = g('sv.insurerId') || null; s.personGroup = g('sv.personGroup');
+  s.kvKey = g('sv.kvKey'); s.rvKey = g('sv.rvKey'); s.avKey = g('sv.avKey'); s.pvKey = g('sv.pvKey');
+  s.numberOfChildren = N('sv.numberOfChildren', 'Kinder', { min: 0, max: 30, int: true }) ?? 0; s.childrenUnder25 = N('sv.childrenUnder25', 'Kinder unter 25', { min: 0, max: 30, int: true }) ?? 0;
+  s.midijob = g('sv.midijob'); s.multipleEmployment = g('sv.multipleEmployment');
+  s.privateKvPremium = N('sv.privateKvPremium', 'PKV-Beitrag', { min: 0 }); s.privatePvPremium = N('sv.privatePvPremium', 'PPV-Beitrag', { min: 0 }); s.privateBasisPremium = N('sv.privateBasisPremium', 'Basisbeitrag', { min: 0 });
+  if (s.svNumber && !C.isValidSvNumber(s.svNumber)) errs.push(['sv.svNumber', 'Versicherungsnummer ist ungültig (Prüfziffer).']);
+  if (s.childrenUnder25 > s.numberOfChildren) errs.push(['sv.childrenUnder25', 'Mehr Kinder unter 25 als Kinder insgesamt.']);
+  if (['1', '3'].includes(s.kvKey) && !s.insurerId) errs.push(['sv.insurerId', 'Bei gesetzlicher KV bitte die Krankenkasse wählen.']);
+  const b = e.bank;
+  b.accountHolder = g('bank.accountHolder'); b.iban = g('bank.iban').replace(/\s/g, '').toUpperCase(); b.bic = g('bank.bic').replace(/\s/g, '').toUpperCase(); b.bankName = g('bank.bankName');
+  if (b.iban && !C.isValidIban(b.iban)) errs.push(['bank.iban', 'IBAN ist ungültig (Prüfsumme).']);
+  if (b.bic && !C.isValidBic(b.bic)) errs.push(['bank.bic', 'BIC ist ungültig.']);
+  return { e, errs };
+}
+
+function readTime(form, errs) {
+  const time = {};
+  for (const [k, l] of TIME_FIELDS) time[k] = parseNum(fv(form, 't.' + k), l, errs, { name: 't.' + k, min: 0, max: k.endsWith('Percent') ? 300 : k.endsWith('Days') ? 31 : 744 }) ?? 0;
+  return time;
+}
+function readItems(form, p, errs) {
+  const cat = Object.fromEntries(C.DEFAULT_WAGE_TYPES.map(w => [w.code, w]));
+  return (p.input.manualItems || []).map((it, i) => {
+    const code = fv(form, `i.${i}.code`) || it.code, w = cat[code];
+    const q = parseNum(fv(form, `i.${i}.quantity`), `Zeile ${i+1} Menge`, errs, { name: `i.${i}.quantity` });
+    const rate = parseNum(fv(form, `i.${i}.rate`), `Zeile ${i+1} Satz`, errs, { name: `i.${i}.rate` });
+    const amount = parseNum(fv(form, `i.${i}.amount`), `Zeile ${i+1} Betrag`, errs, { name: `i.${i}.amount` });
+    if (amount === null && (q === null || rate === null)) errs.push([`i.${i}.amount`, `Zeile ${i+1}: Betrag oder Menge und Satz angeben.`]);
+    const name = fv(form, `i.${i}.name`) || w.name;
+    return { code, name: it.code !== code && it.name === cat[it.code]?.name ? w.name : name, category: w.category, unit: w.unit, quantity: q, rate, percent: null, amount, taxTreatment: w.taxTreatment, svTreatment: w.svTreatment, isAutomatic: false };
+  });
+}
+
+// ------------------------------------------------------------------ Aktionen
+async function openPdfFor(p) {
+  const e = S().employees.find(x => x.id === p.employeeId);
+  const path = st.files.join(st.files.dirs.pdf, String(p.year), pdfName(p, e));
+  if (!(await st.files.exists(path))) {
+    // Falls die Datei verschoben wurde: aus der Momentaufnahme neu erzeugen (identischer Inhalt)
+    const bytes = await C.renderPdf(S(), p, { draft: false, finalizedAt: p.finalizedAt });
+    await st.files.writePdf(st.files.join(st.files.dirs.pdf, String(p.year)), pdfName(p, e), bytes);
+    toast('PDF wurde aus der gespeicherten Abrechnung neu erzeugt.');
+  }
+  return path;
+}
+
+const ACTIONS = {
+  nav: el => go(el.dataset.v, { slip: null, maEdit: null, kkEdit: null, restore: null }),
+  openDir: () => guarded(() => st.files.open(st.files.base)),
+  kkEdit: el => go('kk', { kkEdit: el.dataset.id || null }),
+  kkDel: el => guarded(async () => { S().insurers = S().insurers.filter(i => i.id !== el.dataset.id); await save('Krankenkasse gelöscht.'); go('kk', { kkEdit: null }); }),
+  maEdit: el => go('ma', { maEdit: el.dataset.id || null }),
+  maArchive: el => guarded(async () => { const e = S().employees.find(x => x.id === el.dataset.id); e.archived = el.dataset.on === '1'; await save(e.archived ? 'Mitarbeiter archiviert.' : 'Mitarbeiter reaktiviert.'); go('ma', { maEdit: null }); }),
+  maDel: el => guarded(async () => {
+    if (st.ui.confirmDel !== el.dataset.id) { st.ui.confirmDel = el.dataset.id; el.textContent = 'Wirklich löschen? Erneut klicken'; return; }
+    S().employees = S().employees.filter(x => x.id !== el.dataset.id); st.ui.confirmDel = null; await save('Personalakte gelöscht.'); go('ma', { maEdit: null });
+  }),
+  abrFor: el => { const ex = latestSlip(el.dataset.id, st.ui.year, st.ui.month); ex ? go('abr', { slip: ex.id }) : ACTIONS.openSlip({ dataset: { emp: el.dataset.id } }); },
+  openSlip: el => guarded(async () => {
+    const { year: y, month: m } = st.ui, ex = latestSlip(el.dataset.emp, y, m);
+    if (ex) return go('abr', { slip: ex.id });
+    const p = { id: uid('abr'), employeeId: el.dataset.emp, year: y, month: m, version: 1, status: 'ENTWURF', input: { time: C.defaultTime(), manualItems: [] } };
+    S().payslips.push(p); await save(); go('abr', { slip: p.id });
+  }),
+  draftAll: () => guarded(async () => {
+    const { year: y, month: m } = st.ui; let n = 0, calc = 0;
+    for (const e of S().employees.filter(e => !e.archived && employedIn(e, y, m) && !latestSlip(e.id, y, m))) {
+      let p = { id: uid('abr'), employeeId: e.id, year: y, month: m, version: 1, status: 'ENTWURF', input: { time: C.defaultTime(), manualItems: [] } };
+      if (e.employment.payType === 'SALARY') { try { p = C.calculate(S(), p); calc++; } catch {} }
+      S().payslips.push(p); n++;
+    }
+    await save(`${n} Entwürfe angelegt, ${calc} Gehälter bereits berechnet. Stundenlöhner bitte mit Stunden erfassen.`); render();
+  }),
+  slip: el => go('abr', { slip: el.dataset.id }),
+  backAbr: () => go('abr', { slip: null }),
+  itemAdd: () => {
+    const p = S().payslips.find(x => x.id === st.ui.slip), form = document.querySelector('form[data-form=slip]');
+    const errs = []; p.input.time = readTime(form, errs); p.input.manualItems = readItems(form, p, errs);
+    const w = C.DEFAULT_WAGE_TYPES.find(x => x.code === document.getElementById('newItem').value);
+    p.input.manualItems.push({ code: w.code, name: w.name, category: w.category, unit: w.unit, quantity: null, rate: null, percent: null, amount: null, taxTreatment: w.taxTreatment, svTreatment: w.svTreatment, isAutomatic: false });
+    render();
+  },
+  itemDel: el => {
+    const p = S().payslips.find(x => x.id === st.ui.slip), form = document.querySelector('form[data-form=slip]');
+    const errs = []; p.input.time = readTime(form, errs); p.input.manualItems = readItems(form, p, errs);
+    p.input.manualItems.splice(Number(el.dataset.i), 1); render();
+  },
+  preview: () => guarded(async () => {
+    const p = S().payslips.find(x => x.id === st.ui.slip), e = S().employees.find(x => x.id === p.employeeId);
+    const bytes = await C.renderPdf(S(), p, { draft: true });
+    const path = await st.files.writePdf(st.files.dirs.preview, 'ENTWURF_' + pdfName(p, e), bytes);
+    await st.files.open(path);
+  }),
+  discard: el => guarded(async () => {
+    if (st.ui.confirmDiscard !== st.ui.slip) { st.ui.confirmDiscard = st.ui.slip; el.textContent = 'Wirklich verwerfen? Erneut klicken'; return; }
+    S().payslips = S().payslips.filter(x => x.id !== st.ui.slip); st.ui.confirmDiscard = null; await save('Entwurf verworfen.'); go('abr', { slip: null });
+  }),
+  finalize: () => guarded(async () => {
+    const p = S().payslips.find(x => x.id === st.ui.slip), e = S().employees.find(x => x.id === p.employeeId);
+    if (!p.result) throw new Error('Bitte zuerst berechnen.');
+    if (C.isStale(S(), p)) throw new Error('Stamm- oder Firmendaten wurden geändert. Bitte neu berechnen.');
+    if (C.hasBlockingIssues(p.result)) throw new Error('Blockierende Hinweise vorhanden.');
+    if (p.result.issues.some(i => i.level === 'WARNING') && !document.getElementById('ack')?.checked) throw new Error('Bitte bestätigen, dass die Warnhinweise geprüft wurden.');
+    const finalizedAt = new Date().toISOString();
+    const bytes = await C.renderPdf(S(), p, { draft: false, finalizedAt });
+    const path = await st.files.writePdf(st.files.join(st.files.dirs.pdf, String(p.year)), pdfName(p, e), bytes);
+    p.status = 'ABGESCHLOSSEN'; p.finalizedAt = finalizedAt; p.pdfFile = path; p.pdfSha256 = await C.sha256Hex(bytes);
+    if (p.supersedesId) { const old = S().payslips.find(x => x.id === p.supersedesId); if (old) old.status = 'KORRIGIERT'; }
+    await save('Abrechnung abgeschlossen, PDF abgelegt.'); render();
+    await st.files.open(path).catch(() => {});
+  }),
+  openPdf: () => guarded(async () => { const p = S().payslips.find(x => x.id === st.ui.slip); await st.files.open(await openPdfFor(p)); }),
+  showPdf: () => guarded(async () => { const p = S().payslips.find(x => x.id === st.ui.slip); await st.files.reveal(await openPdfFor(p)); }),
+  archPdf: el => guarded(async () => { const p = S().payslips.find(x => x.id === el.dataset.id); await st.files.open(await openPdfFor(p)); }),
+  logoDel: () => guarded(async () => { const c = S().company; if (c?.logoId) { delete S().logos[c.logoId]; c.logoId = null; } await save('Logo entfernt.'); render(); }),
+  backupNow: () => guarded(async () => { const n = await st.files.backupNow(); toast('Sicherung erstellt: ' + n, 'ok'); fillBackups(); }),
+  restoreAsk: el => guarded(async () => {
+    const data = await st.files.readBackup(el.dataset.name);
+    st.ui.restore = { name: el.dataset.name, data, label: el.dataset.name, summary: `Sie enthält ${data.employees.length} Mitarbeiter und ${data.payslips.length} Abrechnungen.` };
+    render(); document.getElementById('restoreAsk')?.scrollIntoView({ block: 'center' });
+  }),
+  restoreNo: () => { st.ui.restore = null; render(); },
+  restoreYes: () => guarded(async () => {
+    await st.files.safetyCopy(); st.store = st.ui.restore.data; st.ui.restore = null;
+    await save('Daten wiederhergestellt.'); render();
+  }),
+};
+
+// ------------------------------------------------------------------ Formular-Speicherung
+const FORMS = {
+  firma: form => guarded(async () => {
+    const errs = [], g = n => fv(form, n);
+    const c = { ...(S().company || {}), name: g('name'), legalForm: g('legalForm'), managingDirector: g('managingDirector'), federalState: g('federalState'), street: g('street'), zip: g('zip'), city: g('city'),
+      phone: g('phone'), email: g('email'), betriebsnummer: g('betriebsnummer'), taxNumber: g('taxNumber'), taxOffice: g('taxOffice'), u1Participation: g('u1Participation'),
+      iban: g('iban').replace(/\s/g, '').toUpperCase(), bic: g('bic').replace(/\s/g, '').toUpperCase(), bankName: g('bankName') };
+    if (!c.name) errs.push(['name', 'Firmenname fehlt.']);
+    if (c.zip && !C.isValidGermanZip(c.zip)) errs.push(['zip', 'PLZ: 5 Ziffern.']);
+    if (c.betriebsnummer && !C.isValidBetriebsnummer(c.betriebsnummer)) errs.push(['betriebsnummer', 'Betriebsnummer: 8 Ziffern.']);
+    if (c.iban && !C.isValidIban(c.iban)) errs.push(['iban', 'IBAN ist ungültig (Prüfsumme).']);
+    if (c.bic && !C.isValidBic(c.bic)) errs.push(['bic', 'BIC ist ungültig.']);
+    if (showErrors(form, errs)) return;
+    S().company = c; await save('Firmendaten gespeichert.'); render();
+  }),
+  kk: form => guarded(async () => {
+    const errs = [], g = n => fv(form, n);
+    const i = { id: form.dataset.id || uid('kk'), name: g('name'), betriebsnummer: g('betriebsnummer'),
+      additionalRate: parseNum(g('additionalRate'), 'Zusatzbeitrag', errs, { name: 'additionalRate', req: true, min: 0, max: 10 }),
+      u1Rate: parseNum(g('u1Rate'), 'U1', errs, { name: 'u1Rate', min: 0, max: 10 }) ?? 0, u2Rate: parseNum(g('u2Rate'), 'U2', errs, { name: 'u2Rate', min: 0, max: 10 }) ?? 0 };
+    if (!i.name) errs.push(['name', 'Name fehlt.']);
+    if (i.betriebsnummer && !C.isValidBetriebsnummer(i.betriebsnummer)) errs.push(['betriebsnummer', 'Betriebsnummer: 8 Ziffern.']);
+    if (showErrors(form, errs)) return;
+    const k = S().insurers.findIndex(x => x.id === i.id);
+    if (k >= 0) S().insurers[k] = i; else S().insurers.push(i);
+    await save('Krankenkasse gespeichert.'); go('kk', { kkEdit: null });
+  }),
+  ma: form => guarded(async () => {
+    const existing = form.dataset.id ? S().employees.find(x => x.id === form.dataset.id) : null;
+    const { e, errs } = readEmployee(form, existing);
+    if (showErrors(form, errs)) return;
+    if (!e.id) { e.id = uid('ma'); S().employees.push(e); } else S().employees[S().employees.findIndex(x => x.id === e.id)] = e;
+    await save(existing ? 'Personalakte gespeichert.' : 'Mitarbeiter angelegt.');
+    go('ma', { maEdit: e.id });
+  }),
+  slip: form => guarded(async () => {
+    const k = S().payslips.findIndex(x => x.id === st.ui.slip), p = S().payslips[k];
+    const errs = [];
+    const time = readTime(form, errs), items = readItems(form, p, errs);
+    if (showErrors(form, errs)) return;
+    p.input = { time, manualItems: items };
+    try { S().payslips[k] = C.calculate(S(), p); }
+    catch (err) { showErrors(form, [[null, err.message]]); return; }
+    await save(C.hasBlockingIssues(S().payslips[k].result) ? 'Berechnet – mit blockierenden Hinweisen.' : 'Berechnet.');
+    render(); document.querySelector('.sum')?.scrollIntoView({ block: 'center' });
+  }),
+  correct: form => guarded(async () => {
+    const reason = fv(form, 'reason');
+    if (showErrors(form, reason.length < 5 ? [['reason', 'Bitte einen Korrekturgrund angeben (mindestens 5 Zeichen).']] : [])) return;
+    const p = S().payslips.find(x => x.id === st.ui.slip);
+    const c = { id: uid('abr'), employeeId: p.employeeId, year: p.year, month: p.month, version: p.version + 1, status: 'ENTWURF', supersedesId: p.id, correctionReason: reason.slice(0, 500), input: structuredClone(p.input) };
+    S().payslips.push(c); await save(`Korrektur Version ${c.version} angelegt.`); go('abr', { slip: c.id });
+  }),
+};
+
+// ------------------------------------------------------------------ Ereignisse
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]');
+  if (!el || el.tagName === 'INPUT' || !ACTIONS[el.dataset.act]) return;
+  ev.preventDefault();
+  ACTIONS[el.dataset.act](el);
+});
+document.addEventListener('submit', ev => {
+  const form = ev.target.closest('form[data-form]');
+  if (!form) return;
+  ev.preventDefault();
+  FORMS[form.dataset.form]?.(form);
+});
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.id === 'pMonth' || t.id === 'pYear') { st.ui.month = Number(document.getElementById('pMonth').value); st.ui.year = Number(document.getElementById('pYear').value); render(); }
+  else if (t.id === 'archYear') { st.ui.archYear = Number(t.value); render(); }
+  else if (t.id === 'maArch') { st.ui.maArch = t.checked; render(); }
+  else if (t.name === 'employment.employmentType') {
+    const d = C.defaultsForEmploymentType(t.value), f = t.form;
+    for (const k of ['kvKey', 'rvKey', 'avKey', 'pvKey', 'personGroup']) f.elements['sv.' + k].value = d[k];
+    f.elements['sv.midijob'].checked = d.midijob;
+    f.elements['tax.minijobFlatTax'].checked = t.value === 'MINIJOB';
+    f.elements['tax.shortTermFlatTax'].checked = t.value === 'KURZFRISTIG';
+    if (t.value === 'MINIJOB' || t.value === 'KURZFRISTIG' || t.value === 'AUSHILFE') f.elements['employment.payType'].value = 'HOURLY';
+  }
+  else if (t.dataset.act === 'logo') guarded(async () => {
+    const file = t.files?.[0]; if (!file) return;
+    if (!/^image\/(png|jpeg)$/.test(file.type)) throw new Error('Bitte ein PNG- oder JPEG-Bild wählen.');
+    if (file.size > 1024 * 1024) throw new Error('Das Logo ist größer als 1 MB.');
+    const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Datei konnte nicht gelesen werden.')); r.readAsDataURL(file); });
+    if (!S().company) throw new Error('Bitte zuerst die Firmendaten speichern.');
+    const old = S().company.logoId; const id = uid('logo');
+    S().logos[id] = url; S().company.logoId = id;
+    // Alte Logos bleiben erhalten, solange abgeschlossene Abrechnungen darauf verweisen
+    if (old && !S().payslips.some(p => p.company?.logoDocumentId === old)) delete S().logos[old];
+    await save('Logo gespeichert.'); render();
+  });
+  else if (t.dataset.act === 'importFile') guarded(async () => {
+    const file = t.files?.[0]; if (!file) return;
+    const data = C.parseStore(JSON.parse(await file.text()));
+    st.ui.restore = { name: null, data, label: file.name, summary: `Sie enthält ${data.employees.length} Mitarbeiter und ${data.payslips.length} Abrechnungen. Alle Daten dieser App werden ersetzt.` };
+    render();
+  });
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'maQ') {
+    st.ui.maQ = ev.target.value; const pos = ev.target.selectionStart; render();
+    const q = document.getElementById('maQ'); q.focus(); q.setSelectionRange(pos, pos);
+  }
+});
+
+// ------------------------------------------------------------------ Start, Installation, Freigabe
+function gate(title, body, actions = '') {
+  root.innerHTML = `<div class="gate"><div class="l"><img src="logo-white.svg" alt="Sectron Solutions"><h1>Lohnabrechnung</h1>
+    <p>Brutto-Netto-Abrechnung mit amtlicher Lohnsteuer, Sozialversicherung und PDF-Lohnabrechnung – als eigenes Programm auf deinem Rechner.</p>
+    <ul><li>Daten bleiben ausschließlich auf diesem Rechner</li><li>Gleiche Berechnung wie die Server-Version</li><li>Tägliche automatische Sicherung</li></ul></div>
+    <div class="r"><div class="card stack"><h2>${title}</h2>${body}${actions ? `<div class="row">${actions}</div>` : ''}</div></div></div>`;
+}
+
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0e1b2a'; g.beginPath(); g.roundRect(0, 0, 256, 256, 56); g.fill();
+  g.fillStyle = '#e39b2e'; g.fillRect(58, 176, 140, 14);
+  g.fillStyle = '#ffffff'; g.font = 'bold 132px Segoe UI, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('€', 128, 160);
+  return c.toDataURL('image/png');
+}
+
+async function boot() {
+  const desktop = window.claude?.use ? await window.claude.use('desktop').catch(() => null) : null;
+  st.desktop = desktop;
+  if (!desktop?.fs) {
+    const state = desktop?.install ? await desktop.install.state().catch(() => 'unavailable') : 'unavailable';
+    if (state === 'available') {
+      gate('Als App installieren', '<p>Die Lohnabrechnung läuft als eigene App mit Symbol im Startmenü. Die Daten werden in einem Ordner auf diesem Rechner gespeichert.</p><ol><li>Auf „Als App installieren“ klicken und bestätigen.</li><li>Die App öffnet sich in einem eigenen Fenster.</li><li>Einmalig den Zugriff auf den Datenordner erlauben.</li></ol>', '<button class="btn acc" id="inst">Als App installieren</button>');
+      document.getElementById('inst').onclick = async () => { const r = await desktop.install.request().catch(() => 'failed'); if (r === 'installed') gate('Wird installiert', '<p>Die App wird installiert und öffnet sich gleich in einem eigenen Fenster. Du findest sie danach im Startmenü unter „Sectron Lohn“.</p>'); else if (r === 'failed' || r === 'unavailable') gate('Installation nicht möglich', '<p>Die Installation ist fehlgeschlagen. Bitte die Claude-Desktop-App aktualisieren und erneut versuchen.</p>'); };
+    } else if (state === 'installed') {
+      gate('Bereits installiert', '<p>Die App ist auf diesem Rechner installiert. Öffne sie über das Startmenü („Sectron Lohn“) oder hier:</p>', desktop.install.open ? '<button class="btn acc" id="openApp">App öffnen</button>' : '');
+      const b = document.getElementById('openApp'); if (b) b.onclick = () => desktop.install.open().catch(() => {});
+    } else {
+      gate('Nur als Desktop-App nutzbar', '<p>Damit Gehälter, Steuer-IDs und IBANs nur auf deinem Rechner liegen, läuft diese Lohnabrechnung ausschließlich als installierte App.</p><ol><li>Die <b>Claude-Desktop-App</b> für Windows oder Mac öffnen (claude.ai/download).</li><li>Dieses Artefakt dort öffnen.</li><li>„Als App installieren“ wählen.</li></ol><p class="muted">Im Browser und auf dem Handy ist keine Nutzung möglich.</p>');
+    }
+    return;
+  }
+  desktop.app?.dock?.setIcon(drawIcon()).catch(() => {});
+  desktop.window?.setOptions({ width: 1320, height: 880, minWidth: 900, minHeight: 620 }).catch(() => {});
+  await ensureAccess();
+}
+
+async function ensureAccess() {
+  const d = st.desktop;
+  const state = await d.permissions.state('full-access').catch(() => 'unavailable');
+  if (state === 'granted') return start();
+  if (state === 'prompt') {
+    gate('Zugriff auf den Datenordner', '<p>Die App speichert Stammdaten, Abrechnungen und PDFs im Ordner <b>Lohnabrechnung-Daten</b> in deinem Benutzerordner. Dafür fragt Claude einmalig nach „Vollzugriff“.</p><p class="muted">Die App liest und schreibt nur in diesem Ordner und öffnet fertige PDFs mit deinem PDF-Programm. Sie führt keine Programme aus.</p>', '<button class="btn acc" id="allow">Zugriff erlauben</button>');
+    document.getElementById('allow').onclick = async () => { await d.permissions.request(['full-access']).catch(() => null); ensureAccess(); };
+  } else if (state === 'denied') {
+    gate('Zugriff abgelehnt', '<p>Ohne Zugriff auf den Datenordner kann die App nichts speichern. Du kannst die Freigabe in den Berechtigungen der App ändern.</p>', '<button class="btn acc" id="manage">Berechtigungen öffnen</button><button class="btn" id="again">Erneut prüfen</button>');
+    document.getElementById('manage').onclick = () => d.permissions.manage().then(ensureAccess).catch(() => {});
+    document.getElementById('again').onclick = ensureAccess;
+  } else {
+    gate('Zugriff derzeit nicht verfügbar', '<p>Die Claude-Desktop-App kann den Dateizugriff gerade nicht freigeben – z. B. während sie sich anmeldet, wenn eine andere Organisation ausgewählt ist oder wenn deine Organisation Vollzugriff nicht erlaubt.</p>', '<button class="btn acc" id="again">Erneut prüfen</button>');
+    document.getElementById('again').onclick = ensureAccess;
+  }
+}
+
+async function start() {
+  try {
+    const d = st.desktop;
+    const [home, platform] = await Promise.all([d.os.homedir(), d.os.platform()]);
+    st.files = makeFiles(d, home, platform);
+    await st.files.init();
+    st.store = await st.files.load();
+    if (!st.store.company) st.view = 'firma';
+    render();
+  } catch (e) {
+    console.error(e);
+    gate('Daten konnten nicht geladen werden', `<p>${esc(e?.message || e)}</p><p class="muted">Die Datei <span class="mono">daten.json</span> im Ordner Lohnabrechnung-Daten ist eventuell beschädigt. Unter „Sicherungen“ liegen frühere Stände.</p>`, '<button class="btn acc" id="again">Erneut versuchen</button>');
+    document.getElementById('again').onclick = start;
+  }
+}
+
+boot();
+}
+</script>
