@@ -85,6 +85,38 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .empty{text-align:center;padding:36px 16px;color:var(--soft)}
 .empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+/* Vorlagen-Editor */
+.tplgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,500px);gap:18px;align-items:start}
+.tplprev{position:sticky;top:16px}
+.paper{background:#fff;color:#4a5562;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.12);aspect-ratio:595/842;overflow:hidden;display:grid;place-items:center;text-align:center;padding:0}
+.paper canvas{width:100%;height:auto;display:block}
+.paper p{padding:16px;margin:0}
+.colorf{display:flex;gap:8px;align-items:center}
+.colorf input[type=color]{width:46px;height:40px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer;flex:none}
+details.grp{border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+details.grp+details.grp{margin-top:8px}
+details.grp>summary{cursor:pointer;padding:11px 14px;font-weight:600;min-height:44px}
+details.grp>div{padding:0 14px 14px}
+@media(max-width:1150px){.tplgrid{grid-template-columns:minmax(0,1fr)}.tplprev{position:static;max-width:560px;width:100%}}
+/* CSV-Import */
+.imp td{vertical-align:top}
+.imp ul{margin:4px 0 0;padding-left:18px;font-size:13px}
+.imp ul.err{color:var(--err)}.imp ul.warn{color:var(--warn)}.imp ul.chg{color:var(--soft)}
+.imp input[type=checkbox]{width:18px;height:18px}
+@media(max-width:700px){
+  .imp thead{display:none}
+  .imp table,.imp tbody{display:block}
+  .imp tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .imp tr:last-child{border-bottom:0}
+  .imp td{display:block;border:0;padding:0}
+  .imp td:nth-child(1){grid-row:1/span 2;padding-top:2px}
+  .imp td:nth-child(2){grid-column:2;font-size:12.5px;color:var(--soft)}
+  .imp td:nth-child(2)::before{content:"Zeile "}
+  .imp td:nth-child(3){grid-column:2/span 2;grid-row:2}
+  .imp td:nth-child(4){grid-column:3;grid-row:1}
+  .imp td:nth-child(5){grid-column:1/-1}
+  .imp td:nth-child(5):empty{display:none}
+}
 /* Installations-/Freigabebildschirm */
 .gate{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .gate .l{background:var(--navy);color:#fff;padding:clamp(28px,5vw,64px) max(5vw,16px);display:flex;flex-direction:column;justify-content:center;gap:18px;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,5vw,64px))}
@@ -119,7 +151,7 @@ const ICON = {
   start:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>', abr:'<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8"/>',
   ma:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.5 3.5 5.4"/>',
   kk:'<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6zM12 8v8M8 12h8"/>', firma:'<path d="M3 21V8l6-3v16M9 21V3l12 4v14M13 9h4M13 13h4M13 17h4"/>',
-  arch:'<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>', sich:'<path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2M21 3v6h-6"/>'
+  arch:'<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>', tpl:'<path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h3"/><circle cx="16.5" cy="16.5" r="2.5"/>', sich:'<path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2M21 3v6h-6"/>'
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
@@ -134,7 +166,7 @@ function makeFiles(desktop, home, platform) {
   const join = (...p) => p.join(sep);
   const base = join(home, 'Lohnabrechnung-Daten');
   const dataFile = join(base, 'daten.json');
-  const dirs = { base, pdf: join(base, 'Abrechnungen'), backup: join(base, 'Sicherungen'), preview: join(base, 'Vorschau') };
+  const dirs = { base, pdf: join(base, 'Abrechnungen'), backup: join(base, 'Sicherungen'), preview: join(base, 'Vorschau'), exchange: join(base, 'Austausch') };
   const fs = desktop.fs;
   let mtime = 0;
   const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
@@ -175,20 +207,30 @@ function makeFiles(desktop, home, platform) {
       return out.sort((a, b) => b.mtime - a.mtime);
     },
     async prune(keep = 30) {
-      const list = (await this.listBackups()).filter(b => !b.name.includes('manuell') && !b.name.includes('vor-wiederherstellung'));
+      const list = (await this.listBackups()).filter(b => !/manuell|vor-wiederherstellung|vor-import/.test(b.name));
       for (const b of list.slice(keep)) await fs.rm(join(dirs.backup, b.name));
     },
     async readBackup(name) { return C.parseStore(JSON.parse(await fs.readFile(join(dirs.backup, name), 'utf8'))); },
-    async safetyCopy() {
+    async safetyCopy(reason = 'vor-wiederherstellung') {
       if (!(await fs.exists(dataFile))) return;
       const d = new Date(), p = n => String(n).padStart(2, '0');
-      await fs.copyFile(dataFile, join(dirs.backup, `daten-${stamp()}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-vor-wiederherstellung.json`));
+      await fs.copyFile(dataFile, join(dirs.backup, `daten-${stamp()}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${reason}.json`));
     },
+    async writeText(dir, name, text) { await fs.mkdir(dir, { recursive: true }); const path = join(dir, name); await fs.writeFile(path, text, 'utf8'); return path; },
     async writePdf(dir, name, bytes) { await fs.mkdir(dir, { recursive: true }); const path = join(dir, name); await fs.writeFile(path, bytes); return path; },
     exists: p => fs.exists(p),
     open: p => desktop.shell.openPath(p),
     reveal: p => desktop.shell.showItemInFolder(p),
   };
+}
+
+/** freier Dateiname im Ordner (vorhandene Dateien werden nie überschrieben) */
+async function freeName(dir, base, ext) {
+  for (let i = 1; i < 1000; i++) {
+    const name = i === 1 ? `${base}.${ext}` : `${base} (${i}).${ext}`;
+    if (!(await st.files.exists(st.files.join(dir, name)))) return name;
+  }
+  throw new Error('Kein freier Dateiname gefunden – bitte den Ordner aufräumen.');
 }
 
 async function save(msg) {
@@ -245,6 +287,7 @@ async function guarded(fn) {
 // ------------------------------------------------------------------ Daten-Abfragen
 const S = () => st.store;
 const empName = e => `${e.lastName}, ${e.firstName}`;
+const emp = id => S().employees.find(e => e.id === id);
 const employedIn = (e, y, m) => { const s = `${y}-${String(m).padStart(2,'0')}-01`, end = `${y}-${String(m).padStart(2,'0')}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2,'0')}`; return e.entryDate <= end && (!e.exitDate || e.exitDate >= s); };
 const slipsOf = (empId, y, m) => S().payslips.filter(p => p.employeeId === empId && p.year === y && p.month === m).sort((a, b) => b.version - a.version);
 const latestSlip = (empId, y, m) => slipsOf(empId, y, m)[0] || null;
@@ -253,7 +296,7 @@ const statusChip = p => { if (!p) return '<span class="chip off">offen</span>'; 
 const pdfName = (p, e) => `${p.year}-${String(p.month).padStart(2,'0')}_${e.personnelNumber}_${(e.lastName || '').replace(/[^\wÄÖÜäöüß-]+/g, '')}_v${p.version}.pdf`;
 
 // ------------------------------------------------------------------ Gerüst
-const NAV = [['start','Übersicht'],['abr','Abrechnung'],['ma','Mitarbeiter'],['kk','Krankenkassen'],['firma','Firma'],['arch','Archiv'],['sich','Datensicherung']];
+const NAV = [['start','Übersicht'],['abr','Abrechnung'],['ma','Mitarbeiter'],['kk','Krankenkassen'],['firma','Firma'],['tpl','PDF-Vorlage'],['arch','Archiv'],['sich','Datensicherung']];
 function render() {
   const v = st.view;
   root.innerHTML = `<div class="shell">
@@ -264,6 +307,7 @@ function render() {
     <main id="main">${VIEWS[v]()}</main></div>`;
   renderToast();
   if (v === 'sich') fillBackups();
+  if (v === 'tpl') schedulePreview(0);
 }
 function go(view, ui = {}) { st.view = view; Object.assign(st.ui, ui); render(); window.scrollTo(0, 0); }
 
@@ -281,7 +325,7 @@ VIEWS.start = () => {
   const steps = [
     [!!s.company, 'Firmendaten erfassen', 'firma'],
     [s.insurers.length > 0, 'Krankenkassen mit Zusatzbeitrag und Umlagesätzen anlegen', 'kk'],
-    [active.length > 0, 'Mitarbeiter anlegen', 'ma'],
+    [active.length > 0, 'Mitarbeiter anlegen – einzeln oder per CSV-Datei', 'ma'],
     [s.payslips.some(p => p.status === 'ABGESCHLOSSEN'), 'Erste Abrechnung berechnen und abschließen', 'abr'],
   ];
   return `<div class="head"><div><h1>${s.company ? esc(s.company.name) : 'Willkommen'}</h1><p>Abrechnungsmonat ${MONTHS[m-1]} ${y}</p></div>
@@ -323,7 +367,7 @@ VIEWS.firma = () => {
       ${logo ? `<img src="${esc(logo)}" alt="Firmenlogo" style="max-height:48px;max-width:220px;background:#fff;padding:4px;border-radius:6px">` : '<span class="muted">Kein Logo – die Abrechnung bleibt im neutralen Standardlayout.</span>'}
       <span class="sp"></span><label class="btn sm" style="margin:0">Logo wählen …<input type="file" accept="image/png,image/jpeg" data-act="logo" hidden></label>
       ${logo ? '<button type="button" class="btn sm dan" data-act="logoDel">Logo entfernen</button>' : ''}
-    </div><p class="muted" style="margin-top:8px">PNG oder JPEG, max. 1 MB. Gedruckt links oberhalb der Anschrift.</p></fieldset>
+    </div><p class="muted" style="margin-top:8px">PNG oder JPEG, max. 1 MB. Gedruckt oberhalb der Anschrift – Größe und Ausrichtung unter „PDF-Vorlage“.</p></fieldset>
     <div class="row"><button class="btn pri" type="submit">Firmendaten speichern</button></div>
   </form>`;
 };
@@ -345,12 +389,13 @@ VIEWS.kk = () => {
 
 // --- Mitarbeiter
 VIEWS.ma = () => {
+  if (st.ui.maImport) return importView();
   if (st.ui.maEdit) return employeeForm();
   const q = (st.ui.maQ || '').toLowerCase();
   const showArch = !!st.ui.maArch;
   const list = S().employees.filter(e => (showArch || !e.archived) && (!q || `${e.personnelNumber} ${e.firstName} ${e.lastName} ${e.department || ''}`.toLowerCase().includes(q)))
     .sort((a, b) => a.lastName.localeCompare(b.lastName, 'de') || a.firstName.localeCompare(b.firstName, 'de'));
-  return `<div class="head"><div><h1>Mitarbeiter</h1><p>${S().employees.filter(e => !e.archived).length} aktiv</p></div><button class="btn pri" data-act="maEdit" data-id="neu">Mitarbeiter anlegen</button></div>
+  return `<div class="head"><div><h1>Mitarbeiter</h1><p>${S().employees.filter(e => !e.archived).length} aktiv</p></div><div class="row"><button class="btn" data-act="impOpen">CSV importieren</button><button class="btn pri" data-act="maEdit" data-id="neu">Mitarbeiter anlegen</button></div></div>
   <div class="row" style="margin-bottom:12px"><div class="f" style="flex:1;max-width:360px"><input id="maQ" type="text" placeholder="Suchen: Name, Personalnummer, Abteilung" value="${esc(st.ui.maQ || '')}" aria-label="Mitarbeiter suchen"></div>
     <label class="chk"><input type="checkbox" id="maArch" ${showArch ? 'checked' : ''}>Archivierte anzeigen</label></div>
   ${list.length ? `<div class="tbl"><table><thead><tr><th>Pers.-Nr.</th><th>Name</th><th>Beschäftigung</th><th class="n">Vergütung</th><th>StKl.</th><th>Eintritt</th><th></th></tr></thead><tbody>
@@ -358,17 +403,13 @@ VIEWS.ma = () => {
       <td>${esc(C.EMPLOYMENT_TYPES[e.employment.employmentType] || e.employment.employmentType)}</td>
       <td class="n">${e.employment.payType === 'HOURLY' ? eur(e.employment.hourlyWage) + ' / Std' : eur(e.employment.monthlySalary)}</td>
       <td>${e.tax.minijobFlatTax || e.tax.shortTermFlatTax ? 'pauschal' : e.tax.taxClass}</td><td>${deDate(e.entryDate)}${e.exitDate ? ' – ' + deDate(e.exitDate) : ''}</td><td>${e.archived ? '<span class="chip off">archiviert</span>' : ''}</td></tr>`).join('')}
-  </tbody></table></div>` : `<div class="card empty"><b>${q ? 'Keine Treffer' : 'Noch keine Mitarbeiter'}</b>${q ? 'Suchbegriff ändern.' : 'Lege die erste Personalakte an.'}</div>`}`;
+  </tbody></table></div>` : `<div class="card empty"><b>${q ? 'Keine Treffer' : 'Noch keine Mitarbeiter'}</b>${q ? 'Suchbegriff ändern.' : 'Lege die erste Personalakte an oder übernimm mehrere Mitarbeiter auf einmal per „CSV importieren“.'}</div>`}`;
 };
 
 function newEmployee() {
-  const nums = S().employees.map(e => Number(e.personnelNumber)).filter(Number.isFinite);
-  const fs = S().company?.federalState || 'HE';
-  return { id: '', personnelNumber: String(nums.length ? Math.max(...nums) + 1 : 1001), salutation: '', firstName: '', lastName: '', birthDate: '', entryDate: '', exitDate: '', country: 'DE',
-    employment: { employmentType: 'VOLLZEIT', payType: 'SALARY', hourlyWage: null, monthlySalary: null, weeklyHours: 40, vacationDaysPerYear: 30 },
-    tax: { taxId: '', taxClass: 1, factor: null, childAllowances: 0, denomination: '--', federalState: fs, monthlyAllowance: 0, monthlyAddition: 0, minijobFlatTax: false, shortTermFlatTax: false },
-    sv: { svNumber: '', insurerId: S().insurers[0]?.id || '', kvKey: '1', rvKey: '1', avKey: '1', pvKey: '1', personGroup: '101', numberOfChildren: 0, childrenUnder25: 0, midijob: false, multipleEmployment: false, privateKvPremium: null, privatePvPremium: null, privateBasisPremium: null },
-    bank: { accountHolder: '', iban: '', bic: '', bankName: '' }, vacationCarryOver: {} };
+  const nums = S().employees.map(e => Number(e.personnelNumber)).filter(n => Number.isInteger(n) && n > 0);
+  const e = C.newEmployeeDefaults({ personnelNumber: String(nums.length ? Math.max(...nums) + 1 : 1001), federalState: S().company?.federalState || 'HE', insurerId: S().insurers[0]?.id || '' });
+  return { ...e, id: '', exitDate: '' };
 }
 
 function employeeForm() {
@@ -423,6 +464,199 @@ function employeeForm() {
 }
 
 // --- Abrechnung (Monatsliste und Assistent)
+// --- CSV-Import der Stammdaten
+function columnHelpTable() {
+  return `<div class="tbl"><table><thead><tr><th>Bereich</th><th>Spalte</th><th>Inhalt / erlaubte Werte</th><th>Auch erkannt als</th></tr></thead><tbody>
+    ${C.employeeCsvColumnHelp().map(c => `<tr><td>${esc(c.group)}</td><td><b>${esc(c.header)}${c.requiredForNew ? ' *' : ''}</b></td><td>${esc(c.help)}</td><td class="muted" style="font-size:13px">${esc(c.aliases.slice(0, 4).join(', '))}</td></tr>`).join('')}
+  </tbody></table></div><p class="muted" style="font-size:13px">* Pflicht für neue Mitarbeiter. Bei vorhandenen Personalakten genügen die Spalten, die sich ändern sollen.</p>`;
+}
+const IMPORT_ACTION = { new: ['neu', 'ok'], update: ['Änderung', ''], unchanged: ['unverändert', 'off'], error: ['Fehler', 'err'] };
+const importable = r => r.action === 'new' || r.action === 'update';
+function importSummary(r) {
+  const e = r.data; if (!e) return '';
+  const pay = e.employment.payType === 'HOURLY' ? eur(e.employment.hourlyWage) + ' / Std' : eur(e.employment.monthlySalary);
+  const kk = S().insurers.find(i => i.id === e.sv.insurerId)?.name || st.ui.imp.plan.newInsurers.find(i => i.id === e.sv.insurerId)?.name || '';
+  return [`Pers.-Nr. ${e.personnelNumber}`, C.EMPLOYMENT_TYPES[e.employment.employmentType] || e.employment.employmentType, pay,
+    e.tax.minijobFlatTax || e.tax.shortTermFlatTax ? 'pauschal' : 'StKl. ' + e.tax.taxClass, kk].filter(Boolean).join(' · ');
+}
+function importView() {
+  const imp = st.ui.imp, y = st.ui.year;
+  const head = `<div class="head"><div><h1>Mitarbeiter per CSV übernehmen</h1><p>Eine Datei für einen oder viele Mitarbeiter: Neue Personalakten werden angelegt, vorhandene aktualisiert.</p></div>
+    <div class="row"><button class="btn" data-act="impClose">Zurück zur Liste</button></div></div>
+    <input type="file" id="impFile" accept=".csv,.txt,text/csv" hidden>`;
+  if (!imp) return head + `<div class="grid g2">
+    <div class="card stack"><h2>1. Vorlage ausfüllen</h2>
+      <p>Die Vorlage enthält alle Spalten und zwei erfundene Beispielzeilen. Mit Excel öffnen, die Beispiele durch deine Mitarbeiter ersetzen (eine Zeile je Mitarbeiter) und als <b>CSV</b> speichern.</p>
+      <div class="row"><button class="btn pri" data-act="impTemplate">CSV-Vorlage öffnen</button><button class="btn" data-act="impExport" ${S().employees.some(e => !e.archived) ? '' : 'disabled'}>Vorhandene Mitarbeiter als CSV</button></div>
+      <p class="muted" style="font-size:13px;margin:0">Gespeichert im Ordner <span class="mono">${esc(st.files.dirs.exchange)}</span>. Der Export eignet sich, um viele Akten in Excel zu ändern und wieder einzulesen.</p></div>
+    <div class="card stack"><h2>2. Datei einlesen und prüfen</h2>
+      <p>Vor dem Speichern siehst du jede Zeile mit allen Änderungen und Prüfergebnissen. Übernommen wird erst nach deiner Bestätigung.</p>
+      <div class="row"><button class="btn acc" data-act="impPick">CSV-Datei wählen</button></div>
+      <ul class="muted" style="margin:0;padding-left:18px;font-size:14px;display:grid;gap:4px">
+        <li>Excel „CSV UTF-8“ oder „CSV (Trennzeichen-getrennt)“ – Semikolon, Komma und Tab werden erkannt.</li>
+        <li>Zuordnung zu vorhandenen Akten: Personalnummer, sonst Steuer-ID, SV-Nummer oder Name + Geburtsdatum.</li>
+        <li>Leere Zelle = Wert bleibt, wie er ist. Ohne Personalnummer wird die nächste freie vergeben.</li>
+        <li>Zahlen wie 3.500,00 oder 3500, Datum TT.MM.JJJJ. „Resturlaub Vorjahr“ gilt für ${y}.</li>
+      </ul></div></div>
+    <details class="grp" style="margin-top:14px"><summary>Alle Spalten und erlaubten Werte</summary><div>${columnHelpTable()}</div></details>`;
+
+  const p = imp.plan, n = p.rows.filter(r => importable(r) && imp.selected.includes(r.line)).length;
+  const enc = p.encoding === 'utf-8' ? 'UTF-8' : 'Windows-1252 (ANSI)', delim = { ';': 'Semikolon', ',': 'Komma', '\t': 'Tabulator' }[p.delimiter] || p.delimiter;
+  const usable = p.rows.filter(importable);
+  return head + `<div class="card stack">
+    <div class="row"><h2 style="margin:0">${esc(imp.fileName)}</h2><span class="muted" style="font-size:13px">${p.rows.length} Zeilen · ${enc} · ${delim}</span></div>
+    <div class="row"><span class="chip ok">${p.counts.new} neu</span><span class="chip">${p.counts.update} mit Änderungen</span><span class="chip off">${p.counts.unchanged} unverändert</span><span class="chip ${p.counts.error ? 'err' : 'off'}">${p.counts.error} mit Fehlern</span></div>
+    ${p.fileErrors.length ? `<div class="note err"><b>Die Datei kann so nicht übernommen werden:</b><ul style="margin:4px 0 0;padding-left:18px">${p.fileErrors.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
+    ${p.ignoredColumns.length ? `<div class="note warn">Nicht erkannte Spalten werden ignoriert: ${esc(p.ignoredColumns.join(', '))}</div>` : ''}
+    ${p.newInsurers.length ? `<div class="note">Neue Krankenkassen (werden mit angelegt, wenn eine gewählte Zeile sie nutzt): ${p.newInsurers.map(i => esc(`${i.name} – Zusatzbeitrag ${deNum(i.additionalRate)} %, U1 ${deNum(i.u1Rate)} %, U2 ${deNum(i.u2Rate)} %`)).join('; ')}</div>` : ''}
+    ${p.counts.error ? '<p class="muted" style="margin:0">Zeilen mit Fehlern werden nicht übernommen. Korrigiere sie in der Datei und lies sie erneut ein – bereits übernommene Zeilen erscheinen dann als „unverändert“.</p>' : ''}
+  </div>
+  ${p.rows.length ? `<div class="tbl imp" style="margin-top:14px"><table><thead><tr>
+      <th><input type="checkbox" id="impAll" aria-label="Alle übernehmbaren Zeilen wählen" ${usable.length && usable.every(r => imp.selected.includes(r.line)) ? 'checked' : ''} ${usable.length ? '' : 'disabled'}></th>
+      <th>Zeile</th><th>Mitarbeiter</th><th>Ergebnis</th><th>Details</th></tr></thead><tbody>
+    ${p.rows.map(r => { const [t, k] = IMPORT_ACTION[r.action]; return `<tr>
+      <td><input type="checkbox" class="impSel" data-line="${r.line}" aria-label="Zeile ${r.line} übernehmen" ${importable(r) ? (imp.selected.includes(r.line) ? 'checked' : '') : 'disabled'}></td>
+      <td>${r.line}</td><td><b>${esc(r.label)}</b>${r.data ? `<div class="muted" style="font-size:13px">${esc(importSummary(r))}</div>` : ''}</td>
+      <td><span class="chip ${k}">${t}</span></td>
+      <td>${r.errors.length ? `<ul class="err">${r.errors.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+        ${r.warnings.length ? `<ul class="warn">${r.warnings.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+        ${r.action === 'update' ? `<ul class="chg">${r.changes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+        ${r.action === 'new' && !r.warnings.length ? '<span class="muted" style="font-size:13px">Neue Personalakte</span>' : ''}
+        ${r.action === 'unchanged' ? '<span class="muted" style="font-size:13px">Stimmt mit der Personalakte überein</span>' : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>` : ''}
+  <div class="row" style="margin-top:14px"><button class="btn pri" id="impApply" data-act="impApply" ${n && !p.fileErrors.length ? '' : 'disabled'}>${n === 1 ? '1 Zeile übernehmen' : `${n} Zeilen übernehmen`}</button>
+    <button class="btn" data-act="impPick">Andere Datei wählen</button><button class="btn" data-act="impReset">Verwerfen</button></div>
+  <p class="muted" style="font-size:13px">Vor dem Übernehmen wird automatisch eine Sicherung angelegt (Datensicherung → „vor-import“).</p>`;
+}
+function updateImportButton() {
+  const imp = st.ui.imp, b = document.getElementById('impApply'); if (!imp || !b) return;
+  const n = imp.plan.rows.filter(r => importable(r) && imp.selected.includes(r.line)).length;
+  b.textContent = n === 1 ? '1 Zeile übernehmen' : `${n} Zeilen übernehmen`; b.disabled = !n || imp.plan.fileErrors.length > 0;
+  const all = document.getElementById('impAll'), usable = imp.plan.rows.filter(importable);
+  if (all) all.checked = usable.length > 0 && usable.every(r => imp.selected.includes(r.line));
+}
+
+// --- PDF-Vorlage (Texte und Gestaltung der Lohnabrechnung)
+const tplCurrent = () => st.ui.tplDraft ?? S().template ?? {};
+const tplNormal = t => JSON.stringify(C.validatePayslipTemplate(t || {}).template);
+const tplDirty = () => st.ui.tplDraft != null && tplNormal(st.ui.tplDraft) !== tplNormal(S().template);
+const colorf = (name, label, value) => `<div class="f"><label for="${name}">${esc(label)}</label><div class="colorf"><input type="color" id="${name}" name="${name}" value="${esc(value)}"><input type="text" data-color="${name}" value="${esc(value)}" maxlength="7" aria-label="${esc(label)} als Farbcode" spellcheck="false"></div></div>`;
+function readTemplate(form) {
+  const g = n => fv(form, n), texts = {};
+  for (const k of Object.keys(C.PAYSLIP_TEXTS)) texts[k] = String(form.elements['t.' + k]?.value ?? '').trim();
+  return {
+    texts, message: String(form.elements.message?.value ?? ''),
+    design: {
+      font: g('d.font'), textColor: g('d.textColor'), accentColor: g('d.accentColor'), lineColor: g('d.lineColor'), lineWidth: Number(g('d.lineWidth')),
+      headerFill: g('d.fillOn') ? g('d.headerFill') : '', logoShow: g('d.logoShow'), logoSize: g('d.logoSize'), logoAlign: g('d.logoAlign'),
+      showVacation: g('d.showVacation'), showBank: g('d.showBank'),
+    },
+  };
+}
+VIEWS.tpl = () => {
+  const t = tplCurrent(), r = C.resolvePayslipTemplate(t), d = r.design;
+  const groups = {};
+  for (const [k, def] of Object.entries(C.PAYSLIP_TEXTS)) (groups[def.group] ??= []).push([k, def]);
+  const textVal = k => { const v = t.texts?.[k]; return typeof v === 'string' && v.trim() ? v : C.PAYSLIP_TEXTS[k].default; };
+  const slips = S().payslips.filter(p => p.result && p.master).sort((a, b) => b.year - a.year || b.month - a.month || b.version - a.version).slice(0, 30);
+  const saved = S().template?.updatedAt ? `Zuletzt übernommen am ${new Date(S().template.updatedAt).toLocaleString('de-DE')}` : 'Aktuell gilt die Standardvorlage.';
+  const sample = st.ui.tplSample && slips.some(p => p.id === st.ui.tplSample) ? st.ui.tplSample : 'beispiel';
+  return `<div class="head"><div><h1>PDF-Vorlage</h1><p>Texte und Gestaltung der Lohnabrechnung anpassen. ${esc(saved)}</p></div>
+    <div class="row"><span class="chip warn" id="tplDirty" ${tplDirty() ? '' : 'hidden'}>Nicht übernommen</span></div></div>
+  <div class="tplgrid">
+  <form data-form="tpl" class="stack" novalidate>
+    <div class="note">Die übernommene Vorlage gilt für alle Entwürfe und neuen Abschlüsse. Bereits abgeschlossene Abrechnungen bleiben unverändert – ihre PDF behält die Vorlage, mit der sie abgeschlossen wurden.</div>
+    <div class="note err errors" hidden></div>
+    <fieldset><legend>Gestaltung</legend><div class="grid g2">
+      ${sel('d.font', 'Schrift', d.font, Object.fromEntries(Object.entries(C.PAYSLIP_FONTS).map(([k, v]) => [k, v.label])))}
+      ${sel('d.lineWidth', 'Linienstärke', String(d.lineWidth), Object.fromEntries(Object.entries(C.LINE_WIDTHS)))}
+      ${colorf('d.textColor', 'Schriftfarbe', d.textColor)}
+      ${colorf('d.accentColor', 'Akzentfarbe (Titel, Überschriften, Summen)', d.accentColor)}
+      ${colorf('d.lineColor', 'Linienfarbe', d.lineColor)}
+      ${colorf('d.headerFill', 'Farbe der Hinterlegung', d.headerFill || '#eef2f6')}
+      ${chk('d.fillOn', 'Tabellenköpfe farbig hinterlegen', !!d.headerFill)}
+      ${chk('d.logoShow', 'Firmenlogo drucken', d.logoShow)}
+      ${sel('d.logoSize', 'Logogröße', d.logoSize, Object.fromEntries(Object.entries(C.LOGO_SIZES).map(([k, v]) => [k, v.label])))}
+      ${sel('d.logoAlign', 'Logo-Ausrichtung', d.logoAlign, { left: 'links', center: 'mittig', right: 'rechts' })}
+      ${chk('d.showVacation', 'Urlaubsangaben zeigen', d.showVacation)}
+      ${chk('d.showBank', 'Bankverbindung zeigen', d.showBank)}
+    </div>${S().company?.logoId ? '' : '<p class="muted" style="font-size:13px;margin:10px 0 0">Noch kein Logo hinterlegt – unter „Firma“ hochladen.</p>'}</fieldset>
+    <fieldset><legend>Mitteilung an alle Mitarbeiter</legend>
+      <div class="f"><label for="message">Erscheint im Hinweisfeld oben rechts (höchstens 2 Zeilen, je 140 Zeichen)</label><textarea id="message" name="message" rows="2" maxlength="290" placeholder="z. B. Bitte Adressänderungen der Personalabteilung melden.">${esc(t.message || '')}</textarea></div></fieldset>
+    <fieldset><legend>Texte</legend><p class="muted" style="font-size:13px;margin:0 0 10px">Leeres Feld = Standardtext. Gesetzlich nötige Angaben (Beträge, Kennzeichen, Korrekturhinweise) bleiben immer enthalten.</p>
+      ${Object.entries(groups).map(([g, list], i) => `<details class="grp" ${i === 0 ? 'open' : ''}><summary>${esc(g)}</summary><div class="grid g2">
+        ${list.map(([k, def]) => field('t.' + k, def.label, textVal(k), { ph: def.default, span: def.default.length > 60 ? 2 : 0 })).join('')}</div></details>`).join('')}
+    </fieldset>
+    <div class="row"><button class="btn pri" type="submit">Als Vorlage übernehmen</button><button class="btn" type="button" data-act="tplDiscard">Änderungen verwerfen</button><span class="sp"></span><button class="btn dan" type="button" data-act="tplReset">Auf Standard zurücksetzen</button></div>
+  </form>
+  <aside class="tplprev stack" aria-label="Vorschau">
+    <div class="f"><label for="tplSample">Vorschau mit</label><select id="tplSample"><option value="beispiel">Beispiel-Mitarbeiterin (erfunden)</option>
+      ${slips.map(p => { const e = emp(p.employeeId); return `<option value="${esc(p.id)}" ${sample === p.id ? 'selected' : ''}>${MONTHS[p.month - 1]} ${p.year} · ${esc(e ? empName(e) : '–')}${p.version > 1 ? ' · V' + p.version : ''}${p.status === 'ENTWURF' ? ' (Entwurf)' : ''}</option>`; }).join('')}</select></div>
+    <label class="chk"><input type="checkbox" id="tplWm" ${st.ui.tplWm ? 'checked' : ''}>Mit Wasserzeichen „Entwurf“</label>
+    <div class="paper" id="tplPaper"><p>Vorschau wird erstellt …</p></div>
+    <div class="row"><button class="btn" data-act="tplOpen">Vorschau als PDF öffnen</button></div>
+    <p class="muted" style="font-size:13px;margin:0">Die Vorschau zeigt deine Änderungen sofort, auch bevor du sie übernimmst. Sie wird nirgends abgelegt.</p>
+  </aside></div>`;
+};
+let previewTimer = null, previewSeq = 0, pdfjsLib;
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/';
+function loadPdfJs() {
+  pdfjsLib ??= import(PDFJS + 'pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; return m; })
+    .catch(e => { console.warn('pdf.js nicht geladen', e); pdfjsLib = undefined; return null; });
+  return pdfjsLib;
+}
+function schedulePreview(delay = 350) { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, delay); }
+function templateErrors(errors) {
+  const box = document.querySelector('form[data-form=tpl] .errors'); if (!box) return;
+  box.hidden = !errors.length;
+  box.innerHTML = errors.length ? '<b>Bitte prüfen:</b><ul>' + errors.map(m => `<li>${esc(m)}</li>`).join('') + '</ul>' : '';
+}
+async function previewPdf() {
+  const form = document.querySelector('form[data-form=tpl]');
+  const { template, errors } = C.validatePayslipTemplate(form ? readTemplate(form) : tplCurrent());
+  templateErrors(errors);
+  const wm = !!document.getElementById('tplWm')?.checked;
+  const id = document.getElementById('tplSample')?.value || 'beispiel';
+  const p = id !== 'beispiel' && S().payslips.find(x => x.id === id);
+  if (p) {
+    const e = emp(p.employeeId), draft = wm || p.status === 'ENTWURF';
+    return { bytes: await C.renderPdf(S(), p, { draft, finalizedAt: draft ? null : p.finalizedAt, template }), name: 'Vorlage_' + pdfName(p, e) };
+  }
+  const s = C.samplePayslip(S(), st.ui.year, st.ui.month);
+  return { bytes: await C.renderPdf(s.store, s.payslip, { draft: wm, finalizedAt: wm ? null : new Date().toISOString(), template }), name: 'Vorlage_Beispiel.pdf' };
+}
+async function renderPreview() {
+  const paper = document.getElementById('tplPaper'); if (!paper) return;
+  const seq = ++previewSeq;
+  try {
+    const { bytes } = await previewPdf();
+    const lib = await loadPdfJs();
+    if (seq !== previewSeq) return;
+    if (!lib) { paper.innerHTML = '<p>Die Live-Vorschau braucht eine Internetverbindung. Mit „Vorschau als PDF öffnen“ siehst du die Vorlage trotzdem.</p>'; return; }
+    const doc = await lib.getDocument({ data: bytes, isEvalSupported: false }).promise;
+    try {
+      const page = await doc.getPage(1);
+      if (seq !== previewSeq) return;
+      const width = paper.clientWidth || 500, ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const vp = page.getViewport({ scale: (width / page.getViewport({ scale: 1 }).width) * ratio });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+      canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Vorschau der Lohnabrechnung mit der bearbeiteten Vorlage');
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      if (seq === previewSeq) paper.replaceChildren(canvas);
+    } finally { doc.destroy(); }
+  } catch (e) {
+    console.error(e);
+    if (seq === previewSeq) paper.innerHTML = `<p>Vorschau nicht möglich: ${esc(e?.message || e)}</p>`;
+  }
+}
+function templateChanged() {
+  const form = document.querySelector('form[data-form=tpl]'); if (!form) return;
+  st.ui.tplDraft = readTemplate(form);
+  const chip = document.getElementById('tplDirty'); if (chip) chip.hidden = !tplDirty();
+  schedulePreview();
+}
+
 function periodPicker() {
   const ys = []; for (let y = Math.min(...C.PARAM_YEARS); y <= Math.max(...C.PARAM_YEARS); y++) ys.push(y);
   if (!ys.includes(st.ui.year)) ys.push(st.ui.year);
@@ -567,44 +801,30 @@ function readEmployee(form, existing) {
   e.personnelNumber = g('personnelNumber'); e.salutation = g('salutation'); e.firstName = g('firstName'); e.lastName = g('lastName');
   e.birthDate = g('birthDate'); e.street = g('street'); e.zip = g('zip'); e.city = g('city'); e.jobTitle = g('jobTitle'); e.department = g('department'); e.costCenter = g('costCenter');
   e.entryDate = g('entryDate'); e.exitDate = g('exitDate') || null;
-  if (!e.personnelNumber) errs.push(['personnelNumber', 'Personalnummer fehlt.']);
-  else if (S().employees.some(x => x.id !== e.id && x.personnelNumber === e.personnelNumber)) errs.push(['personnelNumber', 'Personalnummer ist bereits vergeben.']);
-  if (!e.firstName) errs.push(['firstName', 'Vorname fehlt.']);
-  if (!e.lastName) errs.push(['lastName', 'Nachname fehlt.']);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.birthDate)) errs.push(['birthDate', 'Geburtsdatum fehlt.']);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.entryDate)) errs.push(['entryDate', 'Eintrittsdatum fehlt.']);
-  if (e.exitDate && e.exitDate < e.entryDate) errs.push(['exitDate', 'Austritt liegt vor dem Eintritt.']);
-  if (e.zip && !C.isValidGermanZip(e.zip)) errs.push(['zip', 'PLZ: 5 Ziffern.']);
   const em = e.employment;
   em.employmentType = g('employment.employmentType'); em.payType = g('employment.payType');
-  em.monthlySalary = N('employment.monthlySalary', 'Monatsgehalt', { min: 0, max: 1000000 }); em.hourlyWage = N('employment.hourlyWage', 'Stundenlohn', { min: 0, max: 1000 });
-  em.weeklyHours = N('employment.weeklyHours', 'Wochenstunden', { min: 0, max: 80 }); em.vacationDaysPerYear = N('employment.vacationDaysPerYear', 'Urlaubstage', { min: 0, max: 100 });
-  if (em.payType === 'SALARY' && !em.monthlySalary) errs.push(['employment.monthlySalary', 'Monatsgehalt fehlt (Vergütung: Monatsgehalt).']);
-  if (em.payType === 'HOURLY' && !em.hourlyWage) errs.push(['employment.hourlyWage', 'Stundenlohn fehlt (Vergütung: Stundenlohn).']);
-  const carry = N('carry', 'Resturlaub', { min: 0, max: 100 });
+  em.monthlySalary = N('employment.monthlySalary', 'Monatsgehalt'); em.hourlyWage = N('employment.hourlyWage', 'Stundenlohn');
+  em.weeklyHours = N('employment.weeklyHours', 'Wochenstunden'); em.vacationDaysPerYear = N('employment.vacationDaysPerYear', 'Urlaubstage');
+  const carry = N('carry', 'Resturlaub');
   e.vacationCarryOver = { ...(e.vacationCarryOver || {}) };
   if (carry === null) delete e.vacationCarryOver[String(st.ui.year)]; else e.vacationCarryOver[String(st.ui.year)] = carry;
   const t = e.tax;
-  t.taxId = g('tax.taxId').replace(/\s/g, ''); t.taxClass = Number(g('tax.taxClass')); t.factor = N('tax.factor', 'Faktor', { min: 0.001, max: 0.999 });
-  t.childAllowances = N('tax.childAllowances', 'Kinderfreibeträge', { min: 0, max: 20 }) ?? 0; t.denomination = g('tax.denomination'); t.federalState = g('tax.federalState');
-  t.monthlyAllowance = N('tax.monthlyAllowance', 'Freibetrag', { min: 0 }) ?? 0; t.monthlyAddition = N('tax.monthlyAddition', 'Hinzurechnung', { min: 0 }) ?? 0;
+  t.taxId = g('tax.taxId').replace(/\s/g, ''); t.taxClass = Number(g('tax.taxClass')); t.factor = N('tax.factor', 'Faktor');
+  t.childAllowances = N('tax.childAllowances', 'Kinderfreibeträge') ?? 0; t.denomination = g('tax.denomination'); t.federalState = g('tax.federalState');
+  t.monthlyAllowance = N('tax.monthlyAllowance', 'Freibetrag') ?? 0; t.monthlyAddition = N('tax.monthlyAddition', 'Hinzurechnung') ?? 0;
   t.minijobFlatTax = g('tax.minijobFlatTax'); t.shortTermFlatTax = g('tax.shortTermFlatTax');
-  if (t.taxId && !C.isValidTaxId(t.taxId)) errs.push(['tax.taxId', 'Steuer-ID ist ungültig (11 Ziffern, Prüfziffer).']);
-  if (t.factor !== null && t.taxClass !== 4) errs.push(['tax.factor', 'Der Faktor gilt nur in Steuerklasse 4.']);
-  if (t.minijobFlatTax && t.shortTermFlatTax) errs.push(['tax.shortTermFlatTax', 'Bitte nur eine Pauschsteuer wählen.']);
   const s = e.sv;
   s.svNumber = g('sv.svNumber').replace(/\s/g, '').toUpperCase(); s.insurerId = g('sv.insurerId') || null; s.personGroup = g('sv.personGroup');
   s.kvKey = g('sv.kvKey'); s.rvKey = g('sv.rvKey'); s.avKey = g('sv.avKey'); s.pvKey = g('sv.pvKey');
-  s.numberOfChildren = N('sv.numberOfChildren', 'Kinder', { min: 0, max: 30, int: true }) ?? 0; s.childrenUnder25 = N('sv.childrenUnder25', 'Kinder unter 25', { min: 0, max: 30, int: true }) ?? 0;
+  s.numberOfChildren = N('sv.numberOfChildren', 'Kinder') ?? 0; s.childrenUnder25 = N('sv.childrenUnder25', 'Kinder unter 25') ?? 0;
   s.midijob = g('sv.midijob'); s.multipleEmployment = g('sv.multipleEmployment');
-  s.privateKvPremium = N('sv.privateKvPremium', 'PKV-Beitrag', { min: 0 }); s.privatePvPremium = N('sv.privatePvPremium', 'PPV-Beitrag', { min: 0 }); s.privateBasisPremium = N('sv.privateBasisPremium', 'Basisbeitrag', { min: 0 });
-  if (s.svNumber && !C.isValidSvNumber(s.svNumber)) errs.push(['sv.svNumber', 'Versicherungsnummer ist ungültig (Prüfziffer).']);
-  if (s.childrenUnder25 > s.numberOfChildren) errs.push(['sv.childrenUnder25', 'Mehr Kinder unter 25 als Kinder insgesamt.']);
-  if (['1', '3'].includes(s.kvKey) && !s.insurerId) errs.push(['sv.insurerId', 'Bei gesetzlicher KV bitte die Krankenkasse wählen.']);
+  s.privateKvPremium = N('sv.privateKvPremium', 'PKV-Beitrag'); s.privatePvPremium = N('sv.privatePvPremium', 'PPV-Beitrag'); s.privateBasisPremium = N('sv.privateBasisPremium', 'Basisbeitrag');
   const b = e.bank;
   b.accountHolder = g('bank.accountHolder'); b.iban = g('bank.iban').replace(/\s/g, '').toUpperCase(); b.bic = g('bank.bic').replace(/\s/g, '').toUpperCase(); b.bankName = g('bank.bankName');
-  if (b.iban && !C.isValidIban(b.iban)) errs.push(['bank.iban', 'IBAN ist ungültig (Prüfsumme).']);
-  if (b.bic && !C.isValidBic(b.bic)) errs.push(['bank.bic', 'BIC ist ungültig.']);
+  // dieselbe Prüfung wie beim CSV-Import (Pflichtfelder, Wertebereiche, Prüfziffern, Dubletten)
+  for (const fe of C.validateEmployeeMasterData(e, S().employees.filter(x => x.id !== e.id))) {
+    if (!errs.some(x => x[0] === fe.field)) errs.push([fe.field, fe.message]);
+  }
   return { e, errs };
 }
 
@@ -640,7 +860,7 @@ async function openPdfFor(p) {
 }
 
 const ACTIONS = {
-  nav: el => go(el.dataset.v, { slip: null, maEdit: null, kkEdit: null, restore: null }),
+  nav: el => go(el.dataset.v, { slip: null, maEdit: null, kkEdit: null, restore: null, maImport: false, imp: null }),
   openDir: () => guarded(() => st.files.open(st.files.base)),
   kkEdit: el => go('kk', { kkEdit: el.dataset.id || null }),
   kkDel: el => guarded(async () => { S().insurers = S().insurers.filter(i => i.id !== el.dataset.id); await save('Krankenkasse gelöscht.'); go('kk', { kkEdit: null }); }),
@@ -697,6 +917,8 @@ const ACTIONS = {
     if (C.hasBlockingIssues(p.result)) throw new Error('Blockierende Hinweise vorhanden.');
     if (p.result.issues.some(i => i.level === 'WARNING') && !document.getElementById('ack')?.checked) throw new Error('Bitte bestätigen, dass die Warnhinweise geprüft wurden.');
     const finalizedAt = new Date().toISOString();
+    // aktuelle Vorlage einfrieren: die PDF bleibt reproduzierbar, auch wenn die Vorlage später geändert wird
+    p.template = S().template ? structuredClone(S().template) : null;
     const bytes = await C.renderPdf(S(), p, { draft: false, finalizedAt });
     const path = await st.files.writePdf(st.files.join(st.files.dirs.pdf, String(p.year)), pdfName(p, e), bytes);
     p.status = 'ABGESCHLOSSEN'; p.finalizedAt = finalizedAt; p.pdfFile = path; p.pdfSha256 = await C.sha256Hex(bytes);
@@ -709,6 +931,40 @@ const ACTIONS = {
   archPdf: el => guarded(async () => { const p = S().payslips.find(x => x.id === el.dataset.id); await st.files.open(await openPdfFor(p)); }),
   logoDel: () => guarded(async () => { const c = S().company; if (c?.logoId) { delete S().logos[c.logoId]; c.logoId = null; } await save('Logo entfernt.'); render(); }),
   backupNow: () => guarded(async () => { const n = await st.files.backupNow(); toast('Sicherung erstellt: ' + n, 'ok'); fillBackups(); }),
+  // CSV-Import
+  impOpen: () => go('ma', { maImport: true, maEdit: null, imp: null }),
+  impClose: () => go('ma', { maImport: false, imp: null }),
+  impReset: () => { st.ui.imp = null; render(); },
+  impPick: () => document.getElementById('impFile')?.click(),
+  impTemplate: () => guarded(async () => {
+    const path = await st.files.writeText(st.files.dirs.exchange, await freeName(st.files.dirs.exchange, 'Mitarbeiter-Vorlage', 'csv'), C.employeeCsvTemplate());
+    toast('Vorlage gespeichert: ' + path, 'ok');
+    await st.files.open(path).catch(() => st.files.reveal(path));
+  }),
+  impExport: () => guarded(async () => {
+    const list = S().employees.filter(e => !e.archived);
+    const csv = C.employeesToCsv(list, S().insurers, { carryOverYear: st.ui.year });
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    const path = await st.files.writeText(st.files.dirs.exchange, await freeName(st.files.dirs.exchange, `Mitarbeiter-Export_${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, 'csv'), csv);
+    toast(`${list.length} Mitarbeiter exportiert: ${path}`, 'ok');
+    await st.files.reveal(path).catch(() => {});
+  }),
+  impApply: () => guarded(async () => {
+    const imp = st.ui.imp; if (!imp) return;
+    const res = C.applyEmployeeImport(imp.plan, { employees: S().employees, insurers: S().insurers }, { makeId: uid, lines: imp.selected });
+    await st.files.safetyCopy('vor-import');
+    S().employees = res.employees; S().insurers = res.insurers;
+    const stale = S().payslips.filter(p => p.status === 'ENTWURF' && p.result && C.isStale(S(), p)).length;
+    await save([`${res.created} angelegt, ${res.updated} aktualisiert`, res.createdInsurers.length ? `${res.createdInsurers.length} Krankenkasse(n) neu angelegt` : '', stale ? `${stale} Entwürfe bitte neu berechnen` : ''].filter(Boolean).join(' · ') + '.');
+    go('ma', { maImport: false, imp: null });
+  }),
+  // PDF-Vorlage
+  tplDiscard: () => { st.ui.tplDraft = null; render(); },
+  tplReset: () => { st.ui.tplDraft = {}; render(); toast('Standardvorlage geladen – mit „Als Vorlage übernehmen“ speichern.'); },
+  tplOpen: () => guarded(async () => {
+    const { bytes, name } = await previewPdf();
+    await st.files.open(await st.files.writePdf(st.files.dirs.preview, name, bytes));
+  }),
   restoreAsk: el => guarded(async () => {
     const data = await st.files.readBackup(el.dataset.name);
     st.ui.restore = { name: el.dataset.name, data, label: el.dataset.name, summary: `Sie enthält ${data.employees.length} Mitarbeiter und ${data.payslips.length} Abrechnungen.` };
@@ -767,6 +1023,16 @@ const FORMS = {
     await save(C.hasBlockingIssues(S().payslips[k].result) ? 'Berechnet – mit blockierenden Hinweisen.' : 'Berechnet.');
     render(); document.querySelector('.sum')?.scrollIntoView({ block: 'center' });
   }),
+  tpl: form => guarded(async () => {
+    const { template, errors } = C.validatePayslipTemplate(readTemplate(form));
+    templateErrors(errors);
+    if (errors.length) { form.querySelector('.errors')?.scrollIntoView({ block: 'nearest' }); return; }
+    const isDefault = !Object.keys(template.texts).length && !template.message && !Object.keys(template.design).length;
+    S().template = isDefault ? null : { ...template, updatedAt: new Date().toISOString() };
+    st.ui.tplDraft = null;
+    await save(isDefault ? 'Standardvorlage gilt wieder.' : 'Vorlage übernommen – gilt ab sofort für Entwürfe und neue Abschlüsse.');
+    render();
+  }),
   correct: form => guarded(async () => {
     const reason = fv(form, 'reason');
     if (showErrors(form, reason.length < 5 ? [['reason', 'Bitte einen Korrekturgrund angeben (mindestens 5 Zeichen).']] : [])) return;
@@ -794,6 +1060,26 @@ document.addEventListener('change', ev => {
   if (t.id === 'pMonth' || t.id === 'pYear') { st.ui.month = Number(document.getElementById('pMonth').value); st.ui.year = Number(document.getElementById('pYear').value); render(); }
   else if (t.id === 'archYear') { st.ui.archYear = Number(t.value); render(); }
   else if (t.id === 'maArch') { st.ui.maArch = t.checked; render(); }
+  else if (t.id === 'impFile') guarded(async () => {
+    const file = t.files?.[0]; t.value = ''; if (!file) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const plan = C.planEmployeeImport(bytes, { employees: S().employees, insurers: S().insurers, defaultFederalState: S().company?.federalState || 'HE', carryOverYear: st.ui.year });
+    st.ui.imp = { plan, fileName: file.name, selected: plan.rows.filter(importable).map(r => r.line) };
+    render();
+  });
+  else if (t.classList.contains('impSel')) {
+    const line = Number(t.dataset.line), sel = st.ui.imp.selected;
+    st.ui.imp.selected = t.checked ? [...new Set([...sel, line])] : sel.filter(x => x !== line);
+    updateImportButton();
+  }
+  else if (t.id === 'impAll') {
+    st.ui.imp.selected = t.checked ? st.ui.imp.plan.rows.filter(importable).map(r => r.line) : [];
+    document.querySelectorAll('.impSel:not(:disabled)').forEach(c => { c.checked = t.checked; });
+    updateImportButton();
+  }
+  else if (t.id === 'tplSample') { st.ui.tplSample = t.value; schedulePreview(0); }
+  else if (t.id === 'tplWm') { st.ui.tplWm = t.checked; schedulePreview(0); }
+  else if (t.closest('form[data-form=tpl]')) templateChanged();
   else if (t.name === 'employment.employmentType') {
     const d = C.defaultsForEmploymentType(t.value), f = t.form;
     for (const k of ['kvKey', 'rvKey', 'avKey', 'pvKey', 'personGroup']) f.elements['sv.' + k].value = d[k];
@@ -822,6 +1108,15 @@ document.addEventListener('change', ev => {
   });
 });
 document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset.color !== undefined && t.form) {
+    // Farbcode-Feld und Farbwähler synchron halten
+    const v = t.value.trim(), picker = t.form.elements[t.dataset.color];
+    if (/^#[0-9a-fA-F]{6}$/.test(v) && picker) { picker.value = v.toLowerCase(); templateChanged(); }
+    return;
+  }
+  if (t.type === 'color' && t.form) { const txt = t.form.querySelector(`[data-color="${t.name}"]`); if (txt) txt.value = t.value; }
+  if (t.closest?.('form[data-form=tpl]')) { templateChanged(); return; }
   if (ev.target.id === 'maQ') {
     st.ui.maQ = ev.target.value; const pos = ev.target.selectionStart; render();
     const q = document.getElementById('maQ'); q.focus(); q.setSelectionRange(pos, pos);

@@ -4,6 +4,28 @@ import { calculatePayroll } from "@/lib/payroll/engine/calculate";
 import { EMPTY_YTD } from "@/lib/payroll/engine/types";
 import { PARAMS_2026 } from "@/lib/payroll/params/y2026";
 import { encryptString } from "@/lib/crypto";
+import { inflateSync } from "node:zlib";
+import { PAYSLIP_TEXTS, resolvePayslipTemplate, validatePayslipTemplate } from "@/lib/pdf/payslip-template";
+
+/** Sichtbarer Text einer PDF (Inhaltsströme entpacken, Hex-Zeichenketten der Standardschriften lesen) */
+function pdfText(pdf: Buffer): string {
+  const raw = pdf.toString("latin1");
+  let out = "";
+  const re = /stream\r?\n/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(raw))) {
+    const start = m.index + m[0].length;
+    const end = raw.indexOf("endstream", start);
+    try {
+      const content = inflateSync(pdf.subarray(start, end)).toString("latin1");
+      for (const h of content.matchAll(/<([0-9a-f]+)>/gi)) out += new TextDecoder("windows-1252").decode(Buffer.from(h[1]!, "hex"));
+      out += "\n";
+    } catch {
+      /* kein Inhaltsstrom (z. B. Bild) */
+    }
+  }
+  return out;
+}
 
 describe("PDF-Lohnabrechnung", () => {
   const result = calculatePayroll({
@@ -57,4 +79,50 @@ describe("PDF-Lohnabrechnung", () => {
     // pdfkit erzeugt eine zufällige Dokument-ID; Inhalt und Länge sind identisch
     expect(a.length).toBe(b.length);
   });
+
+  describe("Bearbeitbare Vorlage", () => {
+  it("füllt fehlende oder ungültige Angaben mit der Standardvorlage auf", () => {
+    const t = resolvePayslipTemplate({ texts: { title: "  ", hTaxId: "Steuer-IdNr." }, design: { textColor: "rot", font: "Times" } as never });
+    expect(t.texts.title).toBe(PAYSLIP_TEXTS.title.default);
+    expect(t.texts.hTaxId).toBe("Steuer-IdNr.");
+    expect(t.design.textColor).toBe("#000000");
+    expect(t.design.font).toBe("Times");
+    expect(resolvePayslipTemplate(null).message).toEqual([]);
+  });
+
+  it("prüft Vorlagen vor dem Speichern (Zeichen, Länge, Farben, Kontrast)", () => {
+    const ok = validatePayslipTemplate({ texts: { title: "Gehaltsabrechnung", laCode: PAYSLIP_TEXTS.laCode.default }, message: "Frohe Weihnachten!\n\nBitte Adressänderungen melden.", design: { accentColor: "#1F3A5F", lineColor: "#8c8c8c" } });
+    expect(ok.errors).toEqual([]);
+    expect(ok.template).toEqual({ texts: { title: "Gehaltsabrechnung" }, message: "Frohe Weihnachten!\nBitte Adressänderungen melden.", design: { accentColor: "#1F3A5F" } });
+    const bad = validatePayslipTemplate({ texts: { title: "x".repeat(201), footer: "Lohn ✓" }, message: "1\n2\n3", design: { textColor: "#dddddd", headerFill: "#000000" } });
+    expect(bad.errors).toEqual(expect.arrayContaining([
+      expect.stringMatching(/Titel: höchstens 200 Zeichen/), expect.stringMatching(/Fußzeile links: enthält Zeichen/),
+      expect.stringMatching(/Mitteilung: höchstens 2 Zeilen/), expect.stringMatching(/Schriftfarbe ist auf weißem Papier zu hell/),
+    ]));
+  });
+
+  it("übernimmt Texte, Mitteilung und Gestaltung in die PDF und bleibt einseitig", async () => {
+    const standard = pdfText(await renderPayslipPdf(input));
+    expect(standard).toContain("Abrechnung der Brutto-Netto-Bezüge");
+    expect(standard).toContain("Sectron Lohn");
+
+    const pdf = await renderPayslipPdf({
+      ...input,
+      draft: true,
+      template: {
+        texts: { title: "Gehaltsabrechnung", sPayout: "Überweisung", footer: "Muster GmbH – Personalabteilung", watermark: "VORSCHAU" },
+        message: "Bitte Adressänderungen der Personalabteilung melden.",
+        design: { font: "Times", accentColor: "#1f3a5f", headerFill: "#eef2f6", lineWidth: 0.8, showBank: false },
+      },
+    });
+    const s = pdf.toString("latin1");
+    expect((s.match(/\/Type \/Page\b/g) ?? []).length).toBe(1);
+    expect(s).toContain("/BaseFont /Times-Roman");
+    expect(s).not.toContain("/BaseFont /Helvetica");
+    const text = pdfText(pdf);
+    for (const t of ["Gehaltsabrechnung", "Überweisung", "Muster GmbH – Personalabteilung", "VORSCHAU", "Bitte Adressänderungen der Personalabteilung melden."]) expect(text).toContain(t);
+    expect(text).not.toContain("Abrechnung der Brutto-Netto-Bezüge");
+    expect(text).not.toContain("IBAN:");
+  });
+});
 });

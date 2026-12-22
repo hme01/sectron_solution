@@ -15,6 +15,14 @@ import { AV_KEYS, DENOMINATIONS, EMPLOYMENT_TYPES, KV_KEYS, PAY_TYPES, PERSON_GR
 import { payslipCumulative } from "@/lib/payroll/cumulative";
 import { addPreviousYearAssignments, expectedPriorMonths, sumYearToDate } from "@/lib/payroll/ytd";
 import { renderPayslipPdf, PAYSLIP_SOFTWARE } from "@/lib/pdf/payslip";
+import {
+  DEFAULT_PAYSLIP_DESIGN, LINE_WIDTHS, LOGO_SIZES, PAYSLIP_FONTS, PAYSLIP_TEXTS, isWinAnsi, resolvePayslipTemplate, validatePayslipTemplate,
+  type PayslipTemplateInput,
+} from "@/lib/pdf/payslip-template";
+import {
+  applyEmploymentTypeDefaults, newEmployeeDefaults, validateEmployeeMasterData, type InsurerData, type StoredEmployee,
+} from "@/lib/import/employee-master";
+import { applyEmployeeImport, employeeCsvColumnHelp, employeeCsvTemplate, employeesToCsv, planEmployeeImport } from "@/lib/import/employee-csv";
 import { formatIban, isValidBetriebsnummer, isValidBic, isValidGermanZip, isValidIban, isValidSvNumber, isValidTaxId } from "@/lib/validation/identifiers";
 import { setLogos } from "./shims/logo";
 
@@ -27,22 +35,10 @@ export interface Company {
   taxNumber?: string; betriebsnummer?: string; taxOffice?: string; phone?: string; email?: string;
   iban?: string; bic?: string; bankName?: string; u1Participation: boolean; logoId?: string | null;
 }
-export interface Insurer { id: string; name: string; betriebsnummer?: string; additionalRate: number; u1Rate: number; u2Rate: number }
-export interface Employee {
-  id: string; personnelNumber: string; salutation?: string; firstName: string; lastName: string; birthDate: string;
-  street?: string; zip?: string; city?: string; country?: string; department?: string; costCenter?: string; jobTitle?: string;
-  entryDate: string; exitDate?: string | null; archived?: boolean;
-  employment: { employmentType: string; payType: "HOURLY" | "SALARY"; hourlyWage?: number | null; monthlySalary?: number | null; weeklyHours?: number | null; vacationDaysPerYear?: number | null };
-  tax: { taxId?: string; taxClass: number; factor?: number | null; childAllowances: number; denomination: string; federalState: string; monthlyAllowance: number; monthlyAddition: number; minijobFlatTax: boolean; shortTermFlatTax: boolean };
-  sv: {
-    svNumber?: string; insurerId?: string | null; kvKey: string; rvKey: string; avKey: string; pvKey: string; personGroup: string;
-    numberOfChildren: number; childrenUnder25: number; midijob: boolean; multipleEmployment: boolean;
-    privateKvPremium?: number | null; privatePvPremium?: number | null; privateBasisPremium?: number | null;
-  };
-  bank: { accountHolder?: string; iban?: string; bic?: string; bankName?: string };
-  /** Resturlaub aus dem Vorjahr je Kalenderjahr */
-  vacationCarryOver?: Record<string, number>;
-}
+/** Krankenkasse (gemeinsamer Typ mit dem CSV-Import) */
+export type Insurer = InsurerData;
+/** Personalakte (gemeinsamer Typ mit dem CSV-Import, Prüfung in `validateEmployeeMasterData`) */
+export type Employee = StoredEmployee;
 export type PayslipStatus = "ENTWURF" | "ABGESCHLOSSEN" | "KORRIGIERT";
 export interface Payslip {
   id: string; employeeId: string; year: number; month: number; version: number; status: PayslipStatus;
@@ -50,14 +46,18 @@ export interface Payslip {
   input: { time: TimeInput; manualItems: PayItem[] };
   result?: PayrollResult | null; master?: MasterSnapshot | null; company?: CompanySnapshot | null; masterHash?: string | null;
   engineVersion?: string; calculatedAt?: string | null; finalizedAt?: string | null; pdfFile?: string | null; pdfSha256?: string | null;
+  /** Beim Abschließen eingefrorene PDF-Vorlage (ältere Abrechnungen: keine = Standardvorlage) */
+  template?: PayslipTemplateInput | null;
 }
 export interface Store {
   format: "sectron-lohn-artefakt"; formatVersion: 1; savedAt: string | null;
   company: Company | null; logos: Record<string, string>; insurers: Insurer[]; employees: Employee[]; payslips: Payslip[];
+  /** Bearbeitete PDF-Vorlage für Entwürfe und neue Abschlüsse (null = Standardvorlage) */
+  template?: PayslipTemplateInput | null;
 }
 
 export function emptyStore(): Store {
-  return { format: "sectron-lohn-artefakt", formatVersion: 1, savedAt: null, company: null, logos: {}, insurers: [], employees: [], payslips: [] };
+  return { format: "sectron-lohn-artefakt", formatVersion: 1, savedAt: null, company: null, logos: {}, insurers: [], employees: [], payslips: [], template: null };
 }
 
 /** Prüft eine geladene Datei grob auf das erwartete Format (Import/Start). */
@@ -276,7 +276,12 @@ export function calculate(store: Store, p: Payslip): Payslip {
 // PDF
 // ---------------------------------------------------------------------------
 
-export async function renderPdf(store: Store, p: Payslip, opts: { draft: boolean; finalizedAt?: string | null }): Promise<Uint8Array> {
+/**
+ * PDF einer Abrechnung. Vorlage: Entwürfe nutzen die aktuelle Vorlage der Firma, abgeschlossene
+ * Abrechnungen ihre beim Abschließen eingefrorene (reproduzierbar). `opts.template` überschreibt
+ * beides (Vorschau im Vorlagen-Editor).
+ */
+export async function renderPdf(store: Store, p: Payslip, opts: { draft: boolean; finalizedAt?: string | null; template?: PayslipTemplateInput | null }): Promise<Uint8Array> {
   if (!p.result || !p.master || !p.company) throw new UserError("Die Abrechnung wurde noch nicht berechnet.");
   setLogos(store.logos);
   const previous = finalized(store, p.employeeId, p.year, p.month).map((x) => x.result!);
@@ -288,8 +293,36 @@ export async function renderPdf(store: Store, p: Payslip, opts: { draft: boolean
     vacation: vacationSummary(store, p),
     cumulative: payslipCumulative(previous, p.result),
     draft: opts.draft,
+    template: opts.template !== undefined ? opts.template : opts.draft ? store.template ?? null : p.template ?? null,
   });
   return out as unknown as Uint8Array;
+}
+
+/**
+ * Beispielabrechnung für die Vorschau im Vorlagen-Editor (frei erfundene Person, echte Berechnung).
+ * Nutzt Firmendaten und Logo der App, sofern vorhanden.
+ */
+export function samplePayslip(store: Store, year: number, month: number): { store: Store; payslip: Payslip } {
+  const y = BUILTIN_PARAMETERS[year] ? year : PARAM_YEARS[PARAM_YEARS.length - 1]!;
+  const company: Company = store.company ?? { name: "Muster GmbH", street: "Beispielstraße 15", zip: "65812", city: "Bad Soden am Taunus", federalState: "HE", u1Participation: true };
+  const insurer: Insurer = { id: "beispiel-kk", name: "Muster-BKK", additionalRate: 2.9, u1Rate: 1.6, u2Rate: 0.22 };
+  const base = newEmployeeDefaults({ personnelNumber: "1001", federalState: company.federalState, insurerId: insurer.id });
+  const employee: Employee = {
+    ...base, id: "beispiel-ma", salutation: "Frau", firstName: "Erika", lastName: "Mustermann", birthDate: "1990-04-15",
+    street: "Musterstraße 1", zip: "65929", city: "Frankfurt am Main", department: "Verwaltung", costCenter: "100", entryDate: `${y - 2}-01-01`,
+    employment: { ...base.employment, monthlySalary: 3500, weeklyHours: 40, vacationDaysPerYear: 30 },
+    tax: { ...base.tax, taxId: "86095742719", denomination: "rk", childAllowances: 0.5 },
+    sv: { ...base.sv, svNumber: "12150490M502", numberOfChildren: 1, childrenUnder25: 1 },
+    bank: { accountHolder: "Erika Mustermann", iban: "DE89370400440532013000", bic: "COBADEFFXXX", bankName: "Musterbank" },
+    vacationCarryOver: { [String(y)]: 3 },
+  };
+  const demo: Store = { ...emptyStore(), company, logos: store.logos, insurers: [insurer], employees: [employee], template: store.template ?? null };
+  const item = (code: string, amount: number) => ({ code, name: "", quantity: null, rate: null, percent: null, amount }) as unknown as PayItem;
+  const draft: Payslip = {
+    id: "beispiel", employeeId: employee.id, year: y, month, version: 1, status: "ENTWURF",
+    input: { time: { ...defaultTime(), overtimeHours: 4, vacationDays: 2 }, manualItems: [item("510", 58), item("900", 150)] },
+  };
+  return { store: demo, payslip: calculate(demo, draft) };
 }
 
 export async function sha256Hex(data: Uint8Array): Promise<string> {
@@ -309,4 +342,9 @@ export {
   FEDERAL_STATES, KV_KEYS, RV_KEYS, AV_KEYS, PV_KEYS, PERSON_GROUPS, EMPLOYMENT_TYPES, PAY_TYPES, DENOMINATIONS,
   DEFAULT_WAGE_TYPES, WAGE_CATEGORIES, TAX_TREATMENTS, SV_TREATMENTS, UNITS,
   isValidIban, isValidBic, isValidTaxId, isValidSvNumber, isValidGermanZip, isValidBetriebsnummer, formatIban,
+  // Personalakten und CSV-Import
+  newEmployeeDefaults, applyEmploymentTypeDefaults, validateEmployeeMasterData,
+  planEmployeeImport, applyEmployeeImport, employeeCsvTemplate, employeesToCsv, employeeCsvColumnHelp,
+  // PDF-Vorlage
+  PAYSLIP_TEXTS, PAYSLIP_FONTS, LOGO_SIZES, LINE_WIDTHS, DEFAULT_PAYSLIP_DESIGN, resolvePayslipTemplate, validatePayslipTemplate, isWinAnsi,
 };

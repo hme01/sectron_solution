@@ -96,7 +96,7 @@ Unterschiede: [artifact/README.md](artifact/README.md)
 | [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) | Aufbau, Datenmodell, Module, Erweiterung |
 | [docs/TECHNOLOGIEN.md](docs/TECHNOLOGIEN.md) | Verwendete Technologien und Versionen |
 | [docs/TESTS.md](docs/TESTS.md) | Automatisierte Tests und dokumentierte Testläufe |
-| [artifact/README.md](artifact/README.md) | Desktop-App ohne Docker (Claude-Artefakt): Installation, Datenablage, Umfang |
+| [artifact/README.md](artifact/README.md) | Desktop-App ohne Docker (Claude-Artefakt): Installation, Datenablage, CSV-Import der Mitarbeiter, bearbeitbare PDF-Vorlage, Umfang |
 | [CLAUDE.md](CLAUDE.md) | Hinweise für die Weiterentwicklung mit Claude Code |
 
 ## Entwicklung ohne Docker (optional)

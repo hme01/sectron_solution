@@ -15,7 +15,8 @@ Migrationen und Grunddaten ein und rufen die echten Services, Server-Logik und A
 |---|---|
 | `tests/unit/lohnsteuer-bmf.test.ts` | 113 amtliche Prüffälle der BMF-Schnittstelle 2026 (LSt, Soli, KiSt-Bemessung, sonstige Bezüge, Tageslohn, privat Versicherte, Beschäftigte ohne RV/AV) |
 | `tests/unit/payroll-engine.test.ts` | Referenzabrechnung März 2026, Steuerklassen/KV/PV/RV/AV, BBG, PV-Zuschlag/-Abschläge/Sachsen, Kirchensteuer, Teilmonat, Einmalzahlung, Märzklausel (Zuordnung zum Vorjahr, Vorjahresraum, Sperre ohne Vorjahreswerte), private KV/PV (Zuschuss, Höchstbeträge), kurzfristige Beschäftigung (Umlagen, Pauschsteuer 25 %, Befristung), SFN-Zuschläge, Sachbezug-Freigrenze, Pauschalierung, Netto-Be-/Abzüge, Midijob, blockierende Fälle, automatische Positionen |
-| `tests/unit/pdf.test.ts` | PDF: DIN A4, genau eine Seite (auch bei vielen Lohnarten/Netto-Positionen, Korrektur, Entwurf), stabile Erzeugung |
+| `tests/unit/pdf.test.ts` | PDF: DIN A4, genau eine Seite (auch bei vielen Lohnarten/Netto-Positionen, Korrektur, Entwurf), stabile Erzeugung; **bearbeitbare Vorlage** (Texte, Mitteilung, Schrift, Hinterlegung, Bankblock aus, Rückfall auf Standard bei ungültigen Werten, Prüfung von Länge/Zeichensatz/Kontrast) |
+| `tests/unit/employee-import.test.ts` | CSV-Import der Stammdaten: UTF-8/BOM, Windows-1252, Semikolon/Komma/Tab, Anführungszeichen; deutsche Zahlen/Daten; Spaltenerkennung; mehrere Mitarbeiter anlegen (Vollzeit, Minijob, Teilzeit), Aktualisierung nur gefüllter Zellen, Zuordnung über Personalnummer/Steuer-ID/Name+Geburtsdatum, Dubletten in der Datei, neue Krankenkasse, Excel-Korrekturen (führende Null, wissenschaftliche Schreibweise), Beispielzeilen der Vorlage, Export → Re-Import unverändert, gemeinsame Prüfung mit dem Formular |
 | `tests/unit/cumulative.test.ts` | SV-/Steuertage je Zweig, kumulierte Tage und AN-Beiträge für die Abrechnung |
 | `tests/unit/security.test.ts` | AES-256-GCM (Manipulationserkennung), Log-Schwärzung, Audit-Maskierung, Passwortrichtlinie, Standardrollen |
 | `tests/unit/validation.test.ts` | IBAN, BIC, Steuer-ID, SV-Nummer, deutsches Zahlenformat |
@@ -69,6 +70,16 @@ Alle Angaben beziehen sich auf tatsächlich ausgeführte Läufe in der Entwicklu
 | PDF aus dem Browser | eine Seite, gleiches Layout wie die Server-PDF (Sichtprüfung nach `pdftoppm`), Entwurf mit Wasserzeichen |
 | Oberfläche `artifact/app.html` mit **simulierter** Desktop-Schnittstelle (Dateisystem im Speicher) | Firma/Krankenkasse/2 Mitarbeiter anlegen, IBAN-Prüfung, Entwürfe, Berechnen, Abschließen mit PDF-Datei unter `Abrechnungen/2026/`, Korrekturversion v2 (alte Version „korrigiert“), Archiv, Tages- und manuelle Sicherung, Installationsseite auf 400 px ohne Überlauf, Ablauf „Zugriff erlauben“ – ohne Seiten- oder Konsolenfehler |
 | Echte Claude-Desktop-App (Installation, Dateizugriff `full-access`, Windows-Pfade) | **nicht getestet** – in der Entwicklungsumgebung nicht verfügbar; erster Lauf erfolgt beim Anwender |
+
+## Testläufe 22.12.2026 (CSV-Import der Stammdaten, bearbeitbare PDF-Vorlage)
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` / `npm run lint` | ohne Fehler |
+| `npm test` | **16 Testdateien, 235 Tests bestanden** (neu: `tests/unit/employee-import.test.ts`, Vorlagen-Tests in `tests/unit/pdf.test.ts`) |
+| PDF ohne Vorlage | byteweise identisch mit der PDF vor dem Umbau (Standard-Abrechnung und Korrektur-Entwurf mit vielen Positionen, jeweils ohne die zufällige Dokument-ID verglichen) – die Server-Version ist unverändert |
+| Oberfläche `artifact/app.html` mit **simulierter** Desktop-Schnittstelle (Playwright, Chromium) | CSV mit 5 Zeilen: 3 neu (Vollzeit, Minijob mit PLZ-Korrektur, Teilzeit mit neuer Krankenkasse und automatischer Personalnummer), 1 Gehaltsänderung, 1 Fehlerzeile (ungültiges Datum, IBAN) nicht übernehmbar; Zeile abwählen → 3 übernommen, Sicherung „vor-import“ angelegt; Export → Re-Import „3 unverändert“; Windows-1252-Datei erkannt; Beispielzeilen der Vorlage abgelehnt; Vorlagen-Datei wird nie überschrieben („(2)“). PDF-Vorlage: Live-Vorschau (pdf.js 4.10.38, im Test aus lokaler Kopie), Änderungen von Titel, Fußzeile, Mitteilung, Schrift Times, Akzentfarbe, Hinterlegung; zu helle Schrift wird abgelehnt; Abschluss friert die Vorlage ein, nach Zurücksetzen auf Standard wird die abgeschlossene PDF aus der Momentaufnahme textgleich mit der alten Vorlage neu erzeugt; 390 px Breite ohne Überlauf; bisheriger Ablauf (Abrechnung, Korrektur, Archiv, Sicherung) unverändert mit Auszahlungen 521,95 € / 2.925,75 € / 579,94 € – ohne Seiten- oder Konsolenfehler |
+| Echte Claude-Desktop-App, Excel-Dateien vom Anwender, Live-Vorschau mit dem echten cdnjs-Abruf | **nicht getestet** – in der Entwicklungsumgebung nicht verfügbar |
 
 ## Nicht automatisiert getestet / offen
 

@@ -16,6 +16,7 @@ import { decryptString } from "@/lib/crypto";
 import type { PayrollResult, ResultLine } from "@/lib/payroll/engine/types";
 import { payslipCumulative, type PayslipCumulative } from "@/lib/payroll/cumulative";
 import { readDocumentForPdf } from "./logo";
+import { LOGO_SIZES, PAYSLIP_FONTS, PAYSLIP_SOFTWARE_DEFAULT, resolvePayslipTemplate, type PayslipTemplateInput } from "./payslip-template";
 
 export interface PayslipPdfInput {
   payslip: { id: string; year: number; month: number; version: number; correctionReason?: string | null; finalizedAt: Date | null };
@@ -37,10 +38,12 @@ export interface PayslipPdfInput {
   /** Kumulierte SV-/Steuertage und AN-Beiträge je Zweig (inkl. Abrechnungsmonat) */
   cumulative?: PayslipCumulative | null;
   draft?: boolean;
+  /** Bearbeitete Vorlage (Texte/Gestaltung); ohne Angabe gilt die Standardvorlage */
+  template?: PayslipTemplateInput | null;
 }
 
-/** Name der Software in der Fußzeile */
-export const PAYSLIP_SOFTWARE = "Sectron Lohn";
+/** Name der Software in der Fußzeile (Standard) */
+export const PAYSLIP_SOFTWARE = PAYSLIP_SOFTWARE_DEFAULT;
 
 const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
@@ -53,8 +56,6 @@ const dmy = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}.${is
 const yesNo = (b: boolean | undefined) => (b ? "ja" : "nein");
 
 // ------------------------------------------------------------------ Layout (pt)
-const RULE = "#8c8c8c";
-const INK = "#000000";
 const XL = 35.1;
 const XR = 565.2;
 /** Kopfraster */
@@ -100,17 +101,21 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   const { result: r, master: m, company: c, payslip: p } = input;
   const cum = input.cumulative ?? payslipCumulative([], r);
   const created = p.finalizedAt ?? new Date();
+  const tpl = resolvePayslipTemplate(input.template);
+  const T = tpl.texts;
+  const D = tpl.design;
+  const F = PAYSLIP_FONTS[D.font];
   const doc = new PDFDocument({
     size: "A4",
     margin: 0,
     pdfVersion: "1.7",
     compress: true,
     info: {
-      Title: `Abrechnung der Brutto-Netto-Bezüge ${MONTHS[p.month - 1]} ${p.year} – ${m.employee.lastName}, ${m.employee.firstName}`,
+      Title: `${T.title} ${MONTHS[p.month - 1]} ${p.year} – ${m.employee.lastName}, ${m.employee.firstName}`,
       Author: c.name,
       Subject: `Entgeltbescheinigung nach § 108 GewO, Dokument ${p.id}${p.version > 1 ? `, Version ${p.version}` : ""}`,
       Keywords: [r.tax.papName ? `PAP ${r.tax.papName} ${r.tax.papVersion ?? ""}`.trim() : "Pauschsteuer", `Engine ${r.engineVersion}`].join("; "),
-      Creator: PAYSLIP_SOFTWARE,
+      Creator: PAYSLIP_SOFTWARE_DEFAULT,
       CreationDate: created,
       ModDate: created,
     },
@@ -120,10 +125,10 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   const done = new Promise<Buffer>((resolve) => doc.on("end", () => resolve(concatChunks(chunks))));
 
   // ---------------------------------------------------------------- Zeichenhilfen
-  const font = (size: number, bold = false) => doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(size);
+  const font = (size: number, bold = false) => doc.font(bold ? F.bold : F.regular).fontSize(size);
   const width = (s: string, size: number, bold = false) => font(size, bold).widthOfString(s);
   /** Text mit Ausrichtung an x (links), x2 (rechts) bzw. Mitte; verkleinert/kürzt bei Platzmangel. */
-  const text = (s: string, x: number, y: number, o: { size: number; bold?: boolean; align?: Align; x2?: number; max?: number } = { size: 8 }) => {
+  const text = (s: string, x: number, y: number, o: { size: number; bold?: boolean; align?: Align; x2?: number; max?: number; color?: string } = { size: 8 }) => {
     if (!s) return x;
     let size = o.size;
     let str = s;
@@ -135,19 +140,19 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
     }
     const w = width(str, size, o.bold);
     const xx = o.align === "right" ? (o.x2 ?? x) - w : o.align === "center" ? x + ((o.x2 ?? x) - x - w) / 2 : x;
-    // verkleinerte Schrift auf derselben Grundlinie halten (Versalhöhe Helvetica 0,718 em)
-    font(size, o.bold).fillColor(INK).text(str, xx, y + (o.size - size) * 0.718, { lineBreak: false });
+    // verkleinerte Schrift auf derselben Grundlinie halten (Versalhöhe der Schrift, Helvetica 0,718 em)
+    font(size, o.bold).fillColor(o.color ?? D.textColor).text(str, xx, y + (o.size - size) * F.capHeight, { lineBreak: false });
     return xx;
   };
-  const hline = (y: number, x1: number, x2: number) => doc.moveTo(x1, y).lineTo(x2, y).lineWidth(0.5).strokeColor(RULE).stroke();
-  const vline = (x: number, y1: number, y2: number) => doc.moveTo(x, y1).lineTo(x, y2).lineWidth(0.5).strokeColor(RULE).stroke();
+  const hline = (y: number, x1: number, x2: number) => doc.moveTo(x1, y).lineTo(x2, y).lineWidth(D.lineWidth).strokeColor(D.lineColor).stroke();
+  const vline = (x: number, y1: number, y2: number) => doc.moveTo(x, y1).lineTo(x, y2).lineWidth(D.lineWidth).strokeColor(D.lineColor).stroke();
   /** Summenzeichen Σ als Vektorgrafik (unabhängig von Schriftarten im PDF-Betrachter) */
   const sigma = (x: number, capTop: number, h = 5.6) => {
     const w = h * 0.78;
     doc
       .moveTo(x + w, capTop + h * 0.2).lineTo(x + w, capTop).lineTo(x, capTop).lineTo(x + w * 0.48, capTop + h / 2)
       .lineTo(x, capTop + h).lineTo(x + w, capTop + h).lineTo(x + w, capTop + h * 0.8)
-      .lineWidth(h * 0.09).lineJoin("miter").strokeColor(INK).stroke();
+      .lineWidth(h * 0.09).lineJoin("miter").strokeColor(D.textColor).stroke();
   };
   /** Kopfzelle: Beschriftung fett links, Wert rechtsbündig */
   const headCell = (label: string, value: string, x1: number, x2: number, row: number) => {
@@ -157,14 +162,32 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
     text(value, x1 + 3 + lw + 4, y, { size: 6.8, align: "right", x2: x2 - 3 });
   };
 
+  // ---------------------------------------------------------------- Hinterlegung der Tabellenköpfe (optional)
+  if (D.headerFill) {
+    const SUM_LABEL = 11.2;
+    const fills: [number, number, number, number][] = [
+      [XL, LA_TOP, XR - XL, LA_HEAD - LA_TOP],
+      [DAYS_X[1], hy(5), DAYS_X[6] - DAYS_X[1], 2 * RH],
+      [XL, TY[0], XR - XL, TY[1] - TY[0]],
+      [XL, TY[3], XR - XL, TY[4] - TY[3]],
+      [JW_X[0], JW_TOP, JW_X[2] - JW_X[0], JW_RH],
+      ...Array.from({ length: 8 }, (_, i): [number, number, number, number] => [JW_X[0], JW_TOP + (1 + i * 2) * JW_RH, JW_X[2] - JW_X[0], JW_RH]),
+      [NB_X[0], JW_TOP, NB_X[2] - NB_X[0], 570.1 - JW_TOP],
+      ...[LA_BOTTOM, TY[6], NB_BOTTOM, 729.1].map((y): [number, number, number, number] => [SX, y, XR - SX, SUM_LABEL]),
+    ];
+    for (const [x, y, w, h] of fills) doc.rect(x, y, w, h).fill(D.headerFill);
+  }
+
   // ---------------------------------------------------------------- Entwurf-Wasserzeichen
   if (input.draft) {
-    doc.save().rotate(-30, { origin: [300, 420] }).font("Helvetica-Bold").fontSize(70).fillColor("#e6e6e6").text("ENTWURF", 90, 380, { lineBreak: false }).restore();
+    let wm = 70;
+    while (doc.font(F.bold).fontSize(wm).widthOfString(T.watermark) > 470 && wm > 24) wm -= 2;
+    doc.save().rotate(-30, { origin: [300, 420] }).font(F.bold).fontSize(wm).fillColor("#e6e6e6").text(T.watermark, 90, 380, { lineBreak: false }).restore();
   }
 
   // ---------------------------------------------------------------- Titel
-  text("Abrechnung der Brutto-Netto-Bezüge", 38.5, 31.7, { size: 12.5, bold: true });
-  text(`${MONTHS[p.month - 1]} ${p.year}`, 300, 31.7, { size: 12.5, bold: true, align: "right", x2: 556.5 });
+  text(T.title, 38.5, 31.7, { size: 12.5, bold: true, x2: 400, color: D.accentColor });
+  text(`${MONTHS[p.month - 1]} ${p.year}`, 300, 31.7, { size: 12.5, bold: true, align: "right", x2: 556.5, color: D.accentColor });
 
   // ---------------------------------------------------------------- Kopfraster
   const flat = r.taxMethod !== "INDIVIDUAL";
@@ -182,24 +205,24 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   const allowance = (v: number | undefined) => (v ? `${de(v)} / ${de(v * 12)}` : "");
   const pvInfo = r.sv.pv.gross > 0 ? `${yesNo(r.sv.pvChildless)} / ${r.sv.pvReductionChildren > 0 ? r.sv.pvReductionChildren : "-"}` : "";
 
-  headCell("Pers.-Nr.", m.employee.personnelNumber, HEAD_X[0], HEAD_X[1], 0);
-  headCell("Abteilung", m.employee.department ?? "", HEAD_X[1], HEAD_X[2], 0);
-  headCell("Kst.-St.", m.employee.costCenter ?? "", HEAD_X[2], HEAD_X[3], 0);
-  headCell("SV-Nummer", svNumber, HEAD_X[3], HEAD_X[4], 0);
-  headCell("Steuer ID Nr.", taxId, HEAD_X[4], HEAD_X[5], 0);
-  headCell("Eintritt", dmy(m.employee.entryDate), HEAD_X[0], HEAD_X[1], 1);
-  headCell("Austritt", dmy(m.employee.exitDate), HEAD_X[1], HEAD_X[2], 1);
-  headCell("Geb.datum", dmy(m.employee.birthDate), HEAD_X[2], HEAD_X[3], 1);
-  headCell("Kasse", m.sv.healthInsurerName ?? "", HEAD_X[3], HEAD_X[4], 1);
-  headCell("St.Kl. (Faktor) / Kinder", stkl, HEAD_X[4], HEAD_X[5], 1);
-  headCell("Personengruppe", r.sv.personGroup, HEAD_X[2], HEAD_X[3], 2);
-  headCell("KV / AN-Beitrag KV", kvInfo, HEAD_X[3], HEAD_X[4], 2);
-  headCell("Konfession", flat ? "" : m.tax.denomination, HEAD_X[4], HEAD_X[5], 2);
-  headCell("PV-Zuschlag", pvInfo, HEAD_X[3], HEAD_X[4], 3);
-  headCell("Freibetrag mtl. / jährl.", flat ? "" : allowance(m.tax.monthlyAllowance), HEAD_X[4], HEAD_X[5], 3);
-  headCell("Übergangsbereich", yesNo(r.regime === "MIDIJOB"), HEAD_X[3], 395.0, 4);
-  headCell("MFB", yesNo(m.sv.multipleEmployment), 395.0, HEAD_X[4], 4);
-  headCell("Hinzurech. mtl. / jährl.", flat ? "" : allowance(m.tax.monthlyAddition), HEAD_X[4], HEAD_X[5], 4);
+  headCell(T.hPersNr, m.employee.personnelNumber, HEAD_X[0], HEAD_X[1], 0);
+  headCell(T.hDept, m.employee.department ?? "", HEAD_X[1], HEAD_X[2], 0);
+  headCell(T.hCostCenter, m.employee.costCenter ?? "", HEAD_X[2], HEAD_X[3], 0);
+  headCell(T.hSvNumber, svNumber, HEAD_X[3], HEAD_X[4], 0);
+  headCell(T.hTaxId, taxId, HEAD_X[4], HEAD_X[5], 0);
+  headCell(T.hEntry, dmy(m.employee.entryDate), HEAD_X[0], HEAD_X[1], 1);
+  headCell(T.hExit, dmy(m.employee.exitDate), HEAD_X[1], HEAD_X[2], 1);
+  headCell(T.hBirth, dmy(m.employee.birthDate), HEAD_X[2], HEAD_X[3], 1);
+  headCell(T.hInsurer, m.sv.healthInsurerName ?? "", HEAD_X[3], HEAD_X[4], 1);
+  headCell(T.hTaxClass, stkl, HEAD_X[4], HEAD_X[5], 1);
+  headCell(T.hPersonGroup, r.sv.personGroup, HEAD_X[2], HEAD_X[3], 2);
+  headCell(T.hKv, kvInfo, HEAD_X[3], HEAD_X[4], 2);
+  headCell(T.hDenomination, flat ? "" : m.tax.denomination, HEAD_X[4], HEAD_X[5], 2);
+  headCell(T.hPv, pvInfo, HEAD_X[3], HEAD_X[4], 3);
+  headCell(T.hAllowance, flat ? "" : allowance(m.tax.monthlyAllowance), HEAD_X[4], HEAD_X[5], 3);
+  headCell(T.hMidijob, yesNo(r.regime === "MIDIJOB"), HEAD_X[3], 395.0, 4);
+  headCell(T.hMfb, yesNo(m.sv.multipleEmployment), 395.0, HEAD_X[4], 4);
+  headCell(T.hAddition, flat ? "" : allowance(m.tax.monthlyAddition), HEAD_X[4], HEAD_X[5], 4);
 
   for (let i = 0; i <= 3; i++) hline(hy(i), XL, XR);
   for (const x of HEAD_X.slice(0, 3)) vline(x, hy(0), hy(3));
@@ -211,17 +234,17 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   // ---------------------------------------------------------------- SV-Tage / St.-Tage / BGR
   const cap = (row: number) => hy(row) + 5.6;
   const centerIn = (s: string, x1: number, x2: number, row: number, bold = false) => text(s, x1, cap(row), { size: 6.8, bold, align: "center", x2 });
-  centerIn("SV-Tage", DAYS_X[1], DAYS_X[5], 5, true);
-  centerIn("St.-Tage", DAYS_X[5], DAYS_X[6], 5, true);
+  centerIn(T.dSvDays, DAYS_X[1], DAYS_X[5], 5, true);
+  centerIn(T.dTaxDays, DAYS_X[5], DAYS_X[6], 5, true);
   ["KV", "RV", "AV", "PV"].forEach((t, i) => centerIn(t, DAYS_X[i + 1]!, DAYS_X[i + 2]!, 6, true));
   const dayRow = (label: string, d: PayslipCumulative["month"], row: number) => {
     text(label, DAYS_X[0] + 3, cap(row), { size: 6.8, bold: true });
     [d.kv, d.rv, d.av, d.pv].forEach((v, i) => centerIn(String(v), DAYS_X[i + 1]!, DAYS_X[i + 2]!, row));
     centerIn(String(d.tax), DAYS_X[5], DAYS_X[6], row);
   };
-  dayRow("monatlich", cum.month, 7);
-  dayRow("kumuliert", cum.year, 8);
-  text("BGR", DAYS_X[0] + 3, cap(9), { size: 6.8, bold: true });
+  dayRow(T.dMonthly, cum.month, 7);
+  dayRow(T.dCumulative, cum.year, 8);
+  text(T.dBgr, DAYS_X[0] + 3, cap(9), { size: 6.8, bold: true, x2: DAYS_X[1] - 2 });
   r.sv.contributionGroupKey.split("").slice(0, 4).forEach((k, i) => centerIn(k, DAYS_X[i + 1]!, DAYS_X[i + 2]!, 9));
 
   for (let i = 6; i <= 8; i++) hline(hy(i), DAYS_X[0], DAYS_X[6]);
@@ -234,10 +257,12 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
 
   // ---------------------------------------------------------------- Urlaub
   const v = input.vacation;
-  headCell("Urlaub Vorjahr", de(v?.carryOver ?? 0), DAYS_X[0], DAYS_X[3], 10);
-  headCell("Urlaub - monatlich genommen", de(v?.takenInMonth ?? 0), DAYS_X[3], XR, 10);
-  headCell("Urlaubsanspruch", de(v?.entitlement ?? 0), DAYS_X[0], DAYS_X[3], 11);
-  headCell("Resturlaub", de(v?.remaining ?? 0), DAYS_X[3], XR, 11);
+  if (D.showVacation) {
+    headCell(T.vCarry, de(v?.carryOver ?? 0), DAYS_X[0], DAYS_X[3], 10);
+    headCell(T.vTaken, de(v?.takenInMonth ?? 0), DAYS_X[3], XR, 10);
+    headCell(T.vEntitlement, de(v?.entitlement ?? 0), DAYS_X[0], DAYS_X[3], 11);
+    headCell(T.vRemaining, de(v?.remaining ?? 0), DAYS_X[3], XR, 11);
+  }
 
   // Rahmen des rechten Kopfblocks bis zur Lohnarten-Tabelle
   vline(HEAD_X[3], hy(0), LA_TOP);
@@ -253,14 +278,17 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   if (r.regime === "MIDIJOB" && r.sv.midijob) hints.push(`Übergangsbereich: beitragspflichtige Einnahme ${de(r.sv.midijob.be)} EUR, AN-Anteil aus ${de(r.sv.midijob.beEmployee)} EUR`);
   if (r.sv.oneTimePayment?.assignedToPreviousYear) hints.push(`Einmalzahlung dem Vorjahr ${p.year - 1} zugeordnet (Märzklausel)`);
   if (r.sv.privateInsurance) hints.push(`Privat versichert: AG-Zuschuss KV ${de(r.sv.privateInsurance.kvSubsidy)} EUR / PV ${de(r.sv.privateInsurance.pvSubsidy)} EUR (steuer- und SV-frei)`);
-  hints.slice(0, 6).forEach((h, i) => text(h, HEAD_X[3] + 3, hy(12) + 4 + i * 7.9, { size: 6.2, x2: XR - 3 }));
+  // freie Mitteilung aus der Vorlage nach den gesetzlich bedingten Hinweisen
+  [...hints, ...tpl.message].slice(0, 6).forEach((h, i) => text(h, HEAD_X[3] + 3, hy(12) + 4 + i * 7.9, { size: 6.2, x2: XR - 3 }));
 
   // ---------------------------------------------------------------- Logo (optional aus den Firmendaten)
-  if (c.logoDocumentId) {
+  if (c.logoDocumentId && D.logoShow) {
     const logo = await readDocumentForPdf(c.logoDocumentId);
     if (logo) {
       try {
-        doc.image(logo, 69.7, 97, { fit: [200, 30] });
+        const h = LOGO_SIZES[D.logoSize].height;
+        if (D.logoAlign === "left") doc.image(logo, 69.7, 127 - h, { fit: [200, h] });
+        else doc.image(logo, 69.7, 127 - h, { fit: [212.3, h], align: D.logoAlign, valign: "bottom" });
       } catch {
         /* Logo ignorieren, wenn nicht darstellbar */
       }
@@ -272,7 +300,7 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   text(companyName, 69.7, 135.1, { size: 7.5, x2: 282 });
   text([c.street, [c.zip, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", "), 69.7, 146.6, { size: 7.5, x2: 282 });
   hline(159.2, 69.7, 282);
-  text("persönlich / vertraulich", 70.2, 172.6, { size: 10, bold: true });
+  text(T.confidential, 70.2, 172.6, { size: 10, bold: true, x2: 290 });
   const salutation = m.employee.salutation === "Herr" ? "Herrn" : m.employee.salutation === "Frau" ? "Frau" : null;
   const address = [
     salutation,
@@ -284,8 +312,8 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
 
   // ---------------------------------------------------------------- Lohnarten
   const laHead: [string, Align][] = [
-    ["Lohnart", "left"], ["Bezeichnung", "center"], ["bezahlte Menge", "center"], ["Faktor", "center"],
-    ["%-Zuschlag", "center"], ["St*", "center"], ["SV*", "center"], ["GB*", "center"], ["Betrag", "center"],
+    [T.laCode, "left"], [T.laName, "center"], [T.laQty, "center"], [T.laRate, "center"],
+    [T.laPercent, "center"], [T.laTax, "center"], [T.laSv, "center"], [T.laGb, "center"], [T.laAmount, "center"],
   ];
   laHead.forEach(([t, a], i) => text(t, LA_X[i]! + (a === "left" ? 2.5 : 0), LA_TOP + 3.4, { size: 6.8, align: a, x2: LA_X[i + 1]! }));
   hline(LA_TOP, XL, XR);
@@ -324,34 +352,34 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   vline(XR, LA_TOP, BOX_BOTTOM);
   const sumBox = (label: string, value: number, labelTop: number, valueBottom: number) => {
     const labelBottom = labelTop + 11.2;
-    text(label, SX, labelTop + 2.9, { size: 7, align: "center", x2: XR });
+    text(label, SX, labelTop + 2.9, { size: 7, align: "center", x2: XR, color: D.accentColor });
     hline(labelBottom, SX, XR);
     const valueCap = labelBottom + (valueBottom - labelBottom) / 2 - 2.9;
     text(eur(value), SX, valueCap, { size: 8.5, align: "right", x2: XR - 3.4 });
     hline(valueBottom, SX, XR);
   };
-  sumBox("Gesamtbrutto", r.totals.grossTotal, LA_BOTTOM, TY[0]);
+  sumBox(T.sGross, r.totals.grossTotal, LA_BOTTOM, TY[0]);
 
   // ---------------------------------------------------------------- Steuer / Sozialversicherung
-  text("Steuer / Sozialversicherung", 39, 414.1, { size: 12.5, bold: true });
+  text(T.taxSvHeading, 39, 414.1, { size: 12.5, bold: true, x2: SX - 6, color: D.accentColor });
   const ya = r.ytdAfter;
   const taxBlock: [string, number, number][] = [
-    ["Steuer - Brutto", r.totals.taxGross, ya.taxLaufend + ya.taxSonstig],
-    ["Lohnsteuer", r.tax.incomeTax + r.tax.incomeTaxOther, ya.incomeTax],
-    ["Kirchensteuer", r.tax.churchTax + r.tax.churchTaxOther, ya.churchTax],
-    ["SolZ", r.tax.solidarity + r.tax.solidarityOther, ya.solidarity],
-    ["KV - Brutto", r.sv.kv.gross, ya.kvGross],
-    ["PV - Brutto", r.sv.pv.gross, ya.pvGross],
-    ["Steuerrechtl. Abzüge", r.tax.total, ya.incomeTax + ya.churchTax + ya.solidarity],
+    [T.tTaxGross, r.totals.taxGross, ya.taxLaufend + ya.taxSonstig],
+    [T.tIncomeTax, r.tax.incomeTax + r.tax.incomeTaxOther, ya.incomeTax],
+    [T.tChurch, r.tax.churchTax + r.tax.churchTaxOther, ya.churchTax],
+    [T.tSoli, r.tax.solidarity + r.tax.solidarityOther, ya.solidarity],
+    [T.tKvGross, r.sv.kv.gross, ya.kvGross],
+    [T.tPvGross, r.sv.pv.gross, ya.pvGross],
+    [T.tTaxTotal, r.tax.total, ya.incomeTax + ya.churchTax + ya.solidarity],
   ];
   const svBlock: [string, number, number][] = [
-    ["RV - Brutto", r.sv.rv.gross, ya.rvGross],
-    ["AV - Brutto", r.sv.av.gross, ya.avGross],
-    ["KV - Beitrag", r.sv.kv.employee, cum.employee.kv],
-    ["PV - Beitrag", r.sv.pv.employee, cum.employee.pv],
-    ["RV - Beitrag", r.sv.rv.employee, cum.employee.rv],
-    ["AV - Beitrag", r.sv.av.employee, cum.employee.av],
-    ["SV - rechtl. Abzüge", r.sv.employeeTotal, ya.svEmployee],
+    [T.tRvGross, r.sv.rv.gross, ya.rvGross],
+    [T.tAvGross, r.sv.av.gross, ya.avGross],
+    [T.tKv, r.sv.kv.employee, cum.employee.kv],
+    [T.tPv, r.sv.pv.employee, cum.employee.pv],
+    [T.tRv, r.sv.rv.employee, cum.employee.rv],
+    [T.tAv, r.sv.av.employee, cum.employee.av],
+    [T.tSvTotal, r.sv.employeeTotal, ya.svEmployee],
   ];
   const gridBlock = (cells: [string, number, number][], top: number, labelBottom: number, valueBottom: number, sumBottom: number) => {
     cells.forEach(([label, month, year], i) => {
@@ -368,23 +396,23 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   gridBlock(svBlock, TY[3], TY[4], TY[5], TY[6]);
   for (const x of TX.slice(0, -2)) vline(x, TY[0], TY[6]);
   sigma(35.6, 543.3, 3.6);
-  text("Gesamtsumme", 41.2, 543.1, { size: 5 });
+  text(T.grandTotal, 41.2, 543.1, { size: 5, x2: TX[1] });
 
-  sumBox("Nettoentgelt", r.net.netEarnings, TY[6], 570.1);
+  sumBox(T.sNet, r.net.netEarnings, TY[6], 570.1);
 
   // ---------------------------------------------------------------- Aufgelaufene Jahreswerte
   const jy = (row: number) => JW_TOP + row * JW_RH;
-  text("Aufgelaufene Jahreswerte", JW_X[0], jy(0) + 2.9, { size: 6.8, align: "center", x2: JW_X[2] });
+  text(T.yHeading, JW_X[0], jy(0) + 2.9, { size: 6.8, align: "center", x2: JW_X[2] });
   const yearValues: [string, number][] = [
-    ["Gesamtbrutto", ya.grossTotal], ["Steuer - Brutto", ya.taxLaufend + ya.taxSonstig],
-    ["Lohnsteuer", ya.incomeTax], ["Kirchensteuer", ya.churchTax],
-    ["SolZ", ya.solidarity], ["KV - Brutto", ya.kvGross],
-    ["PV - Brutto", ya.pvGross], ["RV - Brutto", ya.rvGross],
-    ["AV - Brutto", ya.avGross], ["KV - Beitrag", cum.employee.kv],
-    ["PV - Beitrag", cum.employee.pv], ["RV - Beitrag", cum.employee.rv],
+    [T.sGross, ya.grossTotal], [T.tTaxGross, ya.taxLaufend + ya.taxSonstig],
+    [T.tIncomeTax, ya.incomeTax], [T.tChurch, ya.churchTax],
+    [T.tSoli, ya.solidarity], [T.tKvGross, ya.kvGross],
+    [T.tPvGross, ya.pvGross], [T.tRvGross, ya.rvGross],
+    [T.tAvGross, ya.avGross], [T.tKv, cum.employee.kv],
+    [T.tPv, cum.employee.pv], [T.tRv, cum.employee.rv],
     // VWL und Entgeltumwandlung (bAV) sind als Lohnarten nicht vorgesehen → stets 0,00
-    ["AV - Beitrag", cum.employee.av], ["VWL - Gesamt", 0],
-    ["Betriebl. Altersversorgung", 0], ["Auszahlungsbetrag", ya.payout],
+    [T.tAv, cum.employee.av], [T.yVwl, 0],
+    [T.yBav, 0], [T.sPayout, ya.payout],
   ];
   yearValues.forEach(([label, value], i) => {
     const col = i % 2;
@@ -400,8 +428,8 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
   vline(JW_X[2], jy(0), jy(17));
 
   // ---------------------------------------------------------------- Netto-Be-/Abzüge
-  text("Nr.", NB_X[0], JW_TOP + 2.9, { size: 6.8, align: "center", x2: NB_X[1] });
-  text("Netto - Bezüge / Netto - Abzüge", NB_X[1], JW_TOP + 2.9, { size: 6.8, align: "center", x2: NB_X[2] });
+  text(T.nNo, NB_X[0], JW_TOP + 2.9, { size: 6.8, align: "center", x2: NB_X[1] });
+  text(T.nHeading, NB_X[1], JW_TOP + 2.9, { size: 6.8, align: "center", x2: NB_X[2] });
   hline(JW_TOP, NB_X[0], NB_X[2]);
   hline(570.1, NB_X[0], NB_X[2]);
   vline(NB_X[0], JW_TOP, NB_BOTTOM);
@@ -422,29 +450,31 @@ export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> 
     text(eur(l.amount), SX, y, { size: 8, align: "right", x2: XR - 3.4 });
   });
   hline(NB_BOTTOM, NB_X[0], NB_X[2]);
-  sumBox("Summe Netto Be-/Abzüge", Math.round((r.net.payout - r.net.netEarnings) * 100) / 100, NB_BOTTOM, 729.1);
-  sumBox("Auszahlungsbetrag", r.net.payout, 729.1, BOX_BOTTOM);
+  sumBox(T.sNetItems, Math.round((r.net.payout - r.net.netEarnings) * 100) / 100, NB_BOTTOM, 729.1);
+  sumBox(T.sPayout, r.net.payout, 729.1, BOX_BOTTOM);
 
   // ---------------------------------------------------------------- Bankverbindung
   const iban = decryptString(m.bank.ibanEnc);
-  const bank: string[] = [
-    iban ? `IBAN: ${iban.replace(/(.{4})/g, "$1 ").trim()}` : "IBAN: –",
-    m.bank.bic ? `BIC: ${m.bank.bic}` : "",
-    m.bank.bankName ? `Bank: ${m.bank.bankName}` : "",
-  ].filter(Boolean);
+  const bank: string[] = D.showBank
+    ? [
+        iban ? `${T.bIban}: ${iban.replace(/(.{4})/g, "$1 ").trim()}` : `${T.bIban}: –`,
+        m.bank.bic ? `${T.bBic}: ${m.bank.bic}` : "",
+        m.bank.bankName ? `${T.bBank}: ${m.bank.bankName}` : "",
+      ].filter(Boolean)
+    : [];
   bank.forEach((line, i) => text(line, 254.1, 717.9 + i * 11.5, { size: 8, x2: SX - 6 }));
 
   // ---------------------------------------------------------------- Fußnoten
-  const foot = (s: string, x: number, y: number) => text(s, x, y, { size: 5.3 });
+  const foot = (s: string, x: number, y: number) => text(s, x, y, { size: 5.3, x2: XR });
   foot("1", 36.1, 759.8);
-  foot("Teilmonatsentgelt: Es wird die Tageslohnsteuertabelle angewandt und/oder die automatische Lohnartenkürzung durchgeführt.", 41, 759.8);
+  foot(T.fPartial, 41, 759.8);
   foot("*", 36.1, 770.2);
-  foot("E=Einmalbezug, F=Frei, F/L=Teilweise frei (SFN-Zuschlag), L=Laufender Bezug, P=Pauschale Versteuerung, S=Sonstiger Bezug,", 41, 770.2);
-  foot("GB=Gesamtbrutto, J=Mit Auswirkung auf das Gesamtbrutto, N=Ohne Auswirkung auf das Gesamtbrutto", 41, 777.4);
-  foot("Entgeltbescheinigung nach § 108 Absatz 3 Satz 1 der Gewerbeordnung", 36.1, 786.7);
+  foot(T.fLegend1, 41, 770.2);
+  foot(T.fLegend2, 41, 777.4);
+  foot(T.fLegal, 36.1, 786.7);
 
   // ---------------------------------------------------------------- Fußzeile
-  text(PAYSLIP_SOFTWARE, 36.1, 807.2, { size: 8 });
+  text(T.footer, 36.1, 807.2, { size: 8, x2: 248 });
   text("1/1", 250, 807.2, { size: 8, align: "center", x2: 345 });
   text(created.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }), 400, 807.2, { size: 8, align: "right", x2: 564.8 });
 

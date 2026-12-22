@@ -26,7 +26,8 @@ Alle Daten liegen **nur auf diesem Rechner** im Ordner `Lohnabrechnung-Daten` im
 | `daten.json` | Firma, Logo, Krankenkassen, Mitarbeiter, alle Abrechnungen (Eingaben, Ergebnis, Stammdaten-Stand) |
 | `Abrechnungen/<Jahr>/` | PDF jeder abgeschlossenen Abrechnung, z. B. `2026-03_1001_Name_v1.pdf` (Korrektur = `_v2`) |
 | `Sicherungen/` | automatische Tagessicherung beim ersten Speichern eines Tages (die letzten 30 bleiben), manuelle Sicherungen (`-manuell`) und Sicherheitskopien vor einer Wiederherstellung |
-| `Vorschau/` | Entwurfs-PDFs zum Ansehen (werden überschrieben) |
+| `Vorschau/` | Entwurfs-PDFs und Vorlagen-Vorschauen zum Ansehen (werden überschrieben) |
+| `Austausch/` | CSV-Vorlage und CSV-Exporte der Mitarbeiter (vorhandene Dateien werden nie überschrieben) |
 
 - `daten.json` wird atomar geschrieben (temporäre Datei + Umbenennen). Hat sich die Datei seit dem
   Laden geändert (z. B. zweites Fenster), bricht das Speichern mit einem Hinweis ab, statt Daten zu
@@ -35,11 +36,65 @@ Alle Daten liegen **nur auf diesem Rechner** im Ordner `Lohnabrechnung-Daten` im
   schützen und den Ordner regelmäßig zusätzlich auf ein externes Laufwerk kopieren.
 - Unter „Datensicherung“ lassen sich Sicherungen anlegen, wiederherstellen und JSON-Dateien importieren.
 
+## Mitarbeiter per CSV übernehmen
+
+„Mitarbeiter“ → **„CSV importieren“**. Eine Datei kann einen oder beliebig viele Mitarbeiter enthalten
+(eine Zeile je Mitarbeiter).
+
+1. **„CSV-Vorlage öffnen“** legt `Austausch/Mitarbeiter-Vorlage.csv` an und öffnet sie (z. B. in Excel).
+   Sie enthält alle Spalten und zwei erfundene Beispielzeilen, die ersetzt oder gelöscht werden müssen.
+   Alternativ **„Vorhandene Mitarbeiter als CSV“** exportieren, in Excel ändern und wieder einlesen.
+2. In Excel als **„CSV UTF-8“** oder **„CSV (Trennzeichen-getrennt)“** speichern. Semikolon, Komma und
+   Tab sowie UTF-8 und Windows-1252 werden erkannt; Spaltennamen dürfen abweichen (z. B. „Pers.-Nr.“,
+   „Steuer-IdNr“, „Bruttogehalt“).
+3. **„CSV-Datei wählen“** – die App zeigt jede Zeile als *neu*, *Änderung* (mit „alt → neu“),
+   *unverändert* oder *Fehler* inklusive Hinweisen. Fehlerzeilen sind nicht wählbar, einzelne Zeilen
+   lassen sich abwählen.
+4. **„… Zeilen übernehmen“** – vorher wird automatisch eine Sicherung `…-vor-import.json` angelegt.
+
+Regeln:
+
+- Zuordnung zu vorhandenen Akten über die **Personalnummer**, sonst Steuer-ID, SV-Nummer oder Name +
+  Geburtsdatum (dann mit Hinweis zum Prüfen).
+- **Leere Zelle = Wert bleibt unverändert.** Für neue Mitarbeiter sind die mit `*` markierten Spalten
+  Pflicht; Beschäftigungsart setzt die passenden Vorgaben (Minijob: Schlüssel 6100, Personengruppe 109,
+  Pauschsteuer 2 %, Stundenlohn).
+- Zahlen deutsch (`3.500,00`) oder `3500`, Datum `TT.MM.JJJJ`. Excel-Fehler wie fehlende führende Null
+  bei der PLZ werden mit Hinweis korrigiert; Steuer-IDs in wissenschaftlicher Schreibweise (`8,6E+10`)
+  werden abgelehnt.
+- Krankenkassen werden über Betriebsnummer oder Namen (auch Kurzform wie „TK“) gefunden. Eine unbekannte
+  Kasse wird nur angelegt, wenn die Spalte „Zusatzbeitrag“ gefüllt ist.
+- Geprüft wird mit **derselben Prüfung wie das Formular** (`validateEmployeeMasterData`): Pflichtfelder,
+  Prüfziffern von Steuer-ID/SV-Nummer/IBAN, Dubletten, Wertebereiche.
+- Entwürfe geänderter Mitarbeiter werden wie bei jeder Stammdatenänderung als „neu berechnen“ markiert.
+
+Die Import-Logik liegt in `src/lib/import/` (`csv.ts`, `employee-csv.ts`, `employee-master.ts`) und ist
+ohne Datenbank nutzbar; eine Anbindung an die Server-Version ist noch nicht umgesetzt.
+
+## PDF-Vorlage bearbeiten
+
+Menüpunkt **„PDF-Vorlage“**:
+
+- **Texte**: alle Beschriftungen, Überschriften, Fußnoten und die Fußzeile (leeres Feld = Standardtext).
+- **Mitteilung** an alle Mitarbeiter (bis zu 2 Zeilen im Hinweisfeld oben rechts).
+- **Gestaltung**: Schrift (Helvetica, Times, Courier), Schrift-, Akzent- und Linienfarbe, Linienstärke,
+  farbige Tabellenköpfe, Logo (an/aus, Größe, Ausrichtung), Urlaubs- und Bankblock ein-/ausblenden.
+- Rechts eine **Live-Vorschau** mit einer erfundenen Beispielperson oder einer vorhandenen Abrechnung
+  (Anzeige mit pdf.js von cdnjs; ohne Internet über „Vorschau als PDF öffnen“).
+- **„Als Vorlage übernehmen“** speichert die End-Vorlage. Sie gilt für alle Entwürfe und neuen
+  Abschlüsse. Beim Abschließen wird die Vorlage mit der Abrechnung eingefroren – abgeschlossene PDFs
+  bleiben unverändert und werden bei Bedarf identisch neu erzeugt.
+
+Seitenaufbau, Beträge und gesetzlich nötige Angaben (Kennzeichen, Korrektur-/Pauschsteuerhinweise) sind
+nicht abschaltbar. Unzulässige Eingaben (Zeichen außerhalb der PDF-Schrift, zu wenig Kontrast, zu lange
+Texte) werden mit Meldung abgelehnt. Ohne Vorlage entsteht exakt das bisherige PDF; die Server-Version
+nutzt weiterhin die Standardvorlage (`src/lib/pdf/payslip-template.ts`).
+
 ## Umfang im Vergleich zur Server-Version
 
 | Enthalten | Nicht enthalten (nur Server-Version) |
 |---|---|
-| Firma mit Logo, Krankenkassen, Mitarbeiter-Stammdaten mit Prüfung (IBAN, Steuer-ID, SV-Nummer …) | Mehrere Benutzer, Anmeldung, Rollen/Rechte, Zwei-Faktor-Anmeldung, Audit-Protokoll |
+| Firma mit Logo, Krankenkassen, Mitarbeiter-Stammdaten mit Prüfung (IBAN, Steuer-ID, SV-Nummer …), CSV-Import/-Export, bearbeitbare PDF-Vorlage | Mehrere Benutzer, Anmeldung, Rollen/Rechte, Zwei-Faktor-Anmeldung, Audit-Protokoll |
 | Monatsabrechnung: Stunden/Zeiten, manuelle Lohnarten, automatische Positionen, Entwürfe für alle | SEPA-Überweisungsdatei, Lohnkonto-PDF, DSGVO-Auskunft, Auswertungen |
 | Berechnung mit amtlicher Lohnsteuer, SV, Umlagen, Märzklausel, Jahreswerten | Vergütungshistorie (Änderungen im Monat), Urlaubsverwaltung als eigene Seite |
 | Abschließen mit PDF (inkl. SHA-256), Korrekturversionen, Archiv | Verschlüsselte Ablage sensibler Felder, verschlüsselte Backups |
