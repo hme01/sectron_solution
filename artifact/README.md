@@ -8,12 +8,13 @@ Oberfläche sind eigenständig.
 ## Installation (Anwender)
 
 1. Claude-Desktop-App öffnen und das veröffentlichte Artefakt „Sectron Lohn“ aufrufen.
-2. **„Als App installieren“** klicken und bestätigen – die App erscheint mit eigenem Symbol im Startmenü
+2. **„Herunterladen und installieren“** klicken und bestätigen (oder im Menü des Artefakts „Als App
+   installieren“) – die App erscheint mit eigenem Symbol im Startmenü
    bzw. im Dock und öffnet sich in einem eigenen Fenster.
 3. Beim ersten Start einmalig **„Zugriff erlauben“** (Dateizugriff), damit die App ihren Datenordner
    anlegen und PDFs öffnen kann.
 
-Im normalen Browser oder auf dem Handy zeigt das Artefakt nur die Installationsseite – gerechnet wird
+Im normalen Browser oder auf dem Handy zeigt das Artefakt nur die Installationsseite mit dem Weg zur Claude-Desktop-App – gerechnet wird
 ausschließlich in der installierten App, weil nur dort Dateien auf dem Rechner gespeichert werden können.
 
 ## Datenablage
