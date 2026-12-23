@@ -2,19 +2,14 @@ import "server-only";
 import { z } from "zod";
 import { ForbiddenError, UnauthenticatedError } from "@/lib/auth/guard";
 import { logger } from "@/lib/logger";
+import { UserError } from "@/lib/errors";
 
 /** Einheitliches Ergebnis aller Server Actions. */
 export type ActionResult<T = undefined> =
   | { ok: true; message?: string; data?: T }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
-/** Fachlicher Fehler mit für Benutzer verständlicher Meldung. */
-export class UserError extends Error {
-  constructor(message: string, readonly fieldErrors?: Record<string, string>) {
-    super(message);
-    this.name = "UserError";
-  }
-}
+export { UserError };
 
 /** Optimistische Sperre verletzt – Datensatz wurde zwischenzeitlich geändert. */
 export class ConflictError extends UserError {

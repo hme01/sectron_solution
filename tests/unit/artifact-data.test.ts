@@ -1,13 +1,14 @@
 /** Datenverwaltung der Artefakt-App: Migration, Stände mit Gültigkeit, Verlauf, Papierkorb, Urlaub, Suche, Sicherung. */
 import { beforeEach, describe, expect, it } from "vitest";
-import { saveAbsence, vacationAccount, absenceDaysInMonth } from "../../artifact/lib/absences";
-import { createPackage, mergeBackup, previewRestore, readPackage, isSafePath } from "../../artifact/lib/backup";
-import { addDocument, assignDocument, createEmployee, employeeGaps, employeeProblems, fieldSource, historyOf, saveInsurer, setArchived, updateEmployee } from "../../artifact/lib/changes";
-import { emptyStore, newId, parseStore, payslipNumber, payslipPerson, type ChangeMeta, type DocumentEntry, type Employee, type Payslip, type Store } from "../../artifact/lib/model";
-import { openTasks, searchStore } from "../../artifact/lib/overview";
-import { calculate, defaultTime, isStale, vacationSummary } from "../../artifact/lib/payroll";
-import { asOf, blockPeriods, defaultValidFrom, masterOnly, refreshCurrent } from "../../artifact/lib/periods";
-import { deleteDocuments, deleteEmployees, deleteInsurers, deletePayslips, purgeTrash, restoreTrash } from "../../artifact/lib/trash";
+import { saveAbsence, vacationAccount, absenceDaysInMonth } from "@/lib/records/absences";
+import { createPackage, mergeBackup, previewRestore, readPackage, isSafePath } from "@/lib/records/package";
+import { addDocument, assignDocument, createEmployee, employeeGaps, employeeProblems, fieldSource, historyOf, saveInsurer, setArchived, updateEmployee } from "@/lib/records/changes";
+import { emptyStore, newId, parseStore, payslipNumber, payslipPerson, type ChangeMeta, type DocumentEntry, type Employee, type Payslip, type Store } from "@/lib/records/model";
+import { openTasks, searchStore } from "@/lib/records/overview";
+import { calculate, defaultTime } from "../../artifact/lib/payroll";
+import { isStale, vacationSummary } from "@/lib/records/snapshot";
+import { asOf, blockPeriods, defaultValidFrom, masterOnly, refreshCurrent } from "@/lib/records/periods";
+import { deleteDocuments, deleteEmployees, deleteInsurers, deletePayslips, purgeTrash, restoreTrash } from "@/lib/records/trash";
 import { newEmployeeDefaults } from "@/lib/import/employee-master";
 import { svNumber, taxId } from "../helpers/import-data";
 

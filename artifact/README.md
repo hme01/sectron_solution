@@ -145,7 +145,8 @@ LOHN_PAKET=<Sicherungspaket.zip> xvfb-run -a -s "-screen 0 1360x900x24" node art
 | Datei | Zweck |
 |---|---|
 | `artifact/core.ts` | Browser-Kern `LohnCore`: öffentliche Funktionen für die Oberfläche |
-| `artifact/lib/*` | Datenlogik ohne Oberfläche: Datenmodell, Zeiträume, Import, Dokumente, Export, Papierkorb, Sicherung, Übersicht. **Keine eigene Lohnberechnung** – gerechnet wird mit `calculatePayroll` |
+| `src/lib/records/*` | Datenlogik ohne Oberfläche, gemeinsam mit der Server-Version: Datenmodell, Zeiträume, Import, Dokumente, Export, Papierkorb, Sicherung, Übersicht |
+| `artifact/lib/*` | Abrechnung (**keine eigene Lohnberechnung** – gerechnet wird mit `calculatePayroll`) und Texterkennung im Browser |
 | `artifact/shims/*` | Ersatz für serverseitige Module (Logo aus dem Datenbestand, Klartext statt Entschlüsselung) |
 | `artifact/app.html`, `artifact/js/*` | Oberfläche als klassische Skripte mit gemeinsamem Namensraum; Reihenfolge steht in `app.html`, Grundfunktionen in `basis.js` |
 | `artifact/datei/datei.js` | nur in der heruntergeladenen Datei: Datenordner über die Ordnerauswahl des Browsers, Startbildschirme, eingebettete Bausteine. Bildet die Schnittstelle der Desktop-App nach, damit alle Ansichten unverändert bleiben |

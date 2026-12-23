@@ -10,7 +10,7 @@ import {
 } from "./model";
 import { log, nextPersonnelNumber } from "./changes";
 import { blockPeriods } from "./periods";
-import { vacationSummary } from "./payroll";
+import { vacationSummary } from "./snapshot";
 
 const take = <T>(list: T[], match: (x: T) => boolean): T[] => {
   const out = list.filter(match);

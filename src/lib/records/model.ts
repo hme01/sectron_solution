@@ -1,5 +1,8 @@
 /**
- * Datenmodell der lokalen Datei (daten.json), Version 2.
+ * Gemeinsames Datenmodell der Server- und der Artefakt-Version („Bestand“).
+ *
+ * Die Server-Version baut den Bestand aus der Datenbank auf und schreibt Änderungen als Zeilen
+ * zurück (`src/server/records/*`); die Artefakt-Version speichert ihn als Datei (daten.json).
  *
  * Grundsatz: eine zentrale Mitarbeiterakte. Dokumente, Importvorgänge, Verlauf, Abwesenheiten und
  * Abrechnungen verweisen über die unveränderliche Mitarbeiter-ID darauf. Abgeschlossene
@@ -10,9 +13,10 @@ import type { PayslipTemplateInput } from "@/lib/pdf/payslip-template";
 import type { EmployeeMasterData, InsurerData, StoredEmployee } from "@/lib/import/employee-master";
 import type { InsurerRatePeriod, InsurerRecord } from "@/lib/import/insurer-csv";
 import type { Recognized } from "@/lib/import/recognize";
-import type { CompanySnapshot, MasterSnapshot } from "./payroll";
+import { UserError } from "@/lib/errors";
+import type { CompanySnapshot, MasterSnapshot } from "./snapshot";
 
-export class UserError extends Error {}
+export { UserError };
 
 export interface Company {
   name: string; legalForm?: string; managingDirector?: string; street?: string; zip?: string; city?: string; federalState: string;

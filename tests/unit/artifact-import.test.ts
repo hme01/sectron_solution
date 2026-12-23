@@ -1,16 +1,16 @@
 /** Import, Abgleich, Export und Dokumenterkennung der Artefakt-App. */
 import PDFDocument from "pdfkit";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createEmployee, updateEmployee } from "../../artifact/lib/changes";
-import { buildTable, cellText, importTemplate, systemTables, tableToCsv, tablesToXlsx, DATASETS } from "../../artifact/lib/datasets";
-import { classifyDocument, documentText, findValidFrom, readDocument } from "../../artifact/lib/documents";
-import { applyRun, closeRun, findDuplicates, newRun, planRun, readTabular, revertRun, runFromReading, type RowView } from "../../artifact/lib/imports";
-import { emptyStore, newId, type ChangeMeta, type DocumentEntry, type Employee, type ImportRun, type Payslip, type Store } from "../../artifact/lib/model";
+import { createEmployee, updateEmployee } from "@/lib/records/changes";
+import { buildTable, cellText, importTemplate, systemTables, tableToCsv, tablesToXlsx, DATASETS } from "@/lib/records/datasets";
+import { classifyDocument, documentText, findValidFrom, readDocument } from "@/lib/records/documents";
+import { applyRun, closeRun, findDuplicates, newRun, planRun, readTabular, revertRun, runFromReading, type RowView } from "@/lib/records/imports";
+import { emptyStore, newId, type ChangeMeta, type DocumentEntry, type Employee, type ImportRun, type Payslip, type Store } from "@/lib/records/model";
 import { calculate, defaultTime } from "../../artifact/lib/payroll";
-import { blockPeriods, masterOnly } from "../../artifact/lib/periods";
-import { renderTablesPdf } from "../../artifact/lib/report-pdf";
-import { deleteImports } from "../../artifact/lib/trash";
-import { readXlsx, writeXlsx } from "../../artifact/lib/xlsx";
+import { blockPeriods, masterOnly } from "@/lib/records/periods";
+import { renderTablesPdf } from "@/lib/records/report-pdf";
+import { deleteImports } from "@/lib/records/trash";
+import { readXlsx, writeXlsx } from "@/lib/records/xlsx";
 import { newEmployeeDefaults } from "@/lib/import/employee-master";
 import { extractPdf } from "@/lib/pdf/extract";
 import { renderQuestionnaire } from "@/lib/pdf/questionnaire";

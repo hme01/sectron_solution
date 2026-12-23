@@ -5,7 +5,7 @@
  */
 import type { DocumentContent, DocumentPage, TextRun } from "@/lib/import/document";
 import { parseTesseractTsv, readPdfPage, type PdfPageLike } from "@/lib/import/pdf-page";
-import { UserError } from "./model";
+import { UserError } from "@/lib/records/model";
 
 export const DOC_MAX_BYTES = 25 * 1024 * 1024;
 const MAX_PAGES = 15;

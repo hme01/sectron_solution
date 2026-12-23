@@ -1,33 +1,34 @@
 /**
  * Kern der Artefakt-Version (Desktop-App in Claude): bündelt die unveränderte Berechnungsengine, den
  * amtlichen Lohnsteuer-PAP, die Jahresparameter, die PDF-Abrechnung und die Datenverwaltung
- * (`artifact/lib/*`) für den Browser.
+ * (`src/lib/records/*`, gemeinsam mit der Server-Version) für den Browser.
  *
  * Gebaut mit `npm run artifact:build` → `artifact/dist/core.js` (globale Variable `LohnCore`).
  */
 import { renderLohnkontoPdf } from "@/lib/pdf/lohnkonto";
 import { renderQuestionnaire } from "@/lib/pdf/questionnaire";
 import { DENOMINATIONS } from "@/lib/payroll/sv-keys";
-import { UserError, type Employee, type Store } from "./lib/model";
-import { masterSnapshot } from "./lib/payroll";
-import { asOf } from "./lib/periods";
+import { UserError, type Employee, type Store } from "@/lib/records/model";
+import { masterSnapshot } from "@/lib/records/snapshot";
+import { asOf } from "@/lib/records/periods";
 import { summarizeContributions, summarizeYear } from "@/lib/payroll/summaries";
 
-export * from "./lib/model";
-export * from "./lib/periods";
+export * from "@/lib/records/model";
+export * from "@/lib/records/periods";
+export * from "@/lib/records/snapshot";
 export * from "./lib/payroll";
-export * from "./lib/changes";
-export * from "./lib/trash";
-export * from "./lib/absences";
-export * from "./lib/overview";
-export * from "./lib/datasets";
-export * from "./lib/report-pdf";
-export * from "./lib/backup";
-export * from "./lib/documents";
-export * from "./lib/imports";
+export * from "@/lib/records/changes";
+export * from "@/lib/records/trash";
+export * from "@/lib/records/absences";
+export * from "@/lib/records/overview";
+export * from "@/lib/records/datasets";
+export * from "@/lib/records/report-pdf";
+export * from "@/lib/records/package";
+export * from "@/lib/records/documents";
+export * from "@/lib/records/imports";
 export * from "./lib/extract";
-export * from "./lib/fields";
-export { readXlsx, writeXlsx } from "./lib/xlsx";
+export * from "@/lib/records/fields";
+export { readXlsx, writeXlsx } from "@/lib/records/xlsx";
 
 /** Monatssummen eines Jahres aus abgeschlossenen Abrechnungen */
 export function yearOverview(store: Store, year: number) {
