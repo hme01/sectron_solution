@@ -15,6 +15,13 @@ function New-Base64Key { return [Convert]::ToBase64String((New-RandomBytes 32)) 
 function New-Hex([int]$Count) { return ((New-RandomBytes $Count) | ForEach-Object { $_.ToString("x2") }) -join "" }
 
 if (-not (Test-Path ".env")) {
+    # Neue Schlüssel würden nicht zur vorhandenen Datenbank passen
+    if (@(docker volume ls -q --filter "name=^lohn_db-data$")[0]) {
+        Write-Err "Auf diesem PC gibt es bereits eine Lohnabrechnung mit Daten, in diesem Ordner fehlt aber die Datei .env."
+        Write-Warn "Zum Aktualisieren bitte update.bat in diesem Ordner starten - Ihre Daten bleiben erhalten."
+        Write-Warn "Nur wenn Sie ohne die bisherigen Daten neu beginnen wollen: in Docker Desktop unter 'Volumes' lohn_db-data löschen."
+        exit 1
+    }
     Write-Step "Erster Start: Konfiguration (.env) mit sicheren Zufallsschlüsseln wird erstellt"
     $dbPassword = New-Hex 24
     $adminPassword = "Start" + (New-Hex 5) + "Lohn7"

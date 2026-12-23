@@ -33,6 +33,7 @@ Ausführliche Anleitung mit Screenshots-Hinweisen und Fehlerbehebung: [docs/INST
 | Datei | Zweck |
 |---|---|
 | `start.bat` | Anwendung bauen/starten, Browser öffnen |
+| `update.bat` | Vorhandene Installation auf diese Version aktualisieren (aus dem neu entpackten Ordner starten) |
 | `stop.bat` | Anwendung stoppen (Daten bleiben erhalten) |
 | `backup.bat` | Verschlüsseltes Backup erstellen **und** Wiederherstellung testen |
 | `restore.bat` | Backup auswählen und wiederherstellen (vorher automatisches Sicherheits-Backup) |

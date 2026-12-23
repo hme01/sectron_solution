@@ -56,7 +56,7 @@ Details zum monatlichen Ablauf: [BEDIENUNG.md](BEDIENUNG.md).
 | Backup sofort | `backup.bat` (zusätzlich zum automatischen täglichen Backup um 02:30 Uhr; war der PC zu dieser Zeit aus, wird es nach dem nächsten Start nachgeholt) |
 | Wiederherstellen | `restore.bat` → Backup auswählen → `JA` eingeben |
 | Protokolle | `logs.bat` |
-| Aktualisieren | neue Programmversion einspielen (z. B. `git pull`), dann `backup.bat` und `start.bat` – Migrationen laufen automatisch |
+| Aktualisieren | `update.bat` aus dem Ordner der neuen Version (siehe unten). Mit Git: `backup.bat`, `git pull`, `start.bat` |
 
 ### Immer erreichbar (automatischer Start)
 
@@ -73,18 +73,19 @@ Details zum monatlichen Ablauf: [BEDIENUNG.md](BEDIENUNG.md).
 Backups liegen in `C:\Lohnabrechnung\backups` (verschlüsselt). Kopieren Sie diese regelmäßig zusätzlich auf ein
 externes Medium oder NAS.
 
-### Aktualisieren ohne Git (ZIP-Datei)
+### Aktualisieren mit der ZIP-Datei
 
-Ihre Daten liegen nicht im Programmordner, sondern in der Docker-Datenbank (`lohn_db-data`), in `backups` und die
-Schlüssel in `.env`. Beim Aktualisieren gilt deshalb:
+1. ZIP-Datei der neuen Version entpacken (Rechtsklick → „Alle extrahieren…“, Ort beliebig).
+2. Im entpackten Ordner **`update.bat`** doppelklicken.
 
-1. Im alten Ordner `backup.bat` ausführen, danach `stop.bat`.
-2. Alten Ordner umbenennen, z. B. `C:\Lohnabrechnung-alt`.
-3. Neue ZIP-Datei entpacken und den Ordner `C:\Lohnabrechnung` nennen.
-4. **`.env` und den Ordner `backups` aus dem alten in den neuen Ordner kopieren.** Ohne die alte `.env` passen
-   Datenbankpasswort und Schlüssel nicht mehr, und verschlüsselte Daten wären nicht lesbar.
-5. `start.bat` ausführen. Das Image wird neu gebaut (einige Minuten, Internet nötig), die Datenbank automatisch
-   angepasst.
+Das Programm startet bei Bedarf Docker Desktop, findet die vorhandene Installation selbst, erstellt und prüft ein
+Backup, tauscht die Programmdateien aus und startet neu (einige Minuten, Internet nötig). Ohne geprüftes Backup wird
+nichts geändert. `.env`, `backups` und alle Daten bleiben erhalten; die alten Programmdateien liegen danach unter
+`backups\programm-vorher-<Zeit>`. Der entpackte Ordner kann anschließend gelöscht werden.
+
+Wird die Installation nicht gefunden, fragt das Programm nach dem Ordner (dort liegt die Datei `.env`).
+`start.bat` im neu entpackten Ordner bricht mit einem Hinweis ab, solange schon eine Datenbank vorhanden ist: Dort
+fehlt Ihre `.env`, und mit neu erzeugten Schlüsseln ließe sich die Datenbank nicht öffnen.
 
 **Niemals** `docker compose down -v` verwenden – das löscht die Datenbank.
 
