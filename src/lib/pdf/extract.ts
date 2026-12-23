@@ -9,13 +9,14 @@ import { promises as fs } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { DocumentContent, DocumentPage, FormValue, TextRun } from "@/lib/import/document";
+import type { DocumentContent, DocumentPage, TextRun } from "@/lib/import/document";
+import { parseTesseractTsv, readPdfPage } from "@/lib/import/pdf-page";
+
+export { parseTesseractTsv };
 
 export const PDF_MAX_BYTES = 10 * 1024 * 1024;
 export const PDF_MAX_PAGES = 10;
 const OCR_DPI = 300;
-/** Unterhalb dieser Zeichenzahl gilt eine Seite als eingescannt (nur Seitenzahl, Stempel o. Ä.). */
-const SCAN_TEXT_LIMIT = 25;
 const TOOL_TIMEOUT_MS = 90_000;
 
 export class PdfError extends Error {}
@@ -30,23 +31,6 @@ function run(cmd: string, args: string[]): Promise<string> {
     child.on("error", (e: NodeJS.ErrnoException) => reject(e.code === "ENOENT" ? new PdfError(`Die Texterkennung ist nicht installiert (${cmd} fehlt).`) : e));
     child.on("close", (code) => (code === 0 ? resolve(Buffer.concat(out).toString("utf8")) : reject(new Error(`${cmd} beendet mit Code ${code}: ${err.slice(0, 500)}`))));
   });
-}
-
-/** Wörter aus der TSV-Ausgabe von Tesseract (Pixel → Punkte). */
-export function parseTesseractTsv(tsv: string, scale: number): TextRun[] {
-  const runs: TextRun[] = [];
-  for (const line of tsv.split("\n").slice(1)) {
-    const c = line.split("\t");
-    if (c.length < 12 || c[0] !== "5") continue;
-    const text = c.slice(11).join("\t").trim();
-    const conf = Number(c[10]);
-    if (!text || !Number.isFinite(conf) || conf < 0) continue;
-    // Linien und Rahmen erzeugen Zeichensalat mit sehr niedriger Sicherheit
-    if (conf < 25 && !/[A-Za-z0-9ÄÖÜäöü]{2,}/.test(text)) continue;
-    if (/^[|_\-—=~.·:]+$/.test(text)) continue;
-    runs.push({ text, x: Number(c[6]) * scale, y: Number(c[7]) * scale, w: Number(c[8]) * scale, h: Number(c[9]) * scale, conf });
-  }
-  return runs;
 }
 
 async function ocrPage(pdfPath: string, dir: string, page: number): Promise<TextRun[]> {
@@ -72,20 +56,6 @@ function fontDir(): string | undefined {
   }
 }
 
-interface Widget {
-  subtype?: string;
-  fieldType?: string;
-  fieldName?: string;
-  alternativeText?: string;
-  fieldValue?: unknown;
-  buttonValue?: unknown;
-  exportValue?: unknown;
-  checkBox?: boolean;
-  radioButton?: boolean;
-  hidden?: boolean;
-  rect: number[];
-}
-
 export async function extractPdf(data: Uint8Array, opts: { ocr?: boolean } = {}): Promise<DocumentContent> {
   if (data.length > PDF_MAX_BYTES) throw new PdfError("Die PDF-Datei ist größer als 10 MB. Bitte mit geringerer Auflösung scannen (300 dpi genügen).");
   if (data.length < 8 || Buffer.from(data.subarray(0, 1024)).indexOf("%PDF-") < 0) throw new PdfError("Die Datei ist keine PDF-Datei.");
@@ -105,35 +75,10 @@ export async function extractPdf(data: Uint8Array, opts: { ocr?: boolean } = {})
   try {
     for (let n = 1; n <= Math.min(doc.numPages, PDF_MAX_PAGES); n++) {
       const page = await doc.getPage(n);
-      const view = page.getViewport({ scale: 1 });
-      const content = await page.getTextContent();
-      let runs: TextRun[] = [];
-      for (const item of content.items) {
-        if (!("str" in item) || !item.str.trim()) continue;
-        const [x, y] = view.convertToViewportPoint(item.transform[4] as number, item.transform[5] as number) as [number, number];
-        const h = item.height || Math.abs(item.transform[3] as number) || 10;
-        runs.push({ text: item.str, x, y: y - h, w: item.width, h, conf: 100 });
-      }
-      const fields: FormValue[] = [];
-      for (const a of (await page.getAnnotations()) as Widget[]) {
-        if (a.subtype !== "Widget" || !a.fieldName || a.hidden) continue;
-        const [x1, y1] = view.convertToViewportPoint(a.rect[0]!, a.rect[1]!) as [number, number];
-        const [x2, y2] = view.convertToViewportPoint(a.rect[2]!, a.rect[3]!) as [number, number];
-        const box = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
-        const raw = Array.isArray(a.fieldValue) ? a.fieldValue.join(", ") : typeof a.fieldValue === "string" ? a.fieldValue : "";
-        if (a.fieldType === "Btn") {
-          if (!a.checkBox && !a.radioButton) continue;
-          const option = String(a.checkBox ? (a.exportValue ?? "") : (a.buttonValue ?? ""));
-          const checked = raw !== "" && raw !== "Off" && (a.checkBox ? true : raw === option);
-          fields.push({ name: a.fieldName, title: a.alternativeText ?? "", kind: a.checkBox ? "checkbox" : "radio", value: checked ? option : "", checked, ...box });
-        } else if (a.fieldType === "Tx" || a.fieldType === "Ch") {
-          fields.push({ name: a.fieldName, title: a.alternativeText ?? "", kind: a.fieldType === "Ch" ? "choice" : "text", value: raw.replace(/\r\n?|\n/g, " ").trim(), checked: false, ...box });
-        }
-      }
-      const chars = runs.reduce((s, r) => s + r.text.trim().length, 0);
-      const filled = fields.some((f) => f.value !== "" || f.checked);
+      const { width, height, fields, scanned, ...read } = await readPdfPage(page);
+      let runs = read.runs;
       let ocr = false;
-      if (chars < SCAN_TEXT_LIMIT && !filled && opts.ocr !== false) {
+      if (scanned && opts.ocr !== false) {
         if (!tmp) {
           tmp = await fs.mkdtemp(join(tmpdir(), "lohn-ocr-"));
           await fs.writeFile(join(tmp, "eingabe.pdf"), data, { mode: 0o600 });
@@ -142,7 +87,7 @@ export async function extractPdf(data: Uint8Array, opts: { ocr?: boolean } = {})
         ocr = true;
         if (runs.length === 0) notes.push(`Seite ${n}: kein Text erkannt.`);
       }
-      pages.push({ width: view.width, height: view.height, runs, fields, ocr });
+      pages.push({ width, height, runs, fields, ocr });
       page.cleanup();
     }
   } finally {

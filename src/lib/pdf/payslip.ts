@@ -12,6 +12,7 @@
  * Bewusst ohne Markenfarben: die Abrechnung bleibt neutral schwarz/weiß.
  */
 import PDFDocument from "pdfkit";
+import { concatChunks } from "./chunks";
 import { decryptString } from "@/lib/crypto";
 import type { PayrollResult, ResultLine } from "@/lib/payroll/engine/types";
 import { payslipCumulative, type PayslipCumulative } from "@/lib/payroll/cumulative";
@@ -84,18 +85,6 @@ const NB_BOTTOM = 695.0;
 const BOX_BOTTOM = 763.3;
 
 type Align = "left" | "right" | "center";
-
-/** Fügt die PDF-Datenblöcke zusammen – in Node als Buffer, im Browser (Artefakt-Version) als Uint8Array. */
-function concatChunks(chunks: Uint8Array[]): Buffer {
-  if (typeof Buffer !== "undefined") return Buffer.concat(chunks);
-  const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
-  let pos = 0;
-  for (const c of chunks) {
-    out.set(c, pos);
-    pos += c.length;
-  }
-  return out as unknown as Buffer;
-}
 
 export async function renderPayslipPdf(input: PayslipPdfInput): Promise<Buffer> {
   const { result: r, master: m, company: c, payslip: p } = input;

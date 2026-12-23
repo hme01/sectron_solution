@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/guard";
 import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
+import { deletableFromYear, RETENTION_YEARS } from "@/lib/retention";
 import { eraseEmployees } from "./erase";
 
 /**
@@ -13,7 +14,7 @@ import { eraseEmployees } from "./erase";
  * entfernen, sondern nur nach einem vollständigen, verschlüsselten Archiv-Export
  * über die gesonderte Bereinigung.
  */
-export const RETENTION_YEARS = 10;
+export { RETENTION_YEARS };
 
 export interface RetentionInfo {
   /** Abgeschlossene bzw. korrigierte Abrechnungen */
@@ -37,7 +38,7 @@ export async function retentionInfo(employeeIds?: string[], now = new Date()): P
   const currentYear = now.getUTCFullYear();
   return new Map(rows.map((r) => {
     const exit = exits.find((e) => e.id === r.employeeId)?.exitDate?.getUTCFullYear() ?? 0;
-    const deletableFrom = Math.max(exit, r._max.year ?? 0) + RETENTION_YEARS + 1;
+    const deletableFrom = deletableFromYear(r._max.year ?? 0, exit);
     return [r.employeeId, { payslips: r._count._all, deletableFrom, bound: currentYear < deletableFrom }];
   }));
 }
@@ -57,7 +58,7 @@ export async function retentionCandidates(now = new Date()) {
   return employees
     .map((e) => {
       const lastYear = Math.max(e.exitDate?.getUTCFullYear() ?? 0, e.payslips[0]?.year ?? 0);
-      return { ...e, lastYear, deletableFrom: lastYear + RETENTION_YEARS + 1 };
+      return { ...e, lastYear, deletableFrom: deletableFromYear(lastYear) };
     })
     .filter((e) => e.lastYear > 0 && currentYear >= e.deletableFrom);
 }

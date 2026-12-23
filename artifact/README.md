@@ -23,53 +23,67 @@ Alle Daten liegen **nur auf diesem Rechner** im Ordner `Lohnabrechnung-Daten` im
 
 | Datei / Ordner | Inhalt |
 |---|---|
-| `daten.json` | Firma, Logo, Krankenkassen, Mitarbeiter, alle Abrechnungen (Eingaben, Ergebnis, Stammdaten-Stand) |
+| `daten.json` | Firma, Krankenkassen, Mitarbeiter mit Gültigkeitszeiträumen, Abrechnungen, Abwesenheiten, Dokumentenverzeichnis, Importhistorie, Änderungsverlauf, Papierkorb |
 | `Abrechnungen/<Jahr>/` | PDF jeder abgeschlossenen Abrechnung, z. B. `2026-03_1001_Name_v1.pdf` (Korrektur = `_v2`) |
-| `Sicherungen/` | automatische Tagessicherung beim ersten Speichern eines Tages (die letzten 30 bleiben), manuelle Sicherungen (`-manuell`) und Sicherheitskopien vor einer Wiederherstellung |
+| `Dokumente/` | Originale der abgelegten Dokumente (Fragebögen, Verträge, Bescheinigungen …) |
+| `Importe/` | Originaldateien der Importvorgänge |
+| `Sicherungen/` | automatische Tagessicherung vor der ersten Änderung eines Tages (die letzten 30), Sicherheitskopien vor Import (die letzten 10) und Wiederherstellung, Sicherungspakete (ZIP) |
+| `Austausch/` | Exporte und Vorlagen (vorhandene Dateien werden nie überschrieben) |
 | `Vorschau/` | Entwurfs-PDFs und Vorlagen-Vorschauen zum Ansehen (werden überschrieben) |
-| `Austausch/` | CSV-Vorlage und CSV-Exporte der Mitarbeiter (vorhandene Dateien werden nie überschrieben) |
 
 - `daten.json` wird atomar geschrieben (temporäre Datei + Umbenennen). Hat sich die Datei seit dem
   Laden geändert (z. B. zweites Fenster), bricht das Speichern mit einem Hinweis ab, statt Daten zu
   überschreiben.
-- Die Daten sind **nicht verschlüsselt**. Den Rechner mit BitLocker (Windows) bzw. FileVault (Mac)
-  schützen und den Ordner regelmäßig zusätzlich auf ein externes Laufwerk kopieren.
-- Unter „Datensicherung“ lassen sich Sicherungen anlegen, wiederherstellen und JSON-Dateien importieren.
+- Ein Datenbestand der ersten App-Fassung wird beim Öffnen übernommen. Der alte Stand bleibt als
+  `Sicherungen/daten-…-vor-umstellung.json` erhalten; abgeschlossene Abrechnungen ändern sich nicht.
+- Die Daten sind **nicht verschlüsselt**, auch nicht im Sicherungspaket. Den Rechner mit BitLocker
+  (Windows) bzw. FileVault (Mac) schützen und Sicherungen zusätzlich auf einem externen Laufwerk ablegen.
+- PDF-Auslesen und Texterkennung laufen in der App selbst (pdf.js, Tesseract mit deutschem Modell). Es
+  werden **keine Dokumente oder Daten an KI-, OCR- oder andere Dienste übertragen**.
 
-## Mitarbeiter per CSV übernehmen
+## Import
 
-„Mitarbeiter“ → **„CSV importieren“**. Eine Datei kann einen oder beliebig viele Mitarbeiter enthalten
-(eine Zeile je Mitarbeiter).
+„Import“ → Dateien ablegen oder auswählen, auch mehrere auf einmal.
 
-1. **„CSV-Vorlage öffnen“** legt `Austausch/Mitarbeiter-Vorlage.csv` an und öffnet sie (z. B. in Excel).
-   Sie enthält alle Spalten und zwei erfundene Beispielzeilen, die ersetzt oder gelöscht werden müssen.
-   Alternativ **„Vorhandene Mitarbeiter als CSV“** exportieren, in Excel ändern und wieder einlesen.
-2. In Excel als **„CSV UTF-8“** oder **„CSV (Trennzeichen-getrennt)“** speichern. Semikolon, Komma und
-   Tab sowie UTF-8 und Windows-1252 werden erkannt; Spaltennamen dürfen abweichen (z. B. „Pers.-Nr.“,
-   „Steuer-IdNr“, „Bruttogehalt“).
-3. **„CSV-Datei wählen“** – die App zeigt jede Zeile als *neu*, *Änderung* (mit „alt → neu“),
-   *unverändert* oder *Fehler* inklusive Hinweisen. Fehlerzeilen sind nicht wählbar, einzelne Zeilen
-   lassen sich abwählen.
-4. **„… Zeilen übernehmen“** – vorher wird automatisch eine Sicherung `…-vor-import.json` angelegt.
+| Datei | Verwendung |
+|---|---|
+| CSV, Excel (XLSX) | Mitarbeiter oder Krankenkassen, eine Zeile je Datensatz; Vorlagen stehen auf der Seite bereit |
+| PDF | ausgefüllte Stammdatenfragebögen (auch als Formular), Arbeitsverträge, Gehaltsschreiben, Bescheinigungen, Krankenkassenschreiben |
+| Scan-PDF, JPG, PNG | wie PDF, über die eingebaute Texterkennung |
+
+1. Die Datei wird gelesen und mit dem Bestand verglichen. **Gespeichert wird erst nach „übernehmen“.**
+2. Jeder Datensatz ist *neu*, *ändert Angaben*, *unverändert*, *bitte prüfen* oder *Fehler*. „Prüfen“ zeigt je
+   Angabe den bisherigen und den neuen Wert; jede Angabe lässt sich korrigieren oder abwählen.
+3. Unsicher gelesene oder widersprüchliche Werte müssen ausdrücklich bestätigt werden.
+4. Vor der Übernahme entsteht eine Sicherheitskopie. Ein Import lässt sich rückgängig machen; Mitarbeiter, die
+   danach geändert oder abgerechnet wurden, bleiben dabei unverändert und werden genannt.
 
 Regeln:
 
-- Zuordnung zu vorhandenen Akten über die **Personalnummer**, sonst Steuer-ID, SV-Nummer oder Name +
-  Geburtsdatum (dann mit Hinweis zum Prüfen).
-- **Leere Zelle = Wert bleibt unverändert.** Für neue Mitarbeiter sind die mit `*` markierten Spalten
-  Pflicht; Beschäftigungsart setzt die passenden Vorgaben (Minijob: Schlüssel 6100, Personengruppe 109,
-  Pauschsteuer 2 %, Stundenlohn).
-- Zahlen deutsch (`3.500,00`) oder `3500`, Datum `TT.MM.JJJJ`. Excel-Fehler wie fehlende führende Null
-  bei der PLZ werden mit Hinweis korrigiert; Steuer-IDs in wissenschaftlicher Schreibweise (`8,6E+10`)
-  werden abgelehnt.
-- Krankenkassen werden über Betriebsnummer oder Namen (auch Kurzform wie „TK“) gefunden. Eine unbekannte
-  Kasse wird nur angelegt, wenn die Spalte „Zusatzbeitrag“ gefüllt ist.
-- Geprüft wird mit **derselben Prüfung wie das Formular** (`validateEmployeeMasterData`): Pflichtfelder,
-  Prüfziffern von Steuer-ID/SV-Nummer/IBAN, Dubletten, Wertebereiche.
-- Entwürfe geänderter Mitarbeiter werden wie bei jeder Stammdatenänderung als „neu berechnen“ markiert.
+- Zuordnung über Mitarbeiter-ID, Personalnummer, Steuer-ID, SV-Nummer oder Name + Geburtsdatum. Vorhandene
+  Mitarbeiter werden ergänzt und **nie doppelt angelegt**; bei mehreren Treffern wird gefragt. Nennt ein Dokument in einer Personalakte erkennbar eine
+  andere Person, muss erst geklärt werden, zu wem die Angaben gehören.
+- **Leere Zelle = Wert bleibt unverändert.** Nur der Nachname und der Vorname sind nötig; was für die
+  Abrechnung fehlt, erscheint unter „Offene Daten und Aufgaben“.
+- Änderungen bekommen ein Gültigkeitsdatum. Bereits abgeschlossene Monate bleiben unberührt.
+- Geprüft wird mit **derselben Prüfung wie das Formular** (`validateEmployeeMasterData`).
+- Eine unbekannte Krankenkasse wird angelegt; abgerechnet werden kann erst, wenn ihre Sätze eingetragen sind.
+- Die **Importhistorie** zeigt Status und Zähler je Vorgang. Vorgänge lassen sich wieder öffnen, verwerfen
+  und löschen; dieselbe Datei wird beim zweiten Einlesen erkannt.
 
-Die Import-Logik liegt in `src/lib/import/` (`csv.ts`, `employee-csv.ts`, `employee-master.ts`) und ist
-ohne Datenbank nutzbar; eine Anbindung an die Server-Version ist noch nicht umgesetzt.
+## Export
+
+„Export“ → Daten, Mitarbeiter, Zeitraum, Spalten und Format (Excel, CSV, PDF) wählen; die Vorschau zeigt
+genau das, was ausgegeben wird. Dazu „Vollständiger Systemexport“ (Excel mit allen Bereichen),
+„Sicherungspaket“ (ZIP mit Daten und Originalen) und „Alle Lohnabrechnungen“ (PDF im ZIP). Ein
+Mitarbeiter-Export lässt sich in Excel ändern und wieder einlesen.
+
+## Löschen und Papierkorb
+
+Das Papierkorb-Symbol steht an jedem Datensatz, in Listen gibt es Mehrfachauswahl. Gelöschtes liegt mit
+allen Verknüpfungen im **Papierkorb** und lässt sich wiederherstellen, bis der Papierkorb geleert wird.
+Abgeschlossene Abrechnungen bleiben im Archiv erhalten, auch wenn der Mitarbeiter gelöscht ist; sie sind
+erst nach Ablauf der Aufbewahrungsfrist löschbar (`src/lib/retention.ts`).
 
 ## PDF-Vorlage bearbeiten
 
@@ -80,7 +94,7 @@ Menüpunkt **„PDF-Vorlage“**:
 - **Gestaltung**: Schrift (Helvetica, Times, Courier), Schrift-, Akzent- und Linienfarbe, Linienstärke,
   farbige Tabellenköpfe, Logo (an/aus, Größe, Ausrichtung), Urlaubs- und Bankblock ein-/ausblenden.
 - Rechts eine **Live-Vorschau** mit einer erfundenen Beispielperson oder einer vorhandenen Abrechnung
-  (Anzeige mit pdf.js von cdnjs; ohne Internet über „Vorschau als PDF öffnen“).
+  (pdf.js wird mitgeliefert).
 - **„Als Vorlage übernehmen“** speichert die End-Vorlage. Sie gilt für alle Entwürfe und neuen
   Abschlüsse. Beim Abschließen wird die Vorlage mit der Abrechnung eingefroren – abgeschlossene PDFs
   bleiben unverändert und werden bei Bedarf identisch neu erzeugt.
@@ -94,30 +108,40 @@ nutzt weiterhin die Standardvorlage (`src/lib/pdf/payslip-template.ts`).
 
 | Enthalten | Nicht enthalten (nur Server-Version) |
 |---|---|
-| Firma mit Logo, Krankenkassen, Mitarbeiter-Stammdaten mit Prüfung (IBAN, Steuer-ID, SV-Nummer …), CSV-Import/-Export, bearbeitbare PDF-Vorlage | Mehrere Benutzer, Anmeldung, Rollen/Rechte, Zwei-Faktor-Anmeldung, Audit-Protokoll |
-| Monatsabrechnung: Stunden/Zeiten, manuelle Lohnarten, automatische Positionen, Entwürfe für alle | SEPA-Überweisungsdatei, Lohnkonto-PDF, DSGVO-Auskunft, Auswertungen |
-| Berechnung mit amtlicher Lohnsteuer, SV, Umlagen, Märzklausel, Jahreswerten | Vergütungshistorie (Änderungen im Monat), Urlaubsverwaltung als eigene Seite |
-| Abschließen mit PDF (inkl. SHA-256), Korrekturversionen, Archiv | Verschlüsselte Ablage sensibler Felder, verschlüsselte Backups |
-| Blockierende Hinweise und Warnungen wie in der Server-Version | Datenaustausch mit der Docker-/Server-Installation (die Datenbestände sind getrennt) |
+| Personalakte je Mitarbeiter mit Dokumenten, Vergütungs- und Änderungsverlauf | Mehrere Benutzer, Anmeldung, Rollen/Rechte, Zwei-Faktor-Anmeldung |
+| Import und Export, Massenbearbeitung, zentrale Suche, Papierkorb | SEPA-Überweisungsdatei, DSGVO-Auskunft als PDF |
+| Monatsabrechnung, automatische Positionen, Korrekturversionen, Archiv, bearbeitbare PDF-Vorlage | Verschlüsselte Ablage sensibler Felder, verschlüsselte Backups |
+| Urlaub und Fehlzeiten, Auswertungen, Lohnkonto (PDF), Krankenkassen mit Zeiträumen | Datenaustausch mit der Docker-/Server-Installation (die Datenbestände sind getrennt) |
+
+Ändert sich ein Stand mitten im Monat (z. B. Gehalt ab dem 15.), rechnet die App mit dem am Monatsende
+gültigen Stand und zeigt eine Warnung, die vor dem Abschluss bestätigt werden muss.
 
 ## Entwicklung
 
 ```bash
-npm run artifact:build   # erzeugt artifact/dist/core.js (nicht eingecheckt)
+npm --prefix artifact ci --ignore-scripts   # einmalig: Bausteine der Texterkennung
+npm run artifact:build                      # erzeugt artifact/dist (nicht eingecheckt)
+npx vitest run --project unit artifact      # Datenlogik der App
+
+# Browser-Prüfungen (Playwright mit Chromium), Bildschirmfotos nach <ordner>
+LOHN_HOME=<leerer-ordner> node artifact/test/app.e2e.cjs <ordner>
+LOHN_HOME=<derselbe-ordner> node artifact/test/ansicht.e2e.cjs <ordner>
+LOHN_PLATFORM=win32 node artifact/test/app.e2e.cjs <ordner>   # mit nachgebildeten Windows-Pfaden
 ```
 
 | Datei | Zweck |
 |---|---|
-| `artifact/core.ts` | Browser-Kern: bildet die lokalen Daten auf `calculatePayroll`, `payslipCumulative` und das PDF ab – **keine eigene Berechnungslogik** |
-| `artifact/shims/*` | Ersatz für serverseitige Module (Logo aus dem Datenbestand statt aus dem Dokumentenspeicher, Klartext statt Entschlüsselung) |
-| `artifact/build.mjs` | esbuild-Bündelung; bricht ab, falls serverseitiger Code (`server-only`, `@/server/*`, Prisma, `node:*`) hineingerät |
-| `artifact/app.html` | Oberfläche (eine Seite) mit Speicherung über die Desktop-Schnittstelle der Claude-App |
+| `artifact/core.ts` | Browser-Kern `LohnCore`: öffentliche Funktionen für die Oberfläche |
+| `artifact/lib/*` | Datenlogik ohne Oberfläche: Datenmodell, Zeiträume, Import, Dokumente, Export, Papierkorb, Sicherung, Übersicht. **Keine eigene Lohnberechnung** – gerechnet wird mit `calculatePayroll` |
+| `artifact/shims/*` | Ersatz für serverseitige Module (Logo aus dem Datenbestand, Klartext statt Entschlüsselung) |
+| `artifact/app.html`, `artifact/js/*` | Oberfläche als klassische Skripte mit gemeinsamem Namensraum; Reihenfolge steht in `app.html`, Grundfunktionen in `basis.js` |
+| `artifact/build.mjs` | Bündelung nach `artifact/dist`; bricht ab, falls serverseitiger Code (`server-only`, `@/server/*`, Prisma, `node:*`) hineingerät |
+| `artifact/test/*` | Browser-Prüfungen mit nachgebildeter Desktop-Schnittstelle und echtem Ordner; Beispieldateien mit erfundenen Personen |
 
-Gemeinsam genutzte reine Funktionen für Jahreswerte liegen in `src/lib/payroll/ytd.ts` und werden auch
-von `src/server/services/payroll.ts` verwendet.
+Gemeinsam genutzte reine Funktionen (Jahreswerte, Summen, Aufbewahrungsfrist, PDF-Auslesen) liegen in
+`src/lib/` und werden auch von der Server-Version verwendet.
 
-Veröffentlichung als Artefakt: Seite `artifact/app.html` mit den Zusatzdateien `core.js`
-(aus `artifact/dist/`) und `logo-white.svg` (aus `public/brand/sectron-logo-white.svg`) sowie der
+Veröffentlichung als Artefakt: alle Dateien aus `artifact/dist/` unter ihren relativen Pfaden sowie die
 Fähigkeit `desktop`. Die Seite fordert über ihr Manifest das Recht `full-access` (Dateizugriff) an.
 
 Nach Änderungen an Engine, Parametern oder PDF muss das Artefakt neu gebaut und neu veröffentlicht

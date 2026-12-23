@@ -1,10 +1,14 @@
-// Baut artifact/dist/core.js (Engine, PAP, Jahresparameter, PDF) für die Artefakt-Version.
+// Baut die Artefakt-App nach artifact/dist: core.js (Engine, PAP, Jahresparameter, PDF, Datenverwaltung),
+// die Seite mit ihren unveränderten Skripten und die Bausteine für PDF-Anzeige und Texterkennung.
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const dist = path.join(root, "artifact/dist");
+await rm(dist, { recursive: true, force: true });
+await mkdir(path.join(dist, "vendor"), { recursive: true });
 const shim = (f) => path.join(root, "artifact/shims", f);
 
 const aliases = {
@@ -45,3 +49,41 @@ await build({
   logLevel: "info",
   banner: { js: "/* Lohnabrechnung – Artefakt-Kern (Engine, amtlicher Lohnsteuer-PAP, PDF). Erzeugt mit npm run artifact:build. */" },
 });
+
+// ---------------------------------------------------------------- Seite
+await copyFile(path.join(root, "artifact/app.html"), path.join(dist, "index.html"));
+await cp(path.join(root, "artifact/js"), path.join(dist, "js"), { recursive: true });
+await copyFile(path.join(root, "public/brand/sectron-logo-white.svg"), path.join(dist, "logo-white.svg"));
+
+// ---------------------------------------------------------------- pdf.js (Anzeige und Auslesen)
+const pdfjs = path.join(root, "node_modules/pdfjs-dist");
+await copyFile(path.join(pdfjs, "legacy/build/pdf.min.mjs"), path.join(dist, "vendor/pdf.js"));
+await copyFile(path.join(pdfjs, "legacy/build/pdf.worker.min.mjs"), path.join(dist, "vendor/pdf.worker.js"));
+// Bilddekoder für Scans (JBIG2, JPEG 2000) als JavaScript
+for (const f of ["jbig2_nowasm_fallback.js", "openjpeg_nowasm_fallback.js"]) await copyFile(path.join(pdfjs, "wasm", f), path.join(dist, "vendor", f));
+
+// ---------------------------------------------------------------- Texterkennung (Tesseract, deutsch)
+const ocr = path.join(root, "artifact/node_modules");
+try {
+  await copyFile(path.join(ocr, "tesseract.js/dist/tesseract.min.js"), path.join(dist, "vendor/tesseract.js"));
+  // Rechenkern (WebAssembly eingebettet) und Worker in einer Datei – nichts wird aus dem Netz nachgeladen
+  const core = await readFile(path.join(ocr, "tesseract.js-core/tesseract-core-simd-lstm.wasm.js"), "utf8");
+  const source = (await readFile(path.join(ocr, "tesseract.js/dist/worker.min.js"), "utf8")).replace(/\n\/\/# sourceMappingURL=.*$/, "");
+  // Fehler in tesseract.js 7.0.0: ein mitgegebenes Sprachmodell wird mit seinem Inhalt statt mit seinem Kürzel angesprochen
+  const bug = '"string"==typeof t?t:t.data})).join("+")';
+  if (source.split(bug).length !== 2) throw new Error("tesseract.js hat sich geändert – Anpassung in artifact/build.mjs prüfen.");
+  const worker = source.replace(bug, bug.replace("t.data", "t.code"));
+  await writeFile(path.join(dist, "vendor/ocr-worker.js"), `${core}\n;${worker}`);
+  const model = await readFile(path.join(ocr, "@tesseract.js-data/deu/4.0.0_best_int/deu.traineddata.gz"));
+  await writeFile(path.join(dist, "vendor/ocr-deu.json"), JSON.stringify({ sprache: "deu", gzip: true, daten: model.toString("base64") }));
+} catch (e) {
+  if (e.code !== "ENOENT") throw e;
+  console.error("Texterkennung fehlt: bitte einmalig »npm --prefix artifact ci --ignore-scripts« ausführen.");
+  process.exit(1);
+}
+await writeFile(path.join(dist, "vendor/LIZENZEN.txt"), [
+  "pdf.js – Copyright Mozilla Foundation, Apache License 2.0",
+  "JBIG2-Dekoder (PDFium), OpenJPEG – BSD-Lizenzen, siehe pdfjs-dist/wasm",
+  "Tesseract.js, Tesseract.js-core, Tesseract OCR und deutsches Sprachmodell – Apache License 2.0",
+  "pdfkit, fflate, fast-xml-parser, decimal.js, zod – MIT-Lizenz",
+].join("\n") + "\n");

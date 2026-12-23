@@ -29,7 +29,11 @@ export interface StoredEmployee extends EmployeeMasterData {
   archived?: boolean;
 }
 
-export interface InsurerData { id: string; name: string; betriebsnummer?: string; additionalRate: number; u1Rate: number; u2Rate: number }
+export interface InsurerData {
+  id: string; name: string; betriebsnummer?: string; additionalRate: number; u1Rate: number; u2Rate: number;
+  /** Beitragssätze sind noch nicht bekannt (Kasse stammt nur aus einem Namen) – so darf nicht abgerechnet werden */
+  incomplete?: boolean;
+}
 
 /** Feldname wie im Formular (z. B. "tax.taxId") und deutsche Meldung */
 export interface FieldError { field: string; message: string }
@@ -74,10 +78,16 @@ const inRange = (v: number | null | undefined, min: number, max: number) => v ==
 /**
  * Prüft eine Personalakte vollständig. `others` = übrige Personalakten (für Eindeutigkeit von
  * Personalnummer, Steuer-ID und Versicherungsnummer); archivierte zählen nur bei der Personalnummer.
+ *
+ * `allowMissing`: noch fehlende Angaben sind kein Fehler (die Akte darf schrittweise vervollständigt
+ * werden, siehe `missingMasterData`). Falsche Angaben bleiben in jedem Fall Fehler.
  */
-export function validateEmployeeMasterData(e: EmployeeMasterData, others: StoredEmployee[] = []): FieldError[] {
+export function validateEmployeeMasterData(e: EmployeeMasterData, others: StoredEmployee[] = [], o: { allowMissing?: boolean } = {}): FieldError[] {
   const errs: FieldError[] = [];
-  const add = (field: string, message: string) => errs.push({ field, message });
+  const open = o.allowMissing ? new Set(missingMasterData(e).map((m) => m.field)) : null;
+  const add = (field: string, message: string) => {
+    if (!open?.has(field)) errs.push({ field, message });
+  };
   const active = others.filter((o) => !o.archived);
 
   if (!e.personnelNumber) add("personnelNumber", "Personalnummer fehlt.");
@@ -88,7 +98,7 @@ export function validateEmployeeMasterData(e: EmployeeMasterData, others: Stored
   if (!isIsoDate(e.birthDate)) add("birthDate", e.birthDate ? "Geburtsdatum ist kein gültiges Datum." : "Geburtsdatum fehlt.");
   if (!isIsoDate(e.entryDate)) add("entryDate", e.entryDate ? "Eintrittsdatum ist kein gültiges Datum." : "Eintrittsdatum fehlt.");
   if (e.exitDate && !isIsoDate(e.exitDate)) add("exitDate", "Austrittsdatum ist kein gültiges Datum.");
-  else if (e.exitDate && e.exitDate < e.entryDate) add("exitDate", "Austritt liegt vor dem Eintritt.");
+  else if (e.exitDate && e.entryDate && e.exitDate < e.entryDate) add("exitDate", "Austritt liegt vor dem Eintritt.");
   if (isIsoDate(e.birthDate) && isIsoDate(e.entryDate) && e.birthDate >= e.entryDate) add("birthDate", "Geburtsdatum liegt nicht vor dem Eintritt.");
   if (e.zip && !isValidGermanZip(e.zip)) add("zip", "PLZ: 5 Ziffern.");
 
@@ -146,4 +156,36 @@ export function validateEmployeeMasterData(e: EmployeeMasterData, others: Stored
   if (b.iban && !isValidIban(b.iban)) add("bank.iban", "IBAN ist ungültig (Prüfsumme).");
   if (b.bic && !isValidBic(b.bic)) add("bank.bic", "BIC ist ungültig.");
   return errs;
+}
+
+/** Noch fehlende Angabe einer Personalakte */
+export interface MissingField {
+  /** Feldname wie bei `FieldError` */
+  field: string;
+  label: string;
+  /** ABRECHNUNG = ohne diese Angabe ist keine Abrechnung möglich; WICHTIG = bitte nachreichen */
+  level: "ABRECHNUNG" | "WICHTIG";
+}
+
+/** Fehlende Angaben – nur solche, die für diese Beschäftigung wirklich gebraucht werden. */
+export function missingMasterData(e: EmployeeMasterData): MissingField[] {
+  const out: MissingField[] = [];
+  const add = (field: string, label: string, level: MissingField["level"] = "ABRECHNUNG") => out.push({ field, label, level });
+  const flat = e.tax.minijobFlatTax || e.tax.shortTermFlatTax;
+  if (!e.birthDate) add("birthDate", "Geburtsdatum");
+  if (!e.entryDate) add("entryDate", "Eintrittsdatum");
+  if (!e.employment.employmentType) add("employment.employmentType", "Beschäftigungsart");
+  if (e.employment.payType === "HOURLY" ? !e.employment.hourlyWage : !e.employment.monthlySalary) {
+    if (e.employment.payType === "HOURLY") add("employment.hourlyWage", "Stundenlohn");
+    else add("employment.monthlySalary", "Monatsgehalt oder Stundenlohn");
+  }
+  if (!flat && !e.tax.taxClass) add("tax.taxClass", "Steuerklasse");
+  if (!flat && !e.tax.denomination) add("tax.denomination", "Konfession (auch „keine“)");
+  if (!e.tax.federalState) add("tax.federalState", "Bundesland");
+  if (["1", "3"].includes(e.sv.kvKey) && !e.sv.insurerId) add("sv.insurerId", "Krankenkasse");
+  if (!flat && !e.tax.taxId) add("tax.taxId", "Steuer-ID", "WICHTIG");
+  if (!e.sv.svNumber) add("sv.svNumber", "SV-Nummer", "WICHTIG");
+  if (!e.bank.iban) add("bank.iban", "IBAN", "WICHTIG");
+  if (!e.street || !e.zip || !e.city) add(!e.street ? "street" : !e.zip ? "zip" : "city", "Anschrift", "WICHTIG");
+  return out;
 }

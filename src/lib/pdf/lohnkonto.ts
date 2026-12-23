@@ -4,6 +4,7 @@
  * für Steuer und Sozialversicherung mit Jahressummen.
  */
 import PDFDocument from "pdfkit";
+import { concatChunks } from "./chunks";
 import type { PayrollResult } from "@/lib/payroll/engine/types";
 
 export interface LohnkontoInput {
@@ -26,7 +27,7 @@ export async function renderLohnkontoPdf(input: LohnkontoInput): Promise<Buffer>
   const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 0, info: { Title: `Lohnkonto ${input.year} – ${input.employee.lastName}, ${input.employee.firstName}`, Author: input.company.name, CreationDate: input.createdAt } });
   const chunks: Buffer[] = [];
   doc.on("data", (b: Buffer) => chunks.push(b));
-  const done = new Promise<Buffer>((resolve) => doc.on("end", () => resolve(Buffer.concat(chunks))));
+  const done = new Promise<Buffer>((resolve) => doc.on("end", () => resolve(concatChunks(chunks))));
   const L = 30, R = 812;
   const text = (t: string, x: number, y: number, o: { w?: number; size?: number; bold?: boolean; align?: "left" | "right" | "center"; color?: string } = {}) =>
     doc.font(o.bold ? "Helvetica-Bold" : "Helvetica").fontSize(o.size ?? 7.5).fillColor(o.color ?? "#111827").text(t, x, y, { width: o.w, align: o.align ?? "left", lineBreak: false });

@@ -16,8 +16,8 @@
  */
 import { parseCsv, parseCsvText, toCsv, type CsvEncoding, type ParsedCsv } from "./csv";
 import {
-  applyEmploymentTypeDefaults, newEmployeeDefaults, validateEmployeeMasterData, isIsoDate,
-  type EmployeeMasterData, type InsurerData, type StoredEmployee,
+  applyEmploymentTypeDefaults, missingMasterData, newEmployeeDefaults, validateEmployeeMasterData, isIsoDate,
+  type EmployeeMasterData, type InsurerData, type MissingField, type StoredEmployee,
 } from "./employee-master";
 import { AV_KEYS, DENOMINATIONS, EMPLOYMENT_TYPES, KV_KEYS, PERSON_GROUPS, PV_KEYS, RV_KEYS, type EmploymentType } from "@/lib/payroll/sv-keys";
 import { FEDERAL_STATES } from "@/lib/payroll/params/types";
@@ -385,6 +385,17 @@ export interface ImportContext {
   allowNewInsurers?: boolean;
   /** Schreibweise automatisch vergebener Personalnummern */
   personnelNumberFormat?: { start: number; pad: number };
+  /**
+   * Feste Zuordnung je Zeile (Auswahl des Anwenders oder Mitarbeiter-ID aus einem Export):
+   * Kennung der vorhandenen Personalakte oder `null` = ausdrücklich neu anlegen.
+   */
+  assigned?: ReadonlyMap<number, string | null>;
+  /**
+   * Schrittweise Vervollständigung (Artefakt-App): fehlende Angaben verhindern die Übernahme nicht,
+   * sie werden in `missing` gemeldet und nie angenommen. Eine Kasse ohne Beitragssätze wird mit dem
+   * Vermerk „unvollständig“ angelegt; damit ist keine Abrechnung möglich, bis die Sätze ergänzt sind.
+   */
+  allowMissing?: boolean;
 }
 
 export interface FieldChange { id: string; header: string; from: string; to: string }
@@ -408,6 +419,10 @@ export interface ImportRowPlan {
   /** Zeile braucht eine ausdrückliche Bestätigung (mögliche Dublette / abweichende Kennung) */
   needsConfirmation: boolean;
   errors: string[];
+  /** Dieselben Fehler, soweit sie zu einer Spalte gehören */
+  fieldErrors: { id: string; message: string }[];
+  /** Angaben, die in der Personalakte nach der Übernahme noch fehlen (nur bei `allowMissing`) */
+  missing: MissingField[];
   warnings: string[];
 }
 
@@ -511,6 +526,11 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
 
   for (const row of csv.rows) {
     const errors: string[] = [];
+    const fieldErrors: { id: string; message: string }[] = [];
+    const fieldError = (id: string, message: string) => {
+      errors.push(message);
+      fieldErrors.push({ id, message });
+    };
     const warnings: string[] = [];
     const vals = new Map<string, unknown>();
     /** Spalten, deren Wert nicht lesbar war (Folgefehler der Gesamtprüfung dazu unterdrücken) */
@@ -524,7 +544,7 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
       const c = byId(id);
       const r = c.parse(raw);
       if (!r.ok) {
-        errors.push(`${c.header}: ${r.error}`);
+        fieldError(id, `${c.header}: ${r.error}`);
         unreadable.add(id);
       } else {
         vals.set(id, r.value);
@@ -538,22 +558,26 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
     const pnr = v<string>("personnelNumber");
     let existing: StoredEmployee | undefined;
     let matchedBy = "";
-    if (pnr) {
+    const fixed = ctx.assigned?.get(row.line);
+    if (fixed !== undefined) {
+      existing = fixed ? ctx.employees.find((e) => e.id === fixed) : undefined;
+      if (fixed && !existing) errors.push("Die zugeordnete Personalakte gibt es nicht mehr.");
+    } else if (pnr) {
       existing = ctx.employees.find((e) => e.personnelNumber === pnr);
       matchedBy = "Personalnummer";
     } else if (v<string>("taxId")) {
       existing = ctx.employees.find((e) => e.tax.taxId && e.tax.taxId === v<string>("taxId"));
       matchedBy = "Steuer-ID";
     }
-    if (!existing && !pnr && v<string>("svNumber")) {
+    if (fixed === undefined && !existing && !pnr && v<string>("svNumber")) {
       existing = ctx.employees.find((e) => e.sv.svNumber && e.sv.svNumber === v<string>("svNumber"));
       matchedBy = "Versicherungsnummer";
     }
-    if (!existing && !pnr && v<string>("lastName") && v<string>("firstName") && v<string>("birthDate")) {
+    if (fixed === undefined && !existing && !pnr && v<string>("lastName") && v<string>("firstName") && v<string>("birthDate")) {
       existing = ctx.employees.find((e) => normalizeKey(e.lastName) === normalizeKey(v<string>("lastName")!) && normalizeKey(e.firstName) === normalizeKey(v<string>("firstName")!) && e.birthDate === v<string>("birthDate"));
       matchedBy = "Name und Geburtsdatum";
     }
-    if (existing && !pnr) warnings.push(`Vorhandene Personalakte ${existing.personnelNumber} über ${matchedBy} erkannt – bitte prüfen, ob es dieselbe Person ist.`);
+    if (existing && !pnr && fixed === undefined) warnings.push(`Vorhandene Personalakte ${existing.personnelNumber} über ${matchedBy} erkannt – bitte prüfen, ob es dieselbe Person ist.`);
     if (existing && matchedLine.has(existing.id)) errors.push(`Personalakte ${existing.personnelNumber} kommt bereits in Zeile ${matchedLine.get(existing.id)} vor.`);
     else if (!existing && pnr && pnrLine.has(pnr)) errors.push(`Personalnummer ${pnr} kommt bereits in Zeile ${pnrLine.get(pnr)} vor.`);
     if (existing && !matchedLine.has(existing.id)) matchedLine.set(existing.id, row.line);
@@ -562,8 +586,9 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
 
     // ------------------------------------------------ Dubletten und abweichende Kennungen
     let needsConfirmation = false;
-    const confirmed = !!ctx.confirmedLines?.has(row.line);
+    const confirmed = !!ctx.confirmedLines?.has(row.line) || fixed !== undefined;
     const doubt = (message: string) => {
+      if (fixed !== undefined) return void warnings.push(message);
       needsConfirmation = true;
       if (ctx.strict && !confirmed) errors.push(`${message} Bitte prüfen und die Zeile ausdrücklich bestätigen.`);
       else warnings.push(message);
@@ -589,6 +614,12 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
       // ohne Angabe nicht raten: Wochenstunden/Urlaub nur aus der Datei
       e.employment.weeklyHours = null;
       e.employment.vacationDaysPerYear = null;
+      if (ctx.allowMissing) {
+        // Fehlendes offen lassen statt annehmen (0 bzw. leer = unbekannt)
+        e.employment.employmentType = "";
+        e.tax.taxClass = 0;
+        e.tax.denomination = "";
+      }
     }
     const type = v<EmploymentType>("employmentType");
     if (type && (!before || type !== before.employment.employmentType)) applyEmploymentTypeDefaults(e, type);
@@ -604,7 +635,7 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
     // Vergütungsart: ausdrücklich oder aus der gefüllten Betragsspalte
     const pay = v<"HOURLY" | "SALARY">("payType");
     if (pay) e.employment.payType = pay;
-    else if (has("monthlySalary") && has("hourlyWage")) errors.push("Monatsgehalt und Stundenlohn sind angegeben – bitte die Vergütungsart (Monatsgehalt oder Stundenlohn) angeben.");
+    else if (has("monthlySalary") && has("hourlyWage")) fieldError("payType", "Monatsgehalt und Stundenlohn sind angegeben – bitte die Vergütungsart (Monatsgehalt oder Stundenlohn) angeben.");
     else if (has("monthlySalary")) e.employment.payType = "SALARY";
     else if (has("hourlyWage")) e.employment.payType = "HOURLY";
     // Pauschsteuer
@@ -612,7 +643,7 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
     if (flat) {
       const t = e.employment.employmentType;
       const resolved = flat === "YES" ? (t === "MINIJOB" ? "MINIJOB" : t === "KURZFRISTIG" ? "SHORT_TERM" : null) : flat;
-      if (!resolved) errors.push("Pauschsteuer: »ja« ist nur bei Minijob (2 %) oder kurzfristiger Beschäftigung (25 %) eindeutig – bitte 2 % oder 25 % angeben.");
+      if (!resolved) fieldError("flatTax", "Pauschsteuer: »ja« ist nur bei Minijob (2 %) oder kurzfristiger Beschäftigung (25 %) eindeutig – bitte 2 % oder 25 % angeben.");
       else {
         e.tax.minijobFlatTax = resolved === "MINIJOB";
         e.tax.shortTermFlatTax = resolved === "SHORT_TERM";
@@ -642,23 +673,28 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
             }
           }
         } else if (found.ambiguous) {
-          errors.push(`Krankenkasse »${name}« ist nicht eindeutig (${found.ambiguous.join(", ")}). Bitte den vollständigen Namen oder die Betriebsnummer angeben.`);
-        } else if (has("insurerRate") && ctx.allowNewInsurers !== false && (!ctx.strict || (has("insurerU1") && has("insurerU2")))) {
+          fieldError("insurer", `Krankenkasse »${name}« ist nicht eindeutig (${found.ambiguous.join(", ")}). Bitte den vollständigen Namen oder die Betriebsnummer angeben.`);
+        } else if ((has("insurerRate") || ctx.allowMissing) && ctx.allowNewInsurers !== false && (!ctx.strict || (has("insurerU1") && has("insurerU2")))) {
           const newName = name ?? `Krankenkasse ${bnr}`;
           const key = bnr ? `bnr:${bnr}` : `name:${normalizeKey(newName)}`;
-          const draft: InsurerData = { id: `${NEW_INSURER}${key}`, name: newName, betriebsnummer: bnr, additionalRate: v<number>("insurerRate")!, u1Rate: v<number>("insurerU1") ?? 0, u2Rate: v<number>("insurerU2") ?? 0 };
+          const incomplete = !!ctx.allowMissing && !(has("insurerRate") && has("insurerU1") && has("insurerU2"));
+          const draft: InsurerData = {
+            id: `${NEW_INSURER}${key}`, name: newName, betriebsnummer: bnr, additionalRate: v<number>("insurerRate") ?? 0, u1Rate: v<number>("insurerU1") ?? 0, u2Rate: v<number>("insurerU2") ?? 0,
+            ...(incomplete ? { incomplete } : {}),
+          };
           const prev = newInsurerLine.get(key);
-          if (prev && (prev.insurer.additionalRate !== draft.additionalRate || (has("insurerU1") && prev.insurer.u1Rate !== draft.u1Rate) || (has("insurerU2") && prev.insurer.u2Rate !== draft.u2Rate))) {
+          if (prev && has("insurerRate") && (prev.insurer.additionalRate !== draft.additionalRate || (has("insurerU1") && prev.insurer.u1Rate !== draft.u1Rate) || (has("insurerU2") && prev.insurer.u2Rate !== draft.u2Rate))) {
             errors.push(`Krankenkasse »${newName}«: andere Beitragssätze als in Zeile ${prev.line}.`);
           } else if (!prev) {
             newInsurerLine.set(key, { insurer: draft, line: row.line });
-            if (!has("insurerU1") || !has("insurerU2")) warnings.push(`Neue Krankenkasse »${newName}« ohne Umlagesatz ${[!has("insurerU1") && "U1", !has("insurerU2") && "U2"].filter(Boolean).join("/")} – wird mit 0 % angelegt. Bitte unter „Krankenkassen“ ergänzen (betrifft nur die Arbeitgeberkosten).`);
+            if (incomplete) warnings.push(`Krankenkasse »${newName}« ist noch nicht angelegt. Sie wird angelegt; Zusatzbeitrag und Umlagesätze bitte unter „Krankenkassen“ ergänzen, bevor abgerechnet wird.`);
+            else if (!has("insurerU1") || !has("insurerU2")) warnings.push(`Neue Krankenkasse »${newName}« ohne Umlagesatz ${[!has("insurerU1") && "U1", !has("insurerU2") && "U2"].filter(Boolean).join("/")} – wird mit 0 % angelegt. Bitte unter „Krankenkassen“ ergänzen (betrifft nur die Arbeitgeberkosten).`);
           }
           e.sv.insurerId = draft.id;
           insurerForDisplay = prev?.insurer ?? draft;
-          warnings.push(`Krankenkasse »${newName}« wird neu angelegt (Zusatzbeitrag ${fmtNum(draft.additionalRate)} %).`);
+          if (!incomplete) warnings.push(`Krankenkasse »${newName}« wird neu angelegt (Zusatzbeitrag ${fmtNum(draft.additionalRate)} %).`);
         } else {
-          errors.push(ctx.allowNewInsurers === false
+          fieldError("insurer", ctx.allowNewInsurers === false
             ? `Krankenkasse »${name ?? bnr}« ist nicht angelegt. Bitte zuerst unter „Datenimport“ bzw. „Krankenkassen“ anlegen.`
             : `Krankenkasse »${name ?? bnr}« ist nicht angelegt. Bitte zuerst die Kasse anlegen (Datenimport oder „Krankenkassen“). In einer CSV-Datei genügen auch die Spalten „Zusatzbeitrag“, „Umlage U1“ und „Umlage U2“.`);
         }
@@ -669,7 +705,12 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
 
     // ------------------------------------------------ Vollständigkeit bei Neuanlage, Plausibilität
     const flatTaxed = e.tax.minijobFlatTax || e.tax.shortTermFlatTax;
-    if (!before) {
+    if (!before && ctx.allowMissing) {
+      if (has("children") && !has("childrenUnder25") && e.sv.numberOfChildren > 0) warnings.push("„Kinder unter 25“ fehlt – bitte prüfen (Abschlag in der Pflegeversicherung).");
+      if (!has("federalState")) e.tax.federalState = ctx.defaultFederalState;
+      if (flatTaxed && !e.tax.taxClass) e.tax.taxClass = 1; // ohne Bedeutung bei Pauschsteuer (Vorgabe wie im Formular)
+      if (flatTaxed && !e.tax.denomination) e.tax.denomination = "--";
+    } else if (!before) {
       if (!has("taxClass") && !flatTaxed) errors.push("Steuerklasse fehlt (Pflicht bei Neuanlage, außer bei Pauschsteuer).");
       if (!has("denomination") && !flatTaxed) {
         if (ctx.strict) errors.push("Konfession fehlt (bitte angeben, auch „keine“) – sie wird nicht angenommen.");
@@ -690,6 +731,7 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
       const fromBirth = `${e.birthDate.slice(8, 10)}${e.birthDate.slice(5, 7)}${e.birthDate.slice(2, 4)}`;
       if (fromSv !== fromBirth) warnings.push(`Das Geburtsdatum in der Versicherungsnummer (${fromSv.slice(0, 2)}.${fromSv.slice(2, 4)}.${fromSv.slice(4)}) passt nicht zum Geburtsdatum ${fmtDate(e.birthDate)} – bitte prüfen.`);
     }
+    if (isIsoDate(e.birthDate) && e.birthDate > (ctx.today ?? new Date()).toISOString().slice(0, 10)) fieldError("birthDate", `Geburtsdatum ${fmtDate(e.birthDate)} liegt in der Zukunft.`);
     if (isIsoDate(e.birthDate) && isIsoDate(e.entryDate)) {
       const age = Number(e.entryDate.slice(0, 4)) - Number(e.birthDate.slice(0, 4));
       if (age < 13 || age > 90) warnings.push(`Alter bei Eintritt etwa ${age} Jahre – bitte Geburts- und Eintrittsdatum prüfen.`);
@@ -702,12 +744,15 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
       ...planned.filter((o) => o.id !== existing?.id),
     ];
     // Mängel, die die Akte schon vor dem Import hatte, blockieren die Übernahme nicht
-    const prior = new Set(before ? validateEmployeeMasterData(before, others).map((f) => f.message) : []);
-    for (const fe of validateEmployeeMasterData(e, others)) {
-      if (unreadable.has(FIELD_COLUMN[fe.field] ?? fe.field.split(".").pop()!)) continue;
+    const lenient = { allowMissing: !!ctx.allowMissing };
+    const prior = new Set(before ? validateEmployeeMasterData(before, others, lenient).map((f) => f.message) : []);
+    for (const fe of validateEmployeeMasterData(e, others, lenient)) {
+      const id = FIELD_COLUMN[fe.field] ?? fe.field.split(".").pop()!;
+      if (unreadable.has(id)) continue;
       if (prior.has(fe.message)) warnings.push(`Bereits in der Personalakte: ${fe.message}`);
-      else if (!errors.includes(fe.message)) errors.push(fe.message);
+      else if (!errors.includes(fe.message)) fieldError(id, fe.message);
     }
+    const missing = ctx.allowMissing ? missingMasterData(e) : [];
 
     // ------------------------------------------------ Änderungen gegenüber der Personalakte
     const changedFields: FieldChange[] = [];
@@ -733,7 +778,7 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
     }
 
     const action: ImportAction = errors.length ? "error" : before ? (changes.length ? "update" : "unchanged") : "new";
-    plan.rows.push({ line: row.line, action, label: label(e), existingId: existing?.id ?? null, data: errors.length ? null : e, changes, changedFields, defaults, needsConfirmation, errors, warnings });
+    plan.rows.push({ line: row.line, action, label: label(e), existingId: existing?.id ?? null, data: errors.length ? null : e, changes, changedFields, defaults, needsConfirmation, errors, fieldErrors, missing, warnings });
     plan.counts[action]++;
     if (!errors.length) planned.push({ ...e, id: existing?.id ?? `zeile:${row.line}` });
   }

@@ -4,6 +4,7 @@
  * Feldern des Imports.
  */
 import PDFDocument from "pdfkit";
+import { concatChunks } from "./chunks";
 import { DENOMINATIONS, EMPLOYMENT_TYPES } from "@/lib/payroll/sv-keys";
 import { FEDERAL_STATES } from "@/lib/payroll/params/types";
 
@@ -78,7 +79,7 @@ export function renderQuestionnaire(input: { companyName: string; values?: Recor
   const chunks: Buffer[] = [];
   doc.on("data", (c: Buffer) => chunks.push(c));
   const done = new Promise<Buffer>((resolve, reject) => {
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("end", () => resolve(concatChunks(chunks)));
     doc.on("error", reject);
   });
   const L = 45;

@@ -1,0 +1,10 @@
+{
+  "name": "sectron-lohn-artefakt",
+  "private": true,
+  "description": "Zusätzliche Bausteine der Artefakt-App (Texterkennung im Browser). Getrennt gehalten, damit die Docker-Version sie nicht mitinstalliert.",
+  "devDependencies": {
+    "@tesseract.js-data/deu": "1.0.0",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
+  }
+}

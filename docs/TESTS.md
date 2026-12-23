@@ -17,6 +17,8 @@ Migrationen und Grunddaten ein und rufen die echten Services, Server-Logik und A
 | `tests/unit/payroll-engine.test.ts` | Referenzabrechnung März 2026, Steuerklassen/KV/PV/RV/AV, BBG, PV-Zuschlag/-Abschläge/Sachsen, Kirchensteuer, Teilmonat, Einmalzahlung, Märzklausel (Zuordnung zum Vorjahr, Vorjahresraum, Sperre ohne Vorjahreswerte), private KV/PV (Zuschuss, Höchstbeträge), kurzfristige Beschäftigung (Umlagen, Pauschsteuer 25 %, Befristung), SFN-Zuschläge, Sachbezug-Freigrenze, Pauschalierung, Netto-Be-/Abzüge, Midijob, blockierende Fälle, automatische Positionen |
 | `tests/unit/pdf.test.ts` | PDF: DIN A4, genau eine Seite (auch bei vielen Lohnarten/Netto-Positionen, Korrektur, Entwurf), stabile Erzeugung; **bearbeitbare Vorlage** (Texte, Mitteilung, Schrift, Hinterlegung, Bankblock aus, Rückfall auf Standard bei ungültigen Werten, Prüfung von Länge/Zeichensatz/Kontrast) |
 | `tests/unit/employee-import.test.ts` | CSV-Import der Stammdaten: UTF-8/BOM, Windows-1252, Semikolon/Komma/Tab, Anführungszeichen; deutsche Zahlen/Daten; Spaltenerkennung; mehrere Mitarbeiter anlegen (Vollzeit, Minijob, Teilzeit), Aktualisierung nur gefüllter Zellen, Zuordnung über Personalnummer/Steuer-ID/Name+Geburtsdatum, Dubletten in der Datei, neue Krankenkasse, Excel-Korrekturen (führende Null, wissenschaftliche Schreibweise), Beispielzeilen der Vorlage, Export → Re-Import unverändert, gemeinsame Prüfung mit dem Formular |
+| `tests/unit/artifact-data.test.ts` | Datenlogik der Desktop-App: Zeiträume und Gültigkeit, abgeschlossene Abrechnungen unverändert, Excel/CSV/PDF-Export, Papierkorb, Aufbewahrungsfrist, Sicherung und Wiederherstellung, Übernahme des alten Datenformats |
+| `tests/unit/artifact-import.test.ts` | Import der Desktop-App: Erkennung, Abgleich je Angabe, Dubletten, Widersprüche, Übernahme und Rücknahme, Historie, Dokumentenzuordnung |
 | `tests/unit/cumulative.test.ts` | SV-/Steuertage je Zweig, kumulierte Tage und AN-Beiträge für die Abrechnung |
 | `tests/unit/security.test.ts` | AES-256-GCM (Manipulationserkennung), Log-Schwärzung, Audit-Maskierung, Passwortrichtlinie, Standardrollen |
 | `tests/unit/validation.test.ts` | IBAN, BIC, Steuer-ID, SV-Nummer, deutsches Zahlenformat |
@@ -97,7 +99,22 @@ PostgreSQL 17 für den Container-Test.
 | `update.bat`/`update.ps1`, `start.ps1` mit PowerShell 7.4 unter Linux gegen echtes Docker | Installation über Docker gefunden, Backup geprüft, Dateien getauscht, neue Version gestartet; `.env`, Abrechnung, Mitarbeiter und Krankenkasse unverändert. Falscher Ordner, unvollständige `.env` und gesperrte Datei: Abbruch ohne Änderung (Prüfsumme gleich). `start.ps1` im neuen Ordner ohne `.env` bricht bei vorhandener Datenbank ab. Syntax- und Befehlsprüfung für Windows PowerShell 5.1 (PSScriptAnalyzer) ohne Befund |
 | `update.bat` auf einem Windows-11-PC (23.12.2026, vom Anwender ausgeführt) | Installation gefunden, Backup und Dateitausch in Ordnung, **Bau gescheitert** („Failed to type check“): Im Installationsordner lag eine ältere Programmkopie und wurde mitgebaut; außerdem lag der Ordner in OneDrive (Übertragung an Docker stockte). Die bisherige Version lief weiter |
 | Nachgestellt und behoben (PowerShell 7.4 unter Linux, echtes Docker) | Gleicher Fehler mit alter `.dockerignore`; mit neuer (nur benötigte Dateien) Bau erfolgreich. Vollständige Updates mit alter Kopie im Ordner: ohne Umzug und mit Umzug aus OneDrive – Abrechnung, Mitarbeiter, Krankenkassen und `.env` unverändert, alter Ordner beim Umzug unverändert. Abgebrochener Umzug wird beim nächsten Lauf fortgesetzt; zweiter Bauversuch startet nach einem Fehlschlag automatisch |
-| Korrigiertes Update auf einem Windows-PC, echte eingescannte oder handschriftliche Fragebögen, Schreiben echter Krankenkassen | **nicht getestet** |
+| Korrigiertes `update.bat` auf dem Windows-11-PC (23.12.2026, vom Anwender ausgeführt) | Update abgeschlossen, neue Version mit Bereich „Datenimport“ im Browser geöffnet |
+| Echte eingescannte oder handschriftliche Fragebögen, Schreiben echter Krankenkassen | **nicht getestet** |
+
+## Testläufe 23.12.2026 (Desktop-App: Personalakte, Import, Export, Papierkorb)
+
+Alle Personen sind erfunden. Umgebung: Linux, Node.js 22, Chromium (Playwright), PostgreSQL 16 lokal.
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` / `npm run lint` / `npm run build` / `npm run artifact:build` | ohne Fehler |
+| `npm test` | **20 Testdateien, 303 Tests bestanden** (248 Unit, 55 Integration) |
+| `artifact/test/app.e2e.cjs` | **24 von 24 Abläufen** erfolgreich, einmal mit Linux- und einmal mit nachgebildeten Windows-Pfaden: Mitarbeiter anlegen, Fragebogen als PDF und als Scan (Texterkennung), CSV mit mehreren Mitarbeitern, Ergänzung ohne Dublette, Export und erneuter Import, fehlerhafte Datei, Abrechnung mit Abschluss und Korrektur, Gehaltsänderung mit Stichtag, Gehaltsschreiben, Rückfrage bei fremdem Dokument in einer Personalakte, Massenbearbeitung, Löschen und Wiederherstellen, Rücknahme eines Imports, Auswertungen, Sicherungspaket, Neustart |
+| `artifact/test/ansicht.e2e.cjs` | alle Ansichten bei 390, 768, 1024 und 1280 px ohne seitliches Überlaufen und ohne Konsolenfehler (hell; 1280 px dunkel); Bildschirme für Installation und Freigabe vorhanden |
+| Übernahme eines Datenbestands der vorherigen App-Fassung | mit der bisherigen Fassung erzeugt (Firma, Krankenkasse, Mitarbeiter, abgeschlossene Abrechnung mit PDF) und mit der neuen geöffnet: Abrechnung unverändert, PDF abrufbar, alter Stand als `…-vor-umstellung.json` gesichert |
+| Netzwerk | die Prüfumgebung meldet jeden Aufruf fremder Adressen als Fehler; keiner aufgetreten, auch nicht bei der Texterkennung |
+| Echte Claude-Desktop-App auf Windows/Mac, echte eingescannte oder handschriftliche Fragebögen, Dateien echter Lohnprogramme | **nicht getestet** – in der Entwicklungsumgebung nicht verfügbar; die Desktop-Schnittstelle ist in den Prüfungen nachgebildet |
 
 ## Nicht automatisiert getestet / offen
 
