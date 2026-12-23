@@ -14,6 +14,9 @@ import type { TaxTreatment, SvTreatment, SfnKind, WageCategory } from "@/lib/pay
 import { activeParameterSet } from "./parameters";
 import { companySnapshot } from "./company";
 import { storeDocument } from "./documents";
+import { loadInsurerRecords } from "./insurers";
+import { effectiveRates } from "@/lib/import/insurer-csv";
+import { formatNumber } from "@/lib/utils";
 import { renderPayslipPdf } from "@/lib/pdf/payslip";
 import { vacationSummary } from "./vacation";
 import { payslipCumulative } from "@/lib/payroll/cumulative";
@@ -167,6 +170,15 @@ async function loadContext(employeeId: string, year: number, month: number) {
   if (!e.taxData || !e.socialInsurance) throw new UserError("Steuer- bzw. Sozialversicherungsdaten fehlen in der Personalakte.");
   const params = await activeParameterSet(year);
   const company = await companySnapshot();
+  // Beitragssätze der Kasse, die am Monatsende gelten (Zeiträume aus den Kassendaten)
+  const insurer = e.socialInsurance.healthInsurerId ? (await loadInsurerRecords({ id: e.socialInsurance.healthInsurerId }))[0] : undefined;
+  const rates = insurer ? effectiveRates(insurer, end.toISOString().slice(0, 10)) : null;
+  const insurerWarnings: string[] = [];
+  const kvAdditionalRate = Number(e.socialInsurance.kvAdditionalRate);
+  if (insurer && rates && ["1", "3", "9"].includes(e.socialInsurance.kvKey) && employment.employmentType !== "MINIJOB") {
+    if (rates.expired) insurerWarnings.push(`Für ${insurer.name} ist der gespeicherte Beitragssatz-Zeitraum abgelaufen – bitte aktuelle Kassendaten importieren.`);
+    if (kvAdditionalRate !== rates.additionalRate) insurerWarnings.push(`KV-Zusatzbeitrag der Personalakte (${formatNumber(kvAdditionalRate)} %) weicht vom Satz der ${insurer.name} für diesen Monat ab (${formatNumber(rates.additionalRate)} %). Gerechnet wird mit dem Wert der Personalakte.`);
+  }
   const masterData = {
     employee: {
       id: e.id, personnelNumber: e.personnelNumber, salutation: e.salutation, firstName: e.firstName, lastName: e.lastName,
@@ -190,8 +202,8 @@ async function loadContext(employeeId: string, year: number, month: number) {
       kvAdditionalRate: Number(e.socialInsurance.kvAdditionalRate), kvKey: e.socialInsurance.kvKey, rvKey: e.socialInsurance.rvKey,
       avKey: e.socialInsurance.avKey, pvKey: e.socialInsurance.pvKey, personGroup: e.socialInsurance.personGroup,
       numberOfChildren: e.socialInsurance.numberOfChildren, childrenUnder25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob, multipleEmployment: e.socialInsurance.multipleEmployment,
-      u1Rate: e.socialInsurance.healthInsurer ? Number(e.socialInsurance.healthInsurer.u1Rate) : 0,
-      u2Rate: e.socialInsurance.healthInsurer ? Number(e.socialInsurance.healthInsurer.u2Rate) : 0,
+      u1Rate: rates?.u1Rate ?? 0,
+      u2Rate: rates?.u2Rate ?? 0,
       privateKvPremium: e.socialInsurance.privateKvPremium ? Number(e.socialInsurance.privateKvPremium) : null,
       privatePvPremium: e.socialInsurance.privatePvPremium ? Number(e.socialInsurance.privatePvPremium) : null,
       privateBasisPremium: e.socialInsurance.privateBasisPremium ? Number(e.socialInsurance.privateBasisPremium) : null,
@@ -201,7 +213,7 @@ async function loadContext(employeeId: string, year: number, month: number) {
   };
   // Hash ohne verschlüsselte Felder (deren Chiffrat ändert sich bei jedem Speichern)
   const hashBasis = JSON.stringify({ ...masterData, tax: { ...masterData.tax, taxIdEnc: !!masterData.tax.taxIdEnc }, sv: { ...masterData.sv, svNumberEnc: !!masterData.sv.svNumberEnc }, bank: { ...masterData.bank, ibanEnc: !!masterData.bank.ibanEnc }, company: { ...company, ibanEnc: !!company.ibanEnc } });
-  return { employee: e, employment, params, company, masterData, masterHash: sha256Hex(hashBasis) };
+  return { employee: e, employment, params, company, masterData, masterHash: sha256Hex(hashBasis), insurerWarnings };
 }
 
 export type MasterDataSnapshot = Awaited<ReturnType<typeof loadContext>>["masterData"];
@@ -309,6 +321,7 @@ export async function calculatePayslip(actor: CurrentUser, id: string, lockVersi
   };
   const result = calculatePayroll(engineInput);
   for (const n of auto.notes) result.issues.push({ level: "WARNING", code: "AUTO_ITEMS", message: n });
+  for (const message of ctx.insurerWarnings) result.issues.push({ level: "WARNING", code: "INSURER_RATE", message });
   if (ctx.masterData.employmentChangedInMonth) {
     result.issues.push({ level: "WARNING", code: "EMPLOYMENT_CHANGED", message: "Der Vergütungsstand ändert sich innerhalb des Monats – es wurde der zuletzt gültige Stand verwendet. Ggf. anteilig manuell korrigieren." });
   }

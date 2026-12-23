@@ -115,14 +115,14 @@ export const bankSchema = z.object({
 const toDate = (s: string | undefined | null) => (s ? parseDateInput(s) : null);
 const nul = <T,>(v: T | undefined) => (v === undefined ? null : v);
 
-function statusFor(exitDate: Date | null, current: string): "ACTIVE" | "EXITED" | "ARCHIVED" {
+export function statusFor(exitDate: Date | null, current: string): "ACTIVE" | "EXITED" | "ARCHIVED" {
   if (current === "ARCHIVED") return "ARCHIVED";
   if (exitDate && exitDate.toISOString().slice(0, 10) < todayIso()) return "EXITED";
   return "ACTIVE";
 }
 
 /** Erhöht die Versionsnummer nur, wenn sie unverändert ist (optimistische Sperre). */
-async function bumpVersion(tx: Tx, id: string, expectedVersion: number, data: Prisma.EmployeeUpdateManyMutationInput = {}) {
+export async function bumpVersion(tx: Tx, id: string, expectedVersion: number, data: Prisma.EmployeeUpdateManyMutationInput = {}) {
   const res = await tx.employee.updateMany({ where: { id, version: expectedVersion }, data: { ...data, version: { increment: 1 } } });
   if (res.count !== 1) throw new ConflictError();
 }
@@ -151,65 +151,78 @@ export async function createEmployee(actor: CurrentUser, raw: Record<string, str
   const sv = can(actor, "employees.sv.edit") ? svSchema.parse(raw) : null;
   const bank = can(actor, "employees.bank.edit") ? bankSchema.parse(raw) : null;
 
-  const isMini = employment.employmentType === "MINIJOB";
-  const isShort = employment.employmentType === "KURZFRISTIG";
   const employee = await prisma.$transaction(async (tx) => {
-    const e = await tx.employee.create({
-      data: {
-        personnelNumber: personal.personnelNumber,
-        salutation: nul(personal.salutation),
-        firstName: personal.firstName,
-        lastName: personal.lastName,
-        birthDate: toDate(personal.birthDate)!,
-        street: nul(personal.street),
-        zip: nul(personal.zip),
-        city: nul(personal.city),
-        country: personal.country,
-        email: nul(personal.email),
-        phone: nul(personal.phone),
-        department: nul(personal.department),
-        costCenter: nul(personal.costCenter),
-        jobTitle: nul(personal.jobTitle),
-        entryDate: toDate(personal.entryDate)!,
-        exitDate: toDate(personal.exitDate),
-        status: statusFor(toDate(personal.exitDate), "ACTIVE"),
-        notes: nul(personal.notes),
-        createdById: actor.id,
-        updatedById: actor.id,
-        taxData: {
-          create: tax
-            ? { taxIdEnc: encryptString(tax.taxId), taxClass: tax.taxClass, factor: nul(tax.factor), childAllowances: tax.childAllowances, denomination: tax.denomination, federalState: tax.federalState, monthlyAllowance: tax.monthlyAllowance, monthlyAddition: tax.monthlyAddition, minijobFlatTax: tax.minijobFlatTax, shortTermFlatTax: tax.shortTermFlatTax }
-            : { minijobFlatTax: isMini },
-        },
-        socialInsurance: {
-          create: sv
-            ? { svNumberEnc: encryptString(sv.svNumber), healthInsurerId: nul(sv.healthInsurerId), kvAdditionalRate: sv.kvAdditionalRate, kvKey: sv.kvKey, rvKey: sv.rvKey, avKey: sv.avKey, pvKey: sv.pvKey, personGroup: sv.personGroup, numberOfChildren: sv.numberOfChildren, childrenUnder25: sv.childrenUnder25, midijob: sv.midijob, multipleEmployment: sv.multipleEmployment, privateKvPremium: nul(sv.privateKvPremium), privatePvPremium: nul(sv.privatePvPremium), privateBasisPremium: nul(sv.privateBasisPremium) }
-            : isMini
-              ? { kvKey: "6", rvKey: "1", avKey: "0", pvKey: "0", personGroup: "109" }
-              : isShort
-                ? { kvKey: "0", rvKey: "0", avKey: "0", pvKey: "0", personGroup: "110" }
-                : {},
-        },
-        bankAccount: { create: bank ? { accountHolder: nul(bank.accountHolder), ibanEnc: encryptString(bank.iban), bic: nul(bank.bic), bankName: nul(bank.bankName) } : {} },
-        employments: {
-          create: {
-            validFrom: toDate(employment.validFrom)!,
-            employmentType: employment.employmentType,
-            payType: employment.payType,
-            hourlyWage: nul(employment.hourlyWage),
-            monthlySalary: nul(employment.monthlySalary),
-            weeklyHours: nul(employment.weeklyHours),
-            vacationDaysPerYear: nul(employment.vacationDaysPerYear),
-            note: nul(employment.note),
-            createdById: actor.id,
-          },
-        },
-      },
-    });
+    const e = await tx.employee.create({ data: employeeCreateData({ personal, employment, tax, sv, bank }, actor.id) });
     await audit({ userId: actor.id, username: actor.username, action: "EMPLOYEE_CREATED", entityType: "Employee", entityId: e.id, summary: `Mitarbeiter ${e.personnelNumber} ${e.firstName} ${e.lastName} angelegt`, ipAddress: ip }, tx);
     return e;
   });
   return employee.id;
+}
+
+/** Datensatz für die Neuanlage aus geprüften Abschnitten (Formular und Datenimport). */
+export function employeeCreateData(
+  parts: {
+    personal: z.infer<typeof personalSchema>;
+    employment: z.infer<typeof employmentSchema> | (z.infer<typeof employmentBasicSchema> & { payType: string; hourlyWage?: number; monthlySalary?: number });
+    tax: z.infer<typeof taxSchema> | null;
+    sv: z.infer<typeof svSchema> | null;
+    bank: z.infer<typeof bankSchema> | null;
+  },
+  actorId: string,
+): Prisma.EmployeeCreateInput {
+  const { personal, employment, tax, sv, bank } = parts;
+  const isMini = employment.employmentType === "MINIJOB";
+  const isShort = employment.employmentType === "KURZFRISTIG";
+  return {
+    personnelNumber: personal.personnelNumber,
+    salutation: nul(personal.salutation),
+    firstName: personal.firstName,
+    lastName: personal.lastName,
+    birthDate: toDate(personal.birthDate)!,
+    street: nul(personal.street),
+    zip: nul(personal.zip),
+    city: nul(personal.city),
+    country: personal.country,
+    email: nul(personal.email),
+    phone: nul(personal.phone),
+    department: nul(personal.department),
+    costCenter: nul(personal.costCenter),
+    jobTitle: nul(personal.jobTitle),
+    entryDate: toDate(personal.entryDate)!,
+    exitDate: toDate(personal.exitDate),
+    status: statusFor(toDate(personal.exitDate), "ACTIVE"),
+    notes: nul(personal.notes),
+    createdById: actorId,
+    updatedById: actorId,
+    taxData: {
+      create: tax
+        ? { taxIdEnc: encryptString(tax.taxId), taxClass: tax.taxClass, factor: nul(tax.factor), childAllowances: tax.childAllowances, denomination: tax.denomination, federalState: tax.federalState, monthlyAllowance: tax.monthlyAllowance, monthlyAddition: tax.monthlyAddition, minijobFlatTax: tax.minijobFlatTax, shortTermFlatTax: tax.shortTermFlatTax }
+        : { minijobFlatTax: isMini },
+    },
+    socialInsurance: {
+      create: sv
+        ? { svNumberEnc: encryptString(sv.svNumber), healthInsurer: sv.healthInsurerId ? { connect: { id: sv.healthInsurerId } } : undefined, kvAdditionalRate: sv.kvAdditionalRate, kvKey: sv.kvKey, rvKey: sv.rvKey, avKey: sv.avKey, pvKey: sv.pvKey, personGroup: sv.personGroup, numberOfChildren: sv.numberOfChildren, childrenUnder25: sv.childrenUnder25, midijob: sv.midijob, multipleEmployment: sv.multipleEmployment, privateKvPremium: nul(sv.privateKvPremium), privatePvPremium: nul(sv.privatePvPremium), privateBasisPremium: nul(sv.privateBasisPremium) }
+        : isMini
+          ? { kvKey: "6", rvKey: "1", avKey: "0", pvKey: "0", personGroup: "109" }
+          : isShort
+            ? { kvKey: "0", rvKey: "0", avKey: "0", pvKey: "0", personGroup: "110" }
+            : {},
+    },
+    bankAccount: { create: bank ? { accountHolder: nul(bank.accountHolder), ibanEnc: encryptString(bank.iban), bic: nul(bank.bic), bankName: nul(bank.bankName) } : {} },
+    employments: {
+      create: {
+        validFrom: toDate(employment.validFrom)!,
+        employmentType: employment.employmentType,
+        payType: employment.payType,
+        hourlyWage: nul(employment.hourlyWage),
+        monthlySalary: nul(employment.monthlySalary),
+        weeklyHours: nul(employment.weeklyHours),
+        vacationDaysPerYear: nul(employment.vacationDaysPerYear),
+        note: nul(employment.note),
+        createdById: actorId,
+      },
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -327,19 +340,6 @@ export async function setArchived(actor: CurrentUser, id: string, archived: bool
     data: { status: archived ? "ARCHIVED" : statusFor(e.exitDate, "ACTIVE"), archivedAt: archived ? new Date() : null, version: { increment: 1 } },
   });
   await audit({ userId: actor.id, username: actor.username, action: archived ? "EMPLOYEE_ARCHIVED" : "EMPLOYEE_RESTORED", entityType: "Employee", entityId: id, summary: `Mitarbeiter ${e.personnelNumber} ${archived ? "archiviert" : "reaktiviert"}`, ipAddress: ip });
-}
-
-/** Endgültiges Löschen nur ohne Abrechnungen (z. B. versehentlich angelegt). */
-export async function deleteEmployee(actor: CurrentUser, id: string, ip: string | null) {
-  assertCan(actor, "employees.archive");
-  if (actor.roleKey !== "ADMIN") throw new UserError("Nur Administratoren dürfen Mitarbeiter endgültig löschen.");
-  const e = await prisma.employee.findUniqueOrThrow({ where: { id }, include: { _count: { select: { payslips: true } } } });
-  if (e._count.payslips > 0) throw new UserError("Für diesen Mitarbeiter existieren Abrechnungen (Aufbewahrungspflicht). Bitte archivieren statt löschen.");
-  await prisma.$transaction(async (tx) => {
-    await tx.document.deleteMany({ where: { employeeId: id } });
-    await tx.employee.delete({ where: { id } });
-    await audit({ userId: actor.id, username: actor.username, action: "EMPLOYEE_DELETED", entityType: "Employee", entityId: id, summary: `Mitarbeiter ${e.personnelNumber} gelöscht (ohne Abrechnungen)`, ipAddress: ip }, tx);
-  });
 }
 
 // ---------------------------------------------------------------------------

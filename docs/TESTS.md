@@ -28,6 +28,8 @@ Migrationen und Grunddaten ein und rufen die echten Services, Server-Logik und A
 | `tests/integration/employees.test.ts` | Verschlüsselung in der DB, zentrale Validierung, **zwei Benutzer gleichzeitig (optimistische Sperre)**, Vergütungshistorie |
 | `tests/integration/payroll.test.ts` | Workflow Entwurf→Abgeschlossen mit PDF, Unveränderlichkeit, Korrekturversion, Sperre bei blockierenden Fällen, Neuberechnung nach Stammdatenänderung, gleichzeitige Bearbeitung derselben Abrechnung, Lohnarten/Zuschläge, Jahreswerte, Märzklausel mit 12 abgeschlossenen Vorjahresmonaten, Sammelabrechnung |
 | `tests/integration/backup.test.ts` | Verschlüsselte Backups, Wiederherstellungstest, Wiederherstellung in separate DB, falscher Schlüssel, Aufbewahrung, Pfadschutz |
+| `tests/integration/import.test.ts` | Datenimport Mitarbeiter und Krankenkassen aus CSV, PDF und Scan (OCR, nur wenn Tesseract installiert ist): Feldzuordnung, Freigabe, Historie, Dubletten, Änderungen, Konflikte, Rechte, fehlerhafte Dateien |
+| `tests/integration/deletion.test.ts` | Mitarbeiter/Krankenkasse löschen (Volltextsuche über alle Tabellen), Aufbewahrungssperre, Archiv (Entschlüsselung, nur wenn 7-Zip installiert ist), Bereinigung, komplettes Zurücksetzen und erneute Abrechnung danach |
 
 ## Protokoll der Testläufe bei der Erstellung (27.11.2026)
 
@@ -80,6 +82,19 @@ Alle Angaben beziehen sich auf tatsächlich ausgeführte Läufe in der Entwicklu
 | PDF ohne Vorlage | byteweise identisch mit der PDF vor dem Umbau (Standard-Abrechnung und Korrektur-Entwurf mit vielen Positionen, jeweils ohne die zufällige Dokument-ID verglichen) – die Server-Version ist unverändert |
 | Oberfläche `artifact/app.html` mit **simulierter** Desktop-Schnittstelle (Playwright, Chromium) | CSV mit 5 Zeilen: 3 neu (Vollzeit, Minijob mit PLZ-Korrektur, Teilzeit mit neuer Krankenkasse und automatischer Personalnummer), 1 Gehaltsänderung, 1 Fehlerzeile (ungültiges Datum, IBAN) nicht übernehmbar; Zeile abwählen → 3 übernommen, Sicherung „vor-import“ angelegt; Export → Re-Import „3 unverändert“; Windows-1252-Datei erkannt; Beispielzeilen der Vorlage abgelehnt; Vorlagen-Datei wird nie überschrieben („(2)“). PDF-Vorlage: Live-Vorschau (pdf.js 4.10.38, im Test aus lokaler Kopie), Änderungen von Titel, Fußzeile, Mitteilung, Schrift Times, Akzentfarbe, Hinterlegung; zu helle Schrift wird abgelehnt; Abschluss friert die Vorlage ein, nach Zurücksetzen auf Standard wird die abgeschlossene PDF aus der Momentaufnahme textgleich mit der alten Vorlage neu erzeugt; 390 px Breite ohne Überlauf; bisheriger Ablauf (Abrechnung, Korrektur, Archiv, Sicherung) unverändert mit Auszahlungen 521,95 € / 2.925,75 € / 579,94 € – ohne Seiten- oder Konsolenfehler |
 | Echte Claude-Desktop-App, Excel-Dateien vom Anwender, Live-Vorschau mit dem echten cdnjs-Abruf | **nicht getestet** – in der Entwicklungsumgebung nicht verfügbar |
+
+## Testläufe 23.12.2026 (Datenimport und Löschfunktionen)
+
+Alle Beispieldaten sind erfunden. Umgebung: Linux, Node.js 22.23, PostgreSQL 16 lokal; Docker 29.9 mit
+PostgreSQL 17 für den Container-Test.
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` / `npm run lint` / `npm run build` / `npm run artifact:build` | ohne Fehler |
+| `npm test` | **18 Testdateien, 258 Tests bestanden** (inkl. OCR- und 7-Zip-Prüfungen) |
+| Browser (Playwright, Chromium) gegen den Produktions-Build | Krankenkassen per CSV; Fragebogen als PDF und als Scan (beide Seiten); Kassenschreiben als PDF (Name aus der Überschrift wird nur vorgeschlagen); fehlerhafte CSV korrigieren und verwerfen; Mitarbeiter löschen; Sperre bei Aufbewahrungspflicht; Krankenkasse löschen; Archiv herunterladen und mit 7-Zip prüfen; komplettes Zurücksetzen mit Backup; 390 px Breite ohne Überlauf |
+| Docker: Image bauen, **Update einer Datenbank im vorherigen Stand** | Migration angewendet, vorhandene Abrechnung weiter als PDF abrufbar, neue Abrechnung wie bisher (brutto 541,44 €), Texterkennung im Container (Alpine, Tesseract `deu`) liest den Scan. Dabei gefunden und behoben: Ordner `public` (Logo) fehlte im Image |
+| Update auf einem Windows-PC, echte eingescannte oder handschriftliche Fragebögen, Schreiben echter Krankenkassen | **nicht getestet** |
 
 ## Nicht automatisiert getestet / offen
 

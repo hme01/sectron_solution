@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { prisma, type Tx } from "@/lib/db";
 import { assertCan, type CurrentUser } from "@/lib/auth/guard";
 import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
@@ -13,8 +13,8 @@ import { parseDateInput } from "@/lib/utils";
  */
 
 /** Jahresurlaub laut Beschäftigungsstand (anteilig bei Ein-/Austritt im Jahr, volle Monate, § 5 BUrlG vereinfacht). */
-export async function defaultEntitlement(employeeId: string, year: number): Promise<number> {
-  const e = await prisma.employee.findUnique({ where: { id: employeeId }, include: { employments: { where: { validFrom: { lte: new Date(Date.UTC(year, 11, 31)) } }, orderBy: { validFrom: "desc" }, take: 1 } } });
+export async function defaultEntitlement(employeeId: string, year: number, db: Pick<Tx, "employee"> = prisma): Promise<number> {
+  const e = await db.employee.findUnique({ where: { id: employeeId }, include: { employments: { where: { validFrom: { lte: new Date(Date.UTC(year, 11, 31)) } }, orderBy: { validFrom: "desc" }, take: 1 } } });
   const days = e?.employments[0]?.vacationDaysPerYear ? Number(e.employments[0].vacationDaysPerYear) : 0;
   if (!e || !days) return 0;
   const startMonth = e.entryDate.getUTCFullYear() === year ? e.entryDate.getUTCMonth() + (e.entryDate.getUTCDate() === 1 ? 0 : 1) : e.entryDate.getUTCFullYear() > year ? 12 : 0;

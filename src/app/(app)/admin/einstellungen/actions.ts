@@ -3,7 +3,8 @@
 import { clientIp, requireActionPermission } from "@/lib/auth/guard";
 import { formToObject, runAction, type ActionResult } from "@/server/action";
 import { saveSecuritySettings, securitySettingsSchema } from "@/server/settings";
-import { saveInsurer } from "@/server/services/insurers";
+import { deleteRatePeriod, saveInsurer } from "@/server/services/insurers";
+import { deleteInsurer } from "@/server/services/deletion";
 import { createParameterVersion } from "@/server/services/parameters";
 import { audit } from "@/server/audit";
 
@@ -27,6 +28,22 @@ export async function saveInsurerAction(id: string | null, fd: FormData): Promis
     const actor = await requireActionPermission("settings.manage");
     await saveInsurer(actor, id, formToObject(fd), await clientIp());
     return { ok: true, message: "Krankenkasse gespeichert." };
+  });
+}
+
+export async function deleteInsurerAction(id: string, reassignToId: string | null): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await requireActionPermission("settings.manage");
+    await deleteInsurer(actor, id, { reassignToId: reassignToId || null }, await clientIp());
+    return { ok: true, message: "Krankenkasse gelöscht." };
+  });
+}
+
+export async function deleteRatePeriodAction(periodId: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await requireActionPermission("settings.manage");
+    await deleteRatePeriod(actor, periodId, await clientIp());
+    return { ok: true, message: "Zeitraum gelöscht." };
   });
 }
 

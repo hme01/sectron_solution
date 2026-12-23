@@ -33,6 +33,7 @@ export const PERMISSIONS = {
   "wagetypes.manage": "Lohnarten verwalten",
   "settings.manage": "Einstellungen, Krankenkassen und Jahresparameter verwalten",
   "data.export": "Daten exportieren",
+  "data.import": "Daten per CSV/PDF importieren",
   "backups.manage": "Backups verwalten",
   "audit.view": "Audit-Protokoll einsehen",
 } as const;
@@ -56,7 +57,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
   },
   { label: "Lohnabrechnung", permissions: ["payroll.view", "payroll.create", "payroll.check", "payroll.finalize", "payroll.correct", "payroll.pdf", "reports.view", "wagetypes.manage"] },
   { label: "Urlaub", permissions: ["vacation.view", "vacation.edit"] },
-  { label: "Administration", permissions: ["users.manage", "settings.manage", "data.export", "backups.manage", "audit.view"] },
+  { label: "Administration", permissions: ["users.manage", "settings.manage", "data.import", "data.export", "backups.manage", "audit.view"] },
 ];
 
 export const ROLE_KEYS = ["ADMIN", "PAYROLL", "HR", "READONLY"] as const;

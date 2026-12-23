@@ -29,11 +29,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // pdfkit lädt seine Schriftdaten zur Laufzeit aus node_modules.
-  serverExternalPackages: ["pdfkit", "@node-rs/argon2", "pg"],
+  // pdfkit und pdfjs laden Schriftdaten zur Laufzeit aus node_modules.
+  serverExternalPackages: ["pdfkit", "pdfjs-dist", "@node-rs/argon2", "pg"],
   experimental: {
+    // Datenimport: Dateien bis 10 MB (zuzüglich Formular-Overhead)
+    proxyClientMaxBodySize: "12mb",
     serverActions: {
-      bodySizeLimit: "4mb",
+      bodySizeLimit: "12mb",
     },
   },
   async headers() {

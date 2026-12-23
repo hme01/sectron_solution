@@ -3,8 +3,9 @@
 import { clientIp, requireActionPermission, requireActionUser } from "@/lib/auth/guard";
 import { formToObject, runAction, type ActionResult } from "@/server/action";
 import {
-  createEmployee, deleteEmployee, deleteEmploymentRecord, saveEmployment, setArchived, updateBank, updatePersonal, updateSv, updateTax,
+  createEmployee, deleteEmploymentRecord, saveEmployment, setArchived, updateBank, updatePersonal, updateSv, updateTax,
 } from "@/server/services/employees";
+import { deleteEmployeeCompletely } from "@/server/services/deletion";
 
 export async function createEmployeeAction(fd: FormData): Promise<ActionResult<{ id: string }>> {
   return runAction(async () => {
@@ -52,7 +53,7 @@ export async function archiveEmployeeAction(id: string, archived: boolean): Prom
 export async function deleteEmployeeAction(id: string): Promise<ActionResult> {
   return runAction(async () => {
     const actor = await requireActionPermission("employees.archive");
-    await deleteEmployee(actor, id, await clientIp());
-    return { ok: true, message: "Mitarbeiter gelöscht." };
+    await deleteEmployeeCompletely(actor, id, await clientIp());
+    return { ok: true, message: "Mitarbeiter und zugehörige Daten gelöscht." };
   });
 }

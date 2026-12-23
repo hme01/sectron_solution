@@ -78,6 +78,8 @@ model User {
   payslipsCreated     Payslip[]                @relation("PayslipCreatedBy")
   payslipsChecked     Payslip[]                @relation("PayslipCheckedBy")
   payslipsFinalized   Payslip[]                @relation("PayslipFinalizedBy")
+  importsCreated      ImportRun[]              @relation("ImportCreatedBy")
+  importsApproved     ImportRun[]              @relation("ImportApprovedBy")
 }
 
 /// Individuelle Abweichung von den Rollenrechten (granted=true: zusätzlich erlaubt, false: entzogen).
@@ -189,10 +191,40 @@ model HealthInsurer {
   /// Umlagesätze U1 / U2 in Prozent (kassenindividuell).
   u1Rate         Decimal                   @default(0) @db.Decimal(5, 2)
   u2Rate         Decimal                   @default(0) @db.Decimal(5, 2)
+  /// Institutionskennzeichen (9 Ziffern)
+  ikNumber       String?
+  /// Angaben aus Kassenunterlagen, nur zur Information: Gerechnet wird mit den
+  /// gesetzlich einheitlichen Werten der Jahresparameter.
+  generalRate    Decimal?                  @db.Decimal(5, 2)
+  insolvencyRate Decimal?                  @db.Decimal(5, 2)
+  /// Erstattungssatz des U1-Tarifs in Prozent (Information)
+  u1Reimbursement Decimal?                 @db.Decimal(5, 2)
+  note           String?
   active         Boolean                   @default(true)
   createdAt      DateTime                  @default(now())
   updatedAt      DateTime                  @updatedAt
   insured        EmployeeSocialInsurance[]
+  rates          HealthInsurerRate[]
+}
+
+/// Beitragssätze einer Kasse ab einem Gültigkeitsbeginn. Für einen Abrechnungsmonat
+/// gilt der jüngste passende Zeitraum, sonst die Werte an der Kasse selbst.
+model HealthInsurerRate {
+  id              String        @id @default(cuid())
+  healthInsurerId String
+  healthInsurer   HealthInsurer @relation(fields: [healthInsurerId], references: [id], onDelete: Cascade)
+  validFrom       DateTime      @db.Date
+  validTo         DateTime?     @db.Date
+  additionalRate  Decimal       @db.Decimal(5, 2)
+  u1Rate          Decimal       @db.Decimal(5, 2)
+  u2Rate          Decimal       @db.Decimal(5, 2)
+  generalRate     Decimal?      @db.Decimal(5, 2)
+  insolvencyRate  Decimal?      @db.Decimal(5, 2)
+  u1Reimbursement Decimal?      @db.Decimal(5, 2)
+  createdAt       DateTime      @default(now())
+  createdById     String?
+
+  @@unique([healthInsurerId, validFrom])
 }
 
 // -----------------------------------------------------------------------------
@@ -544,7 +576,7 @@ model VacationEntry {
 
 model Document {
   id           String    @id @default(cuid())
-  /// PAYSLIP_PDF, COMPANY_LOGO, EMPLOYEE_FILE
+  /// PAYSLIP_PDF, COMPANY_LOGO, EMPLOYEE_FILE, IMPORT_FILE
   kind         String
   filename     String
   mimeType     String
@@ -560,6 +592,7 @@ model Document {
 
   companyLogo  Company?  @relation("CompanyLogo")
   payslip      Payslip?  @relation("PayslipPdf")
+  importRun    ImportRun?
 
   @@index([employeeId])
 }
@@ -582,4 +615,79 @@ model AuditLog {
   @@index([createdAt])
   @@index([entityType, entityId])
   @@index([userId])
+}
+
+// -----------------------------------------------------------------------------
+// Datenimport und Aufbewahrungsarchiv
+// -----------------------------------------------------------------------------
+
+/// Ein Import-Vorgang: hochgeladene Datei → Vorschau → Freigabe.
+model ImportRun {
+  id             String          @id @default(cuid())
+  /// EMPLOYEES oder INSURERS
+  kind           String
+  /// CSV oder PDF
+  format         String
+  filename       String
+  sizeBytes      Int
+  sha256         String
+  ocrUsed        Boolean         @default(false)
+  /// PREVIEW, APPLIED, DISCARDED
+  status         String          @default("PREVIEW")
+  /// Originaldatei (verschlüsselt); null nach dem Löschen
+  documentId     String?         @unique
+  document       Document?       @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  /// Erkannte Werte bis zur Freigabe – AES-256-GCM-verschlüsseltes JSON
+  draftEnc       String?
+  /// Betroffene Personalakten (für die vollständige Löschung)
+  employeeIds    String[]        @default([])
+  notes          Json?
+  createdCount   Int             @default(0)
+  updatedCount   Int             @default(0)
+  skippedCount   Int             @default(0)
+  errorCount     Int             @default(0)
+  createdById    String?
+  createdBy      User?           @relation("ImportCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByName  String
+  approvedById   String?
+  approvedBy     User?           @relation("ImportApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedByName String?
+  approvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  items          ImportRunItem[]
+
+  @@index([createdAt])
+}
+
+/// Ergebnis je Datensatz eines Imports.
+model ImportRunItem {
+  id          String    @id @default(cuid())
+  importRunId String
+  importRun   ImportRun @relation(fields: [importRunId], references: [id], onDelete: Cascade)
+  /// Employee oder HealthInsurer
+  entityType  String
+  entityId    String?
+  line        Int
+  label       String
+  /// CREATED, UPDATED, SKIPPED, ERROR
+  action      String
+  /// Geänderte Felder (ohne geschützte Werte)
+  changes     Json?
+  messages    Json?
+
+  @@index([importRunId])
+  @@index([entityType, entityId])
+}
+
+/// Nachweis eines heruntergeladenen Aufbewahrungsarchivs (Voraussetzung für die
+/// Bereinigung aufbewahrungspflichtiger Unterlagen).
+model ArchiveExport {
+  id            String   @id @default(cuid())
+  createdAt     DateTime @default(now())
+  createdById   String
+  createdByName String
+  sha256        String
+  sizeBytes     Int
+  employeeIds   String[]
+  payslipCount  Int
 }

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered,
-  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet, ShieldCheck,
+  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet, ShieldCheck, Upload,
 } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "./nav-items";
 
-const ICONS = { Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered, ScrollText, Settings, UserCog, Users, Sheet } as const;
+const ICONS = { Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered, ScrollText, Settings, UserCog, Users, Sheet, Upload } as const;
 
 /**
  * Navigation: ab 1024 px feste Seitenleiste, darunter Kopfleiste mit ausklappbarem Menü.

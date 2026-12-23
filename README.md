@@ -53,6 +53,10 @@ Unterschiede: [artifact/README.md](artifact/README.md)
 - **Dashboard:** Mitarbeiterzahlen, offene/abgeschlossene Abrechnungen, Brutto- und Auszahlungssummen,
   letzte Aktivitäten, Schnellzugriffe.
 - **Firma:** Stammdaten, Logo, Bankverbindung, U1-Teilnahme. Abgeschlossene Abrechnungen behalten die damaligen Firmendaten.
+- **Datenimport:** Mitarbeiter-Stammdaten und Krankenkassen aus CSV oder PDF (auch eingescannt, mit lokaler
+  Texterkennung), Vorschau mit Kennzeichnung fehlender/unklarer Angaben, Dublettenerkennung, Freigabe, Historie.
+- **Löschen & Aufbewahrung:** einzelne Mitarbeiter und Krankenkassen löschen, komplettes Zurücksetzen mit
+  Bestätigung, verschlüsseltes Aufbewahrungsarchiv vor der Bereinigung aufbewahrungspflichtiger Unterlagen.
 - **Personalakte:** persönliche Daten, Steuer, Sozialversicherung (Beitragsgruppen, Personengruppe, Kinder, Midijob),
   Beschäftigung & Vergütung mit Historie („gültig ab“), Bankverbindung. Felder werden je Beschäftigungsart ein-/ausgeblendet.
 - **Monatsabrechnung:** alle Mitarbeiter eines Monats in einer Tabelle – Stunden eintragen, gemeinsam berechnen,
@@ -101,7 +105,8 @@ Unterschiede: [artifact/README.md](artifact/README.md)
 
 ## Entwicklung ohne Docker (optional)
 
-Voraussetzungen: Node.js ≥ 22.12, PostgreSQL ≥ 16.
+Voraussetzungen: Node.js ≥ 22.13, PostgreSQL ≥ 16. Für die Texterkennung eingescannter PDFs zusätzlich
+`poppler-utils` und `tesseract-ocr` mit deutschem Sprachpaket (im Docker-Image enthalten).
 
 ```bash
 npm install                      # installiert Abhängigkeiten und erzeugt den Prisma-Client

@@ -9,19 +9,19 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ActionForm, Field, SubmitButton, TextareaField } from "@/components/forms";
 import { getSecuritySettings } from "@/server/settings";
 import { supportedTaxYears, papMeta } from "@/lib/payroll/pap";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { AlertTriangle } from "lucide-react";
-import { createParameterVersionAction, saveInsurerAction, saveSecurityAction } from "./actions";
+import { createParameterVersionAction, saveSecurityAction } from "./actions";
+import { InsurersCard } from "./insurers";
 import { RetentionCard } from "./retention";
 
 export const metadata = { title: "Einstellungen" };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  await requirePagePermission("settings.manage");
+  const user = await requirePagePermission("settings.manage");
   const sp = await searchParams;
-  const [security, insurers, paramSets, roles] = await Promise.all([
+  const [security, paramSets, roles] = await Promise.all([
     getSecuritySettings(),
-    prisma.healthInsurer.findMany({ orderBy: { name: "asc" } }),
     prisma.legalParameterSet.findMany({ orderBy: [{ year: "desc" }, { version: "desc" }] }),
     prisma.role.findMany({ orderBy: { createdAt: "asc" } }),
   ]);
@@ -36,44 +36,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <TabsTrigger value="insurers">Krankenkassen</TabsTrigger>
           <TabsTrigger value="params">Jahresparameter</TabsTrigger>
           <TabsTrigger value="security">Sicherheit</TabsTrigger>
-          <TabsTrigger value="retention">Aufbewahrung & Löschung</TabsTrigger>
+          <TabsTrigger value="retention">Datenlöschung & Aufbewahrung</TabsTrigger>
         </TabsList>
 
         <TabsContent value="insurers" className="grid gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Krankenkassen</CardTitle>
-              <CardDescription>Kassenindividueller Zusatzbeitrag und Umlagesätze (U1/U2) – bitte die aktuellen Werte der jeweiligen Kasse eintragen.</CardDescription>
-            </CardHeader>
-            <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_1fr_auto_auto] gap-2 border-y bg-muted/50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid sm:px-6">
-              <span>Name</span><span>Betriebsnr.</span><span>Zusatzbeitrag %</span><span>U1 %</span><span>U2 %</span><span>Aktiv</span><span />
-            </div>
-            <div className="divide-y">
-              {insurers.map((i) => (
-                <ActionForm key={i.id} action={saveInsurerAction.bind(null, i.id)} className="grid grid-cols-2 items-end gap-2 px-4 py-3 sm:px-6 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto_auto] md:items-center">
-                  <Field name="name" defaultValue={i.name} aria-label="Name" className="col-span-2 md:col-span-1" label={<span className="md:sr-only">Name</span>} />
-                  <Field name="betriebsnummer" defaultValue={i.betriebsnummer ?? ""} aria-label="Betriebsnummer" label={<span className="md:sr-only">Betriebsnr.</span>} />
-                  <Field name="additionalRate" defaultValue={formatNumber(i.additionalRate)} aria-label="Zusatzbeitrag" label={<span className="md:sr-only">Zusatzbeitrag %</span>} />
-                  <Field name="u1Rate" defaultValue={formatNumber(i.u1Rate)} aria-label="U1" label={<span className="md:sr-only">U1 %</span>} />
-                  <Field name="u2Rate" defaultValue={formatNumber(i.u2Rate)} aria-label="U2" label={<span className="md:sr-only">U2 %</span>} />
-                  <label className="flex h-11 items-center gap-2 text-sm md:h-auto"><input type="checkbox" name="active" defaultChecked={i.active} className="size-5 md:size-4" aria-label="Aktiv" /><span className="md:sr-only">aktiv</span></label>
-                  <SubmitButton size="sm" variant="outline">Speichern</SubmitButton>
-                </ActionForm>
-              ))}
-            </div>
-            <CardContent className="border-t pt-4">
-              <h4 className="mb-3 text-sm font-semibold">Neue Krankenkasse</h4>
-              <ActionForm action={saveInsurerAction.bind(null, null)} resetOnSuccess className="grid grid-cols-2 gap-3 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
-                <Field name="name" label="Name" className="col-span-2 lg:col-span-1" />
-                <Field name="betriebsnummer" label="Betriebsnr." />
-                <Field name="additionalRate" label="Zusatzbeitrag %" defaultValue="0" />
-                <Field name="u1Rate" label="U1 %" defaultValue="0" />
-                <Field name="u2Rate" label="U2 %" defaultValue="0" />
-                <input type="hidden" name="active" value="on" />
-                <div className="self-end"><SubmitButton>Hinzufügen</SubmitButton></div>
-              </ActionForm>
-            </CardContent>
-          </Card>
+          <InsurersCard user={user} />
         </TabsContent>
 
         <TabsContent value="params" className="grid gap-6">
@@ -156,7 +123,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </TabsContent>
 
         <TabsContent value="retention">
-          <RetentionCard />
+          <RetentionCard user={user} />
         </TabsContent>
       </Tabs>
     </>

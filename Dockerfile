@@ -30,8 +30,9 @@ RUN npm ci --omit=dev
 
 # --- Laufzeit-Image ----------------------------------------------------------
 FROM base AS runner
-# pg_dump/pg_restore (Backups) passend zur PostgreSQL-17-Datenbank
-RUN apk add --no-cache postgresql17-client tini tzdata
+# pg_dump/pg_restore (Backups) passend zur PostgreSQL-17-Datenbank,
+# poppler + Tesseract (deutsch) für die Texterkennung eingescannter PDFs beim Datenimport
+RUN apk add --no-cache postgresql17-client tini tzdata poppler-utils tesseract-ocr tesseract-ocr-data-deu
 ENV NODE_ENV=production \
     TZ=Europe/Berlin \
     PORT=3000 \
@@ -42,6 +43,8 @@ COPY package.json package-lock.json next.config.ts prisma.config.ts tsconfig.jso
 COPY prisma ./prisma
 COPY scripts ./scripts
 COPY src ./src
+# statische Dateien (Logo, Symbole)
+COPY public ./public
 COPY --from=build /app/src/generated ./src/generated
 COPY --from=build /app/.next ./.next
 COPY docker/entrypoint.sh /entrypoint.sh

@@ -39,7 +39,8 @@ Der Pfad sollte keine Sonderzeichen enthalten und nicht in einem synchronisierte
 ## 4. Erste Einrichtung in der Anwendung
 
 1. **Firma** – Firmendaten, Betriebsnummer, Steuernummer, Bankverbindung, Logo, U1-Teilnahme.
-2. **Einstellungen → Krankenkassen** – genutzte Kassen mit Zusatzbeitrag und U1/U2-Sätzen anlegen.
+2. **Einstellungen → Krankenkassen** – genutzte Kassen mit Zusatzbeitrag und U1/U2-Sätzen anlegen
+   (oder über *Datenimport* aus CSV/PDF).
 3. **Einstellungen → Jahresparameter** – Hinweise zu prüfenden Werten lesen.
 4. **Benutzer** – persönliche Zugänge für alle Mitarbeitenden der Lohnbuchhaltung/Personalabteilung anlegen.
 5. **Mitarbeiter** – Personalakten anlegen.
@@ -72,6 +73,21 @@ Details zum monatlichen Ablauf: [BEDIENUNG.md](BEDIENUNG.md).
 Backups liegen in `C:\Lohnabrechnung\backups` (verschlüsselt). Kopieren Sie diese regelmäßig zusätzlich auf ein
 externes Medium oder NAS.
 
+### Aktualisieren ohne Git (ZIP-Datei)
+
+Ihre Daten liegen nicht im Programmordner, sondern in der Docker-Datenbank (`lohn_db-data`), in `backups` und die
+Schlüssel in `.env`. Beim Aktualisieren gilt deshalb:
+
+1. Im alten Ordner `backup.bat` ausführen, danach `stop.bat`.
+2. Alten Ordner umbenennen, z. B. `C:\Lohnabrechnung-alt`.
+3. Neue ZIP-Datei entpacken und den Ordner `C:\Lohnabrechnung` nennen.
+4. **`.env` und den Ordner `backups` aus dem alten in den neuen Ordner kopieren.** Ohne die alte `.env` passen
+   Datenbankpasswort und Schlüssel nicht mehr, und verschlüsselte Daten wären nicht lesbar.
+5. `start.bat` ausführen. Das Image wird neu gebaut (einige Minuten, Internet nötig), die Datenbank automatisch
+   angepasst.
+
+**Niemals** `docker compose down -v` verwenden – das löscht die Datenbank.
+
 ## 6. Fehlerbehebung
 
 | Problem | Lösung |
@@ -82,7 +98,7 @@ externes Medium oder NAS.
 | Skript wird von Windows blockiert | Rechtsklick auf die `.bat` → Eigenschaften → „Zulassen“; die Skripte rufen PowerShell mit `-ExecutionPolicy Bypass` nur für sich selbst auf |
 | Anwendung startet nicht | `logs.bat` öffnen; häufig: falsche/fehlende Werte in `.env` |
 | Startpasswort vergessen | `docker compose exec app npx tsx scripts/create-admin.ts admin admin@firma.de NeuesPasswort2026!` (setzt Passwort zurück, Änderung bei Anmeldung erzwungen) |
-| Alles zurücksetzen (Testdaten löschen) | **Achtung, löscht alle Daten:** `docker compose down -v` und danach `start.bat` |
+| Alles zurücksetzen (Testdaten löschen) | In der Anwendung: *Einstellungen → Datenlöschung & Aufbewahrung → Alle Daten löschen* |
 
 ## 7. Entwicklung mit Claude Code
 

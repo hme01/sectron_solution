@@ -14,6 +14,13 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : 
 /** Lohnkonto (Jahresübersicht) als PDF. */
 export async function lohnkontoPdf(actor: CurrentUser, employeeId: string, year: number, ip: string | null) {
   assertCan(actor, "payroll.view", "employees.tax.view", "employees.sv.view");
+  const { pdf, personnelNumber } = await buildLohnkonto(employeeId, year);
+  await audit({ userId: actor.id, username: actor.username, action: "LOHNKONTO_PDF", entityType: "Employee", entityId: employeeId, summary: `Lohnkonto ${year} für ${personnelNumber} erstellt`, ipAddress: ip });
+  return { pdf, filename: `Lohnkonto_${year}_${personnelNumber}.pdf` };
+}
+
+/** Ohne Rechteprüfung – nur für Dienste, die selbst geprüft haben. */
+export async function buildLohnkonto(employeeId: string, year: number) {
   const e = await prisma.employee.findUnique({ where: { id: employeeId }, include: { taxData: true, socialInsurance: { include: { healthInsurer: true } } } });
   if (!e) throw new UserError("Mitarbeiter nicht gefunden.");
   const slips = await prisma.payslip.findMany({ where: { employeeId, year, status: "FINALIZED" }, orderBy: { month: "asc" } });
@@ -31,8 +38,7 @@ export async function lohnkontoPdf(actor: CurrentUser, employeeId: string, year:
     months: slips.map((s) => ({ month: s.month, version: s.version, finalizedAt: s.finalizedAt, result: s.result as unknown as PayrollResult })),
     createdAt: new Date(),
   });
-  await audit({ userId: actor.id, username: actor.username, action: "LOHNKONTO_PDF", entityType: "Employee", entityId: employeeId, summary: `Lohnkonto ${year} für ${e.personnelNumber} erstellt`, ipAddress: ip });
-  return { pdf, filename: `Lohnkonto_${year}_${e.personnelNumber}.pdf` };
+  return { pdf, personnelNumber: e.personnelNumber };
 }
 
 /**
@@ -43,6 +49,13 @@ export async function lohnkontoPdf(actor: CurrentUser, employeeId: string, year:
 export async function employeeDataExport(actor: CurrentUser, employeeId: string, ip: string | null) {
   assertCan(actor, "data.export", "employees.view", "employees.salary.view", "employees.bank.view", "employees.tax.view", "employees.sv.view", "payroll.view");
   if (actor.roleKey !== "ADMIN") throw new UserError("Die vollständige Datenauskunft ist Administratoren vorbehalten.");
+  const { data, personnelNumber } = await employeeRecord(employeeId);
+  await audit({ userId: actor.id, username: actor.username, action: "DSGVO_EXPORT", entityType: "Employee", entityId: employeeId, summary: `Datenauskunft für ${personnelNumber} exportiert`, ipAddress: ip });
+  return { json: JSON.stringify(data, null, 2), filename: `Datenauskunft_${personnelNumber}_${new Date().toISOString().slice(0, 10)}.json` };
+}
+
+/** Alle zu einer Person gespeicherten Daten (entschlüsselt). Ohne Rechteprüfung. */
+export async function employeeRecord(employeeId: string) {
   const e = await prisma.employee.findUnique({
     where: { id: employeeId },
     include: {
@@ -93,6 +106,5 @@ export async function employeeDataExport(actor: CurrentUser, employeeId: string,
     dokumente: e.documents,
     protokoll: auditEntries,
   };
-  await audit({ userId: actor.id, username: actor.username, action: "DSGVO_EXPORT", entityType: "Employee", entityId: employeeId, summary: `Datenauskunft für ${e.personnelNumber} exportiert`, ipAddress: ip });
-  return { json: JSON.stringify(data, null, 2), filename: `Datenauskunft_${e.personnelNumber}_${new Date().toISOString().slice(0, 10)}.json` };
+  return { data, personnelNumber: e.personnelNumber };
 }

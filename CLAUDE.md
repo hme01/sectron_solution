@@ -31,6 +31,10 @@ docker compose up -d --build          # kompletter Stack (lokal)
 - Sensible Felder (`*Enc`) mit `encryptString`/`decryptString` (`src/lib/crypto.ts`); nur entschlüsseln, wenn
   der Benutzer das Recht hat. Dokumente über `storeDocument`/`readDocument`.
 - Mutationen mit optimistischer Sperre (`version`/`lockVersion`) und `audit(...)` (sensible Werte werden maskiert).
+- Datenimport: Erkennung in `src/lib/import/*` und `src/lib/pdf/extract.ts`, Speichern nur über Vorschau +
+  Freigabe (`src/server/services/imports.ts`). Unklare Werte nie vorbelegen.
+- Löschen nur über `src/server/services/deletion.ts` / `erase.ts`. Neue Tabellen oder Felder mit Personenbezug
+  dort berücksichtigen und in `tests/integration/deletion.test.ts` absichern.
 - Validierung zentral mit zod (`src/lib/validation/*`, Schemas in den Services). Deutsche Fehlermeldungen.
 - Abgeschlossene Abrechnungen (`FINALIZED`) niemals ändern – Korrektur = neue Version.
 - Funktionen, die in Client Components übergeben werden, müssen Server Actions sein (keine Callbacks aus Server Components).

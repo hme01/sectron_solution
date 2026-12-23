@@ -3,15 +3,50 @@ import { prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/guard";
 import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
+import { eraseEmployees } from "./erase";
 
 /**
  * Lösch- und Aufbewahrungskonzept (siehe docs/DATENSCHUTZ_SICHERHEIT.md):
  * Lohnunterlagen werden mindestens RETENTION_YEARS volle Kalenderjahre nach dem
- * Jahr der letzten Abrechnung bzw. des Austritts aufbewahrt. Erst danach schlägt
- * das System die endgültige Löschung vor; diese erfolgt nur manuell durch einen
- * Administrator und wird protokolliert.
+ * Jahr der letzten Abrechnung bzw. des Austritts aufbewahrt. Abgeschlossene (und
+ * korrigierte) Abrechnungen lassen sich vorher nicht mit der normalen Löschfunktion
+ * entfernen, sondern nur nach einem vollständigen, verschlüsselten Archiv-Export
+ * über die gesonderte Bereinigung.
  */
 export const RETENTION_YEARS = 10;
+
+export interface RetentionInfo {
+  /** Abgeschlossene bzw. korrigierte Abrechnungen */
+  payslips: number;
+  /** Ab diesem Kalenderjahr normal löschbar */
+  deletableFrom: number;
+  /** Aufbewahrungsfrist läuft noch */
+  bound: boolean;
+}
+
+/** Aufbewahrungsstand je Mitarbeiter (nur solche mit abgeschlossenen Abrechnungen). */
+export async function retentionInfo(employeeIds?: string[], now = new Date()): Promise<Map<string, RetentionInfo>> {
+  const rows = await prisma.payslip.groupBy({
+    by: ["employeeId"],
+    where: { status: { in: ["FINALIZED", "CORRECTED"] }, ...(employeeIds ? { employeeId: { in: employeeIds } } : {}) },
+    _max: { year: true },
+    _count: { _all: true },
+  });
+  if (!rows.length) return new Map();
+  const exits = await prisma.employee.findMany({ where: { id: { in: rows.map((r) => r.employeeId) } }, select: { id: true, exitDate: true } });
+  const currentYear = now.getUTCFullYear();
+  return new Map(rows.map((r) => {
+    const exit = exits.find((e) => e.id === r.employeeId)?.exitDate?.getUTCFullYear() ?? 0;
+    const deletableFrom = Math.max(exit, r._max.year ?? 0) + RETENTION_YEARS + 1;
+    return [r.employeeId, { payslips: r._count._all, deletableFrom, bound: currentYear < deletableFrom }];
+  }));
+}
+
+export async function retentionBoundIds(employeeIds: string[], now = new Date()): Promise<Set<string>> {
+  if (!employeeIds.length) return new Set();
+  const info = await retentionInfo(employeeIds, now);
+  return new Set([...info].filter(([, v]) => v.bound).map(([id]) => id));
+}
 
 export async function retentionCandidates(now = new Date()) {
   const currentYear = now.getUTCFullYear();
@@ -30,14 +65,9 @@ export async function retentionCandidates(now = new Date()) {
 export async function purgeEmployee(actor: CurrentUser, employeeId: string, ip: string | null) {
   if (actor.roleKey !== "ADMIN") throw new UserError("Nur Administratoren dürfen Daten endgültig löschen.");
   const candidates = await retentionCandidates();
-  const c = candidates.find((x) => x.id === employeeId);
-  if (!c) throw new UserError("Die Aufbewahrungsfrist dieses Mitarbeiters ist noch nicht abgelaufen.");
+  if (!candidates.some((x) => x.id === employeeId)) throw new UserError("Die Aufbewahrungsfrist dieses Mitarbeiters ist noch nicht abgelaufen.");
   await prisma.$transaction(async (tx) => {
-    const payslips = await tx.payslip.findMany({ where: { employeeId }, select: { id: true, pdfDocumentId: true } });
-    await tx.payslip.updateMany({ where: { employeeId }, data: { supersedesId: null, pdfDocumentId: null } });
-    await tx.payslip.deleteMany({ where: { employeeId } });
-    await tx.document.deleteMany({ where: { OR: [{ employeeId }, { id: { in: payslips.map((p) => p.pdfDocumentId).filter((x): x is string => !!x) } }] } });
-    await tx.employee.delete({ where: { id: employeeId } });
-    await audit({ userId: actor.id, username: actor.username, action: "EMPLOYEE_PURGED", entityType: "Employee", entityId: employeeId, summary: `Personalakte ${c.personnelNumber} nach Ablauf der Aufbewahrungsfrist gelöscht (${payslips.length} Abrechnungen)`, ipAddress: ip }, tx);
-  });
+    const erased = await eraseEmployees(tx, [employeeId]);
+    await audit({ userId: actor.id, username: actor.username, action: "EMPLOYEE_PURGED", entityType: "Employee", entityId: employeeId, summary: `Personalakte nach Ablauf der Aufbewahrungsfrist gelöscht (${erased.payslips} Abrechnungen)`, ipAddress: ip }, tx);
+  }, { timeout: 60_000 });
 }

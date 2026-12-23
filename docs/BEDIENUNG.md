@@ -5,7 +5,8 @@
 1. **Firma** pflegen: Name, Rechtsform, Anschrift, Bundesland der Betriebsstätte, Steuernummer, Finanzamt,
    Betriebsnummer, Bankverbindung, Logo, „Teilnahme am Umlageverfahren U1“ (nur bis 30 Beschäftigte).
 2. **Einstellungen → Krankenkassen**: alle genutzten Kassen mit kassenindividuellem Zusatzbeitrag sowie
-   U1/U2-Sätzen. (Für Minijobs gelten automatisch die Sätze der Minijob-Zentrale.)
+   U1/U2-Sätzen – von Hand oder per [Datenimport](#datenimport-csv-und-pdf). (Für Minijobs gelten automatisch die
+   Sätze der Minijob-Zentrale.)
 3. **Einstellungen → Sicherheit**: Abmeldezeit bei Inaktivität, Sperre nach Fehlversuchen.
 4. **Benutzer** anlegen (jede Person einen eigenen Zugang). Einladung per Link oder Startpasswort.
 5. **Lohnarten** prüfen und bei Bedarf eigene ergänzen (z. B. „Erschwerniszulage“ – laufend, steuer- und SV-pflichtig).
@@ -25,6 +26,59 @@
 
 Personalverwaltung (ohne Gehaltsrecht) legt persönliche Daten an; Vergütung, Steuer, SV und Bank ergänzt
 die Lohnbuchhaltung. **Lohnerhöhung:** Tab *Beschäftigung* → neues „Gültig ab“-Datum → Speichern (Historie bleibt).
+
+## Datenimport (CSV und PDF)
+
+*Datenimport* in der Seitenleiste (Recht „Datenimport“, standardmäßig nur Administratoren; zusätzlich sind die
+Rechte für die betroffenen Daten nötig).
+
+1. **Datei wählen** und *Datei einlesen*. Dabei wird noch nichts an den Stammdaten geändert.
+2. **Vorschau prüfen.** Jedes Feld ist gekennzeichnet: *erkannt* (mit Fundstelle), *unklar – prüfen* (der gelesene
+   Wert steht darunter und wird erst durch **Übernehmen** eingetragen), *ungültig* oder *fehlt*. Werte lassen sich
+   direkt korrigieren; danach *Änderungen prüfen*.
+3. Bei vorhandenen Datensätzen werden alter und neuer Wert gegenübergestellt. Datensätze mit Fehlern werden
+   nicht gespeichert, einzelne lassen sich abwählen.
+4. **Freigeben und speichern** – oder *Verwerfen* (die hochgeladene Datei wird dann gelöscht).
+
+Die **Importhistorie** zeigt Zeitpunkt, Datei, Ergebnis (angelegt, geändert, übersprungen, Fehler) und wer
+freigegeben hat.
+
+**Mitarbeiter:** Unter *Datenimport* gibt es einen ausfüllbaren **Fragebogen (PDF)** und eine **CSV-Vorlage**.
+Andere Fragebögen werden anhand ihrer Beschriftungen gelesen, eingescannte Seiten per Texterkennung (OCR).
+Doppelte werden über Personalnummer, Steuer-ID, SV-Nummer oder Name + Geburtsdatum erkannt. Nicht ausgefüllte
+Angaben bleiben leer; Vorgaben des Programms (z. B. Personalnummer) sind gesondert ausgewiesen.
+
+**Krankenkassen:** Name, Betriebsnummer, IK, Beitragssätze, Zusatzbeitrag, U1, U2, Insolvenzgeldumlage, gültig
+ab/bis. Jeder Stand wird als Beitragssatz-Zeitraum gespeichert; die Abrechnung nimmt die am Monatsende geltenden
+U1/U2-Sätze. Weicht der Zusatzbeitrag in einer Personalakte von der Kasse ab oder ist deren Zeitraum abgelaufen,
+erscheint in der Abrechnung ein Hinweis. Beim Import kann der Zusatzbeitrag der Versicherten mit angepasst werden
+(nur nach ausdrücklicher Auswahl).
+
+**Grenzen:** PDF bis 10 MB und 10 Seiten; höchstens 500 Zeilen je Import. Die Texterkennung kann sich irren –
+**vergleichen Sie Werte aus Scans immer mit dem Original**, besonders Handschrift und Ankreuzfelder.
+
+## Daten löschen
+
+Nur Administratoren. Vor jedem Löschen wird aufgelistet, was entfernt wird.
+
+| Was | Wo |
+|---|---|
+| Einzelner Mitarbeiter | Personalakte → **Löschen** |
+| Einzelne Krankenkasse | *Einstellungen → Krankenkassen* → **Krankenkasse löschen** (Versicherte vorher umstellen oder ohne Kasse weiterführen) |
+| Importierte Datei | Datenimport → *Details* → **Datei löschen** |
+| Aufbewahrungspflichtige Unterlagen | *Einstellungen → Datenlöschung & Aufbewahrung*: erst Archiv exportieren, dann bereinigen |
+| **Alles** | ebenda, *Gefahrenbereich* → **Alle Daten löschen**: Eingabe von `ALLE DATEN LÖSCHEN` und Ihr Passwort |
+
+**Aufbewahrungspflicht:** Mitarbeiter mit abgeschlossenen Abrechnungen lassen sich nicht einfach löschen. Das
+Zurücksetzen behält solche Akten standardmäßig (archiviert). Sollen auch sie weg, sind nötig: ein höchstens
+24 Stunden altes **Aufbewahrungsarchiv** (ZIP mit AES-256-Passwort; unter Windows mit
+[7-Zip](https://www.7-zip.org) öffnen), Ihre Erklärung, dass Sie es geprüft haben, und die Bestätigung. Die
+gesetzliche Aufbewahrungspflicht erfüllen Sie dann mit diesem Archiv – Datei und Passwort sicher aufbewahren.
+
+**Was nach dem Zurücksetzen bleibt:** Ihr Zugang (andere Benutzer nur, wenn Sie sie nicht mitlöschen), Rollen,
+Sicherheitseinstellungen, mitgelieferte Lohnarten und Jahresparameter. **Backups** enthalten die gelöschten Daten
+weiterhin, außer Sie wählen beim Zurücksetzen „Backup-Dateien löschen“. Bereits heruntergeladene Dateien
+(PDF, SEPA, Archive) und Kopien auf anderen Datenträgern müssen Sie selbst entfernen.
 
 ## Monatsabrechnung (empfohlen für den monatlichen Lauf)
 

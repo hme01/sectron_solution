@@ -17,7 +17,9 @@ import { FEDERAL_STATES } from "@/lib/payroll/params/types";
 import { formatDate, formatEuro, formatNumber, monthLabel } from "@/lib/utils";
 import { formatIban } from "@/lib/validation/identifiers";
 import { BankFields, EmploymentFields, PersonalFields, SvFields, TaxFields } from "../employee-fields";
-import { archiveEmployeeAction, deleteEmployeeAction, deleteEmploymentAction, updateEmployeeSectionAction } from "../actions";
+import { archiveEmployeeAction, deleteEmploymentAction, updateEmployeeSectionAction } from "../actions";
+import { employeeDeletionPreview } from "@/server/services/deletion";
+import { DeleteEmployee } from "./delete-employee";
 
 export const metadata = { title: "Personalakte" };
 
@@ -44,6 +46,7 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
       ? prisma.payslip.findMany({ where: { employeeId: id }, orderBy: [{ year: "desc" }, { month: "desc" }, { version: "desc" }], take: 36 })
       : Promise.resolve([]),
   ]);
+  const deletion = user.roleKey === "ADMIN" && can(user, "employees.archive") ? await employeeDeletionPreview(user, id) : null;
   const p = e.personal;
   const type = e.employment?.employmentType ?? "VOLLZEIT";
   const isMinijob = type === "MINIJOB";
@@ -81,9 +84,7 @@ export default async function EmployeeDetailPage({ params, searchParams }: { par
               ) : (
                 <ActionButton action={archiveEmployeeAction.bind(null, id, true)} confirmMessage="Mitarbeiter archivieren? Die Daten bleiben vollständig erhalten."><Archive /> Archivieren</ActionButton>
               ))}
-            {user.roleKey === "ADMIN" && payslips.length === 0 && (
-              <ActionButton action={deleteEmployeeAction.bind(null, id)} variant="ghost" redirectTo="/mitarbeiter" confirmMessage="Mitarbeiter endgültig löschen? Nur möglich, solange keine Abrechnungen existieren."><Trash2 /></ActionButton>
-            )}
+            {deletion && <DeleteEmployee id={id} preview={deletion} />}
           </>
         }
       />

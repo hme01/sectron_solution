@@ -9,7 +9,7 @@ import { isValidBic, isValidGermanZip, isValidIban, isValidSvNumber, isValidTaxI
 
 export interface EmployeeMasterData {
   personnelNumber: string; salutation?: string; firstName: string; lastName: string; birthDate: string;
-  street?: string; zip?: string; city?: string; country?: string; department?: string; costCenter?: string; jobTitle?: string;
+  street?: string; zip?: string; city?: string; country?: string; email?: string; phone?: string; department?: string; costCenter?: string; jobTitle?: string;
   entryDate: string; exitDate?: string | null;
   employment: { employmentType: string; payType: "HOURLY" | "SALARY"; hourlyWage?: number | null; monthlySalary?: number | null; weeklyHours?: number | null; vacationDaysPerYear?: number | null };
   tax: { taxId?: string; taxClass: number; factor?: number | null; childAllowances: number; denomination: string; federalState: string; monthlyAllowance: number; monthlyAddition: number; minijobFlatTax: boolean; shortTermFlatTax: boolean };

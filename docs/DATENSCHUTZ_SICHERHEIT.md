@@ -37,7 +37,7 @@ und dient als Grundlage für das Verzeichnis von Verarbeitungstätigkeiten.
 | XSS | React-Escaping, keine `dangerouslySetInnerHTML`; Content-Security-Policy (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`) |
 | SQL-Injection | ausschließlich Prisma (parametrisiert); Roh-SQL nur als Tagged Template (`SELECT 1`) bzw. mit festen Tabellennamen in Backups |
 | Clickjacking | `X-Frame-Options: DENY`, `frame-ancestors 'none'` |
-| Datei-Uploads | nur Logo (PNG/JPEG, ≤ 1 MB, Prüfung der Dateisignatur) |
+| Datei-Uploads | Logo (PNG/JPEG, ≤ 1 MB, Prüfung der Dateisignatur); Datenimport: CSV/PDF (PDF ≤ 10 MB und 10 Seiten, Prüfung der Signatur), nur mit Recht `data.import` |
 | Pfadmanipulation | Backup-Downloads nur mit validiertem Dateinamen |
 | Transport | HTTPS mit HSTS über Caddy (Let's Encrypt); lokal nur `localhost` |
 
@@ -51,9 +51,11 @@ und dient als Grundlage für das Verzeichnis von Verarbeitungstätigkeiten.
 | IBAN (Mitarbeiter, Firma) | ja | Finanzdaten, Missbrauchsrisiko (Lastschriftbetrug) |
 | Steuer-ID | ja | lebenslange eindeutige Kennung, Identitätsdiebstahl |
 | SV-Nummer | ja | lebenslange Kennung, enthält Geburtsdatum |
+| Importdateien und offene Import-Vorschauen | ja | enthalten Personalstammdaten |
 | PDF-Lohnabrechnungen, Logos | ja (gesamtes Dokument) | enthalten alle obigen Daten |
 | Momentaufnahmen in Abrechnungen | IBAN/Steuer-ID/SV-Nr. bleiben verschlüsselt | – |
 | Gehälter, Beträge | nein | werden für Berechnung, Summen und Suche benötigt; Schutz über Rechte + Festplattenverschlüsselung |
+| Aufbewahrungsarchiv (Download) | ZIP, AES-256 mit eigenem Passwort; Dateinamen (mit Namen) bleiben sichtbar | für die Aufbewahrung außerhalb des Programms |
 | Name, Anschrift, Geburtsdatum | nein | Suche/Sortierung; Schutz über Rechte + Festplattenverschlüsselung |
 | Konfession | nein (nur Kürzel für Kirchensteuer) | Art. 9 DSGVO: Zugriff nur mit Steuerdatenrecht |
 
@@ -86,11 +88,21 @@ und dient als Grundlage für das Verzeichnis von Verarbeitungstätigkeiten.
 | Entgeltunterlagen Sozialversicherung | bis Ablauf des auf die letzte Betriebsprüfung folgenden Kalenderjahres | § 28f SGB IV |
 
 Umsetzung (konservativ): Personalakten werden **10 volle Kalenderjahre** nach dem Jahr des Austritts bzw. der
-letzten Abrechnung aufbewahrt (`RETENTION_YEARS`). Danach listet *Einstellungen → Aufbewahrung & Löschung*
+letzten Abrechnung aufbewahrt (`RETENTION_YEARS`). Danach listet *Einstellungen → Datenlöschung & Aufbewahrung*
 die Akten; ein Administrator kann sie endgültig löschen (inkl. Abrechnungen und PDFs; protokolliert).
 Vorher: Archivieren (Status „Archiviert“) – die Daten bleiben vollständig erhalten.
 
-- Mitarbeiter **ohne** Abrechnungen (z. B. versehentlich angelegt) kann ein Administrator sofort löschen.
+- Mitarbeiter **ohne** abgeschlossene Abrechnungen kann ein Administrator sofort vollständig löschen.
+- **Vorzeitige Bereinigung** aufbewahrungspflichtiger Akten nur nach Export eines Aufbewahrungsarchivs (höchstens
+  24 Stunden alt, danach keine Änderung), ausdrücklicher Erklärung, Bestätigungstext und Passwort. Die
+  Aufbewahrungspflicht geht damit auf das Archiv über; ob das im Einzelfall genügt (z. B. Lesbarkeit und
+  Unveränderbarkeit nach GoBD), sollte mit der Steuerberatung abgestimmt werden.
+- **Beim Löschen einer Person** werden Stamm-, Steuer-, SV- und Bankdaten, Abrechnungen, Dokumente, Importdateien
+  und offene Vorschauen entfernt; Protokoll- und Historieneinträge werden inhaltsleer, ebenso Dateinamen, die
+  den Nachnamen nennen. Freitexte, die Benutzer an anderer Stelle selbst eingetragen haben, werden nicht durchsucht.
+- **Krankenkasse löschen:** abgeschlossene Abrechnungen behalten Kassenname und Sätze in ihrer Momentaufnahme.
+- **Komplett zurücksetzen:** siehe [BEDIENUNG.md](BEDIENUNG.md#daten-löschen); danach verbleibt ein einziger
+  Protokolleintrag über den Vorgang.
 - Benutzerkonten mit Beteiligung an Abrechnungen werden **gesperrt statt gelöscht** (Nachvollziehbarkeit).
 - Backups enthalten gelöschte Daten bis zu ihrer Rotation (max. `BACKUP_KEEP` Tage) – im Verzeichnis von
   Verarbeitungstätigkeiten dokumentieren.
@@ -107,6 +119,9 @@ Vorher: Archivieren (Status „Archiviert“) – die Daten bleiben vollständig
 ## 9. Bekannte Grenzen / Ausbaumöglichkeiten
 
 - Kein E-Mail-Versand (Einladungs-/Reset-Links werden angezeigt und müssen sicher übermittelt werden).
+- Der Datenimport arbeitet vollständig auf dem eigenen Rechner/Server (Texterkennung mit Tesseract); es werden
+  keine Dokumente an Dienste Dritter übertragen. Die Texterkennung verwendet kurzzeitig eine unverschlüsselte
+  Kopie im temporären Verzeichnis des Containers, die danach gelöscht wird.
 - CSP erlaubt `'unsafe-inline'` für Skripte (Next.js-Hydration); Erweiterung: Nonce-basierte CSP.
 - Keine automatische Schlüsselrotation.
 - Auskunftsersuchen (Art. 15 DSGVO) und Datenübertragbarkeit (Art. 20): strukturierter JSON-Export je Person

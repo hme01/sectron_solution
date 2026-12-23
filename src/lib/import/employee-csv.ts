@@ -255,6 +255,8 @@ export const EMPLOYEE_CSV_COLUMNS: readonly Column[] = [
   col({ id: "street", header: "Straße", aliases: ["Strasse", "Straße und Hausnummer", "Straße/Hausnummer", "Straße Hausnummer", "Anschrift", "Adresse"], group: "Person", help: "Straße und Hausnummer", parse: text(120), format: (e) => e.street ?? "", set: (e, v: string) => { e.street = v; } }),
   col({ id: "zip", header: "PLZ", aliases: ["Postleitzahl"], group: "Person", help: "5 Ziffern", parse: parseZip, format: (e) => e.zip ?? "", set: (e, v: string) => { e.zip = v; } }),
   col({ id: "city", header: "Ort", aliases: ["Wohnort", "Stadt"], group: "Person", help: "", parse: text(100), format: (e) => e.city ?? "", set: (e, v: string) => { e.city = v; } }),
+  col({ id: "email", header: "E-Mail", aliases: ["Email", "E-Mail-Adresse"], group: "Person", help: "", parse: (raw) => (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw) && raw.length <= 200 ? ok(raw) : fail(`»${raw}« ist keine E-Mail-Adresse.`)), format: (e) => e.email ?? "", set: (e, v: string) => { e.email = v; } }),
+  col({ id: "phone", header: "Telefon", aliases: ["Telefonnummer", "Mobil", "Handy"], group: "Person", help: "", parse: text(40), format: (e) => e.phone ?? "", set: (e, v: string) => { e.phone = v; } }),
   col({ id: "jobTitle", header: "Tätigkeit", aliases: ["Position", "Berufsbezeichnung", "Funktion", "Stelle", "Beruf"], group: "Person", help: "", parse: text(100), format: (e) => e.jobTitle ?? "", set: (e, v: string) => { e.jobTitle = v; } }),
   col({ id: "department", header: "Abteilung", aliases: [], group: "Person", help: "", parse: text(100), format: (e) => e.department ?? "", set: (e, v: string) => { e.department = v; } }),
   col({ id: "costCenter", header: "Kostenstelle", aliases: ["Kst", "Kst.-St."], group: "Person", help: "", parse: text(40), format: (e) => e.costCenter ?? "", set: (e, v: string) => { e.costCenter = v; } }),
@@ -372,7 +374,20 @@ export interface ImportContext {
   /** Jahr, für das „Resturlaub Vorjahr“ gilt */
   carryOverYear: number;
   today?: Date;
+  /**
+   * Strenge Übernahme (Server): Beschäftigungsart und Konfession werden bei Neuanlage nicht
+   * angenommen, mögliche Dubletten müssen bestätigt werden, neue Kassen brauchen U1 und U2.
+   */
+  strict?: boolean;
+  /** Zeilen, bei denen der Anwender die Identität bzw. eine Neuanlage trotz Ähnlichkeit bestätigt hat */
+  confirmedLines?: ReadonlySet<number>;
+  /** Darf der Import neue Krankenkassen anlegen? (Standard: ja) */
+  allowNewInsurers?: boolean;
+  /** Schreibweise automatisch vergebener Personalnummern */
+  personnelNumberFormat?: { start: number; pad: number };
 }
+
+export interface FieldChange { id: string; header: string; from: string; to: string }
 
 export type ImportAction = "new" | "update" | "unchanged" | "error";
 
@@ -386,6 +401,12 @@ export interface ImportRowPlan {
   data: EmployeeMasterData | null;
   /** Bei Aktualisierung: „Monatsgehalt: 3500 → 3600“ */
   changes: string[];
+  /** Dieselben Änderungen strukturiert (für Protokoll und Übernahme) */
+  changedFields: FieldChange[];
+  /** Bei Neuanlage: Werte, die nicht aus der Datei stammen (Vorgaben) */
+  defaults: { header: string; value: string }[];
+  /** Zeile braucht eine ausdrückliche Bestätigung (mögliche Dublette / abweichende Kennung) */
+  needsConfirmation: boolean;
   errors: string[];
   warnings: string[];
 }
@@ -480,7 +501,9 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
 
   // ---------------------------------------------------------------- Zeilen
   const numbers = ctx.employees.map((e) => Number(e.personnelNumber)).filter((n) => Number.isInteger(n) && n > 0);
-  let nextNumber = numbers.length ? Math.max(...numbers) + 1 : 1001;
+  const format = ctx.personnelNumberFormat ?? { start: 1001, pad: 0 };
+  let nextNumber = numbers.length ? Math.max(...numbers) + 1 : format.start;
+  const numberText = (n: number) => String(n).padStart(format.pad, "0");
   const planned: StoredEmployee[] = []; // bereits geplante Zeilen (für Dubletten innerhalb der Datei)
   const matchedLine = new Map<string, number>(); // vorhandene Akte → erste Zeile
   const pnrLine = new Map<string, number>(); // Personalnummer → erste Zeile
@@ -537,6 +560,28 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
     if (pnr && !pnrLine.has(pnr)) pnrLine.set(pnr, row.line);
     if (existing?.archived) warnings.push("Die Personalakte ist archiviert; Änderungen werden übernommen, sie bleibt archiviert.");
 
+    // ------------------------------------------------ Dubletten und abweichende Kennungen
+    let needsConfirmation = false;
+    const confirmed = !!ctx.confirmedLines?.has(row.line);
+    const doubt = (message: string) => {
+      needsConfirmation = true;
+      if (ctx.strict && !confirmed) errors.push(`${message} Bitte prüfen und die Zeile ausdrücklich bestätigen.`);
+      else warnings.push(message);
+    };
+    const sameName = (o: StoredEmployee) => normalizeKey(o.lastName) === normalizeKey(v<string>("lastName") ?? "") && normalizeKey(o.firstName) === normalizeKey(v<string>("firstName") ?? "") && o.birthDate === v<string>("birthDate");
+    if (!existing && v<string>("lastName") && v<string>("firstName") && v<string>("birthDate")) {
+      const twin = [...ctx.employees, ...planned].find(sameName);
+      if (twin) doubt(`Mögliche Dublette: Name und Geburtsdatum stimmen mit Personalakte ${twin.personnelNumber} überein.`);
+    }
+    if (existing) {
+      const differs = [
+        v<string>("taxId") && existing.tax.taxId && existing.tax.taxId !== v<string>("taxId") ? "Steuer-ID" : null,
+        v<string>("svNumber") && existing.sv.svNumber && existing.sv.svNumber !== v<string>("svNumber") ? "Versicherungsnummer" : null,
+        v<string>("birthDate") && existing.birthDate !== v<string>("birthDate") ? "Geburtsdatum" : null,
+      ].filter(Boolean);
+      if (differs.length) doubt(`Zur Personalakte ${existing.personnelNumber} (${existing.lastName}, ${existing.firstName}) zugeordnet, aber abweichend: ${differs.join(", ")} – möglicherweise eine andere Person.`);
+    }
+
     // ------------------------------------------------ Personalakte zusammensetzen
     const before = existing ? stripStored(existing) : null;
     const e: EmployeeMasterData = before ? structuredClone(before) : newEmployeeDefaults({ personnelNumber: "", federalState: ctx.defaultFederalState });
@@ -552,8 +597,8 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
       if (c.set) (c.set as (e: EmployeeMasterData, v: unknown) => void)(e, value);
     }
     if (!e.personnelNumber) {
-      while (ctx.employees.some((x) => x.personnelNumber === String(nextNumber)) || planned.some((x) => x.personnelNumber === String(nextNumber))) nextNumber++;
-      e.personnelNumber = String(nextNumber++);
+      while ([...ctx.employees, ...planned].some((x) => x.personnelNumber === numberText(nextNumber))) nextNumber++;
+      e.personnelNumber = numberText(nextNumber++);
       warnings.push(`Personalnummer ${e.personnelNumber} wird automatisch vergeben.`);
     }
     // Vergütungsart: ausdrücklich oder aus der gefüllten Betragsspalte
@@ -598,7 +643,7 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
           }
         } else if (found.ambiguous) {
           errors.push(`Krankenkasse »${name}« ist nicht eindeutig (${found.ambiguous.join(", ")}). Bitte den vollständigen Namen oder die Betriebsnummer angeben.`);
-        } else if (has("insurerRate")) {
+        } else if (has("insurerRate") && ctx.allowNewInsurers !== false && (!ctx.strict || (has("insurerU1") && has("insurerU2")))) {
           const newName = name ?? `Krankenkasse ${bnr}`;
           const key = bnr ? `bnr:${bnr}` : `name:${normalizeKey(newName)}`;
           const draft: InsurerData = { id: `${NEW_INSURER}${key}`, name: newName, betriebsnummer: bnr, additionalRate: v<number>("insurerRate")!, u1Rate: v<number>("insurerU1") ?? 0, u2Rate: v<number>("insurerU2") ?? 0 };
@@ -613,7 +658,9 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
           insurerForDisplay = prev?.insurer ?? draft;
           warnings.push(`Krankenkasse »${newName}« wird neu angelegt (Zusatzbeitrag ${fmtNum(draft.additionalRate)} %).`);
         } else {
-          errors.push(`Krankenkasse »${name ?? bnr}« ist nicht angelegt. Bitte unter „Krankenkassen“ anlegen oder die Spalten „Zusatzbeitrag“, „Umlage U1“ und „Umlage U2“ mitliefern – dann wird sie neu angelegt.`);
+          errors.push(ctx.allowNewInsurers === false
+            ? `Krankenkasse »${name ?? bnr}« ist nicht angelegt. Bitte zuerst unter „Datenimport“ bzw. „Krankenkassen“ anlegen.`
+            : `Krankenkasse »${name ?? bnr}« ist nicht angelegt. Bitte zuerst die Kasse anlegen (Datenimport oder „Krankenkassen“). In einer CSV-Datei genügen auch die Spalten „Zusatzbeitrag“, „Umlage U1“ und „Umlage U2“.`);
         }
       }
     } else if (e.sv.insurerId) {
@@ -624,7 +671,17 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
     const flatTaxed = e.tax.minijobFlatTax || e.tax.shortTermFlatTax;
     if (!before) {
       if (!has("taxClass") && !flatTaxed) errors.push("Steuerklasse fehlt (Pflicht bei Neuanlage, außer bei Pauschsteuer).");
-      if (!has("denomination") && !flatTaxed) warnings.push("Konfession fehlt – es wird „keine Kirchensteuer“ angenommen.");
+      if (!has("denomination") && !flatTaxed) {
+        if (ctx.strict) errors.push("Konfession fehlt (bitte angeben, auch „keine“) – sie wird nicht angenommen.");
+        else warnings.push("Konfession fehlt – es wird „keine Kirchensteuer“ angenommen.");
+      }
+      if (ctx.strict) {
+        if (!has("employmentType")) errors.push("Beschäftigungsart fehlt (Pflicht bei Neuanlage).");
+        if (!e.tax.taxId && !flatTaxed) warnings.push("Steuer-ID fehlt – bitte nachreichen.");
+        if (!e.sv.svNumber) warnings.push("Versicherungsnummer fehlt – bitte nachreichen.");
+        if (!e.bank.iban) warnings.push("IBAN fehlt – ohne Bankverbindung ist keine Überweisung möglich.");
+      }
+      if (has("children") && !has("childrenUnder25") && e.sv.numberOfChildren > 0) warnings.push("„Kinder unter 25“ fehlt – bitte prüfen (Abschlag in der Pflegeversicherung).");
       if (!has("federalState")) e.tax.federalState = ctx.defaultFederalState;
     }
     if (isExampleRow(e)) errors.push("Beispielzeile aus der Vorlage – bitte durch echte Daten ersetzen oder löschen.");
@@ -644,13 +701,16 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
       ...ctx.employees.filter((o) => o.id !== existing?.id),
       ...planned.filter((o) => o.id !== existing?.id),
     ];
+    // Mängel, die die Akte schon vor dem Import hatte, blockieren die Übernahme nicht
+    const prior = new Set(before ? validateEmployeeMasterData(before, others).map((f) => f.message) : []);
     for (const fe of validateEmployeeMasterData(e, others)) {
       if (unreadable.has(FIELD_COLUMN[fe.field] ?? fe.field.split(".").pop()!)) continue;
-      if (!errors.includes(fe.message)) errors.push(fe.message);
+      if (prior.has(fe.message)) warnings.push(`Bereits in der Personalakte: ${fe.message}`);
+      else if (!errors.includes(fe.message)) errors.push(fe.message);
     }
 
     // ------------------------------------------------ Änderungen gegenüber der Personalakte
-    const changes: string[] = [];
+    const changedFields: FieldChange[] = [];
     if (before) {
       const ctxBefore: FormatContext = { insurer: ctx.insurers.find((i) => i.id === before.sv.insurerId), carryOverYear: ctx.carryOverYear };
       const ctxAfter: FormatContext = { insurer: insurerForDisplay, carryOverYear: ctx.carryOverYear };
@@ -658,12 +718,22 @@ export function planEmployeeImport(input: Uint8Array | string | ParsedCsv, ctx: 
         if (c.id === "insurerBnr" || c.id === "insurerRate" || c.id === "insurerU1" || c.id === "insurerU2") continue;
         const a = c.format(before, ctxBefore);
         const b = c.format(e, ctxAfter);
-        if (a !== b) changes.push(`${c.header}: ${a || "–"} → ${b || "–"}`);
+        if (a !== b) changedFields.push({ id: c.id, header: c.header, from: a, to: b });
+      }
+    }
+    const changes = changedFields.map((c) => `${c.header}: ${c.from || "–"} → ${c.to || "–"}`);
+    const defaults: { header: string; value: string }[] = [];
+    if (!before) {
+      const ctxNew: FormatContext = { insurer: insurerForDisplay, carryOverYear: ctx.carryOverYear };
+      for (const c of EMPLOYEE_CSV_COLUMNS) {
+        if (vals.has(c.id) || c.group === "Krankenkasse" || c.id === "salutation") continue;
+        const value = c.format(e, ctxNew);
+        if (value && value !== "0") defaults.push({ header: c.header, value });
       }
     }
 
     const action: ImportAction = errors.length ? "error" : before ? (changes.length ? "update" : "unchanged") : "new";
-    plan.rows.push({ line: row.line, action, label: label(e), existingId: existing?.id ?? null, data: errors.length ? null : e, changes, errors, warnings });
+    plan.rows.push({ line: row.line, action, label: label(e), existingId: existing?.id ?? null, data: errors.length ? null : e, changes, changedFields, defaults, needsConfirmation, errors, warnings });
     plan.counts[action]++;
     if (!errors.length) planned.push({ ...e, id: existing?.id ?? `zeile:${row.line}` });
   }
