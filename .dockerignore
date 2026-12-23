@@ -1,16 +1,15 @@
-node_modules
-.next
-.git
-.env
-.env.*
-!.env.example
-backups
-data
-coverage
+# Nur diese Dateien gelangen in das Image. Alles andere im Ordner (z. B. eine versehentlich
+# mitentpackte ältere Programmkopie, Backups, .env) bleibt draußen und kann den Bau nicht stören.
+*
+!package.json
+!package-lock.json
+!prisma.config.ts
+!next.config.ts
+!tsconfig.json
+!postcss.config.mjs
+!prisma
+!public
+!scripts
+!src
+!docker/entrypoint.sh
 src/generated
-tests
-*.log
-tsconfig.tsbuildinfo
-next-env.d.ts
-Dockerfile
-docker-compose*.yml

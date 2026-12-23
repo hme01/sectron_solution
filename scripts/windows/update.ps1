@@ -3,7 +3,9 @@
 # Wird aus dem frisch entpackten Ordner der NEUEN Version gestartet (update.bat):
 #   1. vorhandene Installation finden (über Docker, sonst an den üblichen Orten)
 #   2. Backup erstellen und prüfen - ohne geprüftes Backup wird nichts geändert
-#   3. Programmdateien austauschen; .env, backups und eigene Dateien bleiben unverändert
+#   3. Programmdateien austauschen; .env, backups und eigene Dateien bleiben unverändert.
+#      Liegt die Installation in OneDrive, bietet das Skript den Umzug nach C:\Lohnabrechnung an:
+#      Dann wird dort ein neuer Ordner angelegt, der bisherige bleibt vollständig stehen.
 #   4. neu bauen und starten (die Datenbank wird dabei automatisch angepasst)
 # Es wird nichts gelöscht: Die alten Programmdateien liegen danach unter backups\programm-vorher-<Zeit>.
 param([string]$Ziel = "")
@@ -55,6 +57,21 @@ function Get-EnvValue([string]$Dir, [string]$Name) {
     $line = Select-String -LiteralPath (Join-Path $Dir ".env") -Pattern "^$Name=(.+)$" | Select-Object -First 1
     if ($line) { return $line.Matches[0].Groups[1].Value.Trim() }
     return ""
+}
+
+# Ordner direkt auf dem Laufwerk (außerhalb von OneDrive): der erste freie - oder der eines
+# unterbrochenen Umzugs, erkennbar an derselben .env.
+function Get-LocalPlace([string]$Dir) {
+    if (-not $env:SystemDrive) { return $null }
+    $hash = (Get-FileHash -LiteralPath (Join-Path $Dir ".env")).Hash
+    foreach ($name in "Lohnabrechnung", "Lohnabrechnung-2", "Lohnabrechnung-3") {
+        $path = Join-Path "$($env:SystemDrive)/" $name
+        if (-not (Test-Path -LiteralPath $path)) { return $path }
+        if (-not @(Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue)[0]) { return $path }
+        $envFile = Join-Path $path ".env"
+        if ((Test-Path -LiteralPath $envFile) -and (Get-FileHash -LiteralPath $envFile).Hash -eq $hash) { return $path }
+    }
+    return $null
 }
 
 function Wait-App([string]$Dir) {
@@ -115,7 +132,16 @@ foreach ($name in "FIELD_ENCRYPTION_KEY", "BACKUP_ENCRYPTION_KEY", "POSTGRES_PAS
     if (-not (Get-EnvValue $target $name)) { Write-Err "In der .env der Installation fehlt $name. Es wurde nichts geändert."; exit 1 }
 }
 Write-Ok "Gefunden: $target"
-if ($target -like "*OneDrive*") { Write-Warn "Hinweis: Der Ordner liegt in OneDrive. Die .env mit den Schlüsseln wird dadurch in die Cloud übertragen." }
+$newPlace = $null
+if ($target -like "*OneDrive*") {
+    Write-Warn "Der Ordner liegt in OneDrive: Schlüssel (.env) und Backups werden dadurch in die Cloud übertragen,"
+    Write-Warn "und die Synchronisierung bremst das Programm."
+    $newPlace = Get-LocalPlace $target
+    if ($newPlace) {
+        $answer = Read-Host "    Jetzt nach $newPlace umziehen? Empfohlen, alle Daten bleiben erhalten. [J/N]"
+        if ("$answer".Trim() -notmatch '^(j|ja|y|yes)?$') { $newPlace = $null; Write-Warn "Der Ordner bleibt in OneDrive." }
+    }
+}
 
 # ------------------------------------------------------------------ 2. Backup
 Set-Location -LiteralPath $target
@@ -129,6 +155,33 @@ if (-not (Wait-App $target)) { Write-Err "Die bisherige Version antwortet nicht,
 if ($LASTEXITCODE -ne 0) { Write-Err "Ohne geprüftes Backup wird nicht aktualisiert. Es wurde nichts geändert."; exit 1 }
 
 # ------------------------------------------------------------------ 3. Programmdateien austauschen
+$oldPlace = $null
+if ($newPlace) {
+    Write-Step "Umzug nach $newPlace (der bisherige Ordner bleibt unverändert stehen)"
+    $created = -not (Test-Path -LiteralPath $newPlace)
+    try {
+        $newBackups = Join-Path $newPlace "backups"
+        if (-not (Test-Path -LiteralPath $newBackups)) { New-Item -ItemType Directory -Path $newBackups -ErrorAction Stop | Out-Null }
+        foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $target "backups") -File -Filter "lohn_*" -ErrorAction Stop)) {
+            Copy-Item -LiteralPath $file.FullName -Destination $newBackups -Force -ErrorAction Stop
+        }
+        foreach ($name in ".env", "docker-compose.override.yml") {
+            $path = Join-Path $target $name
+            if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $newPlace -Force -ErrorAction Stop }
+        }
+        if ((Get-FileHash -LiteralPath (Join-Path $target ".env")).Hash -ne (Get-FileHash -LiteralPath (Join-Path $newPlace ".env")).Hash) { throw "Die Datei .env wurde nicht vollständig kopiert." }
+    }
+    catch {
+        Write-Err "Umzug fehlgeschlagen: $($_.Exception.Message)"
+        if ($created -and (Test-Path -LiteralPath $newPlace)) { Remove-Item -LiteralPath $newPlace -Recurse -Force }
+        Write-Err "Es wurde nichts geändert, die bisherige Version läuft weiter."
+        exit 1
+    }
+    $oldPlace = $target
+    $target = $newPlace
+    Write-Ok "Schlüssel und Backups kopiert"
+}
+
 $sameFolder = $target.TrimEnd('\', '/') -eq $Source.TrimEnd('\', '/')
 if (-not $sameFolder) {
     Write-Step "Programmdateien werden ausgetauscht (.env und backups bleiben unverändert)"
@@ -158,7 +211,8 @@ if (-not $sameFolder) {
         Write-Err "Nicht aktualisiert. Bitte Programme schließen, die Dateien aus dem Ordner geöffnet haben, und erneut versuchen."
         exit 1
     }
-    Write-Ok "Alte Programmdateien aufbewahrt unter: $old"
+    if (@(Get-ChildItem -LiteralPath $old -Force)[0]) { Write-Ok "Alte Programmdateien aufbewahrt unter: $old" }
+    else { Remove-Item -LiteralPath $old; Write-Ok "Programm liegt jetzt in: $target" }
 }
 
 # ------------------------------------------------------------------ 4. Neu bauen und starten
@@ -170,5 +224,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host ""
 Write-Ok "Aktualisierung abgeschlossen. Die Anmeldung bleibt wie bisher."
-if (-not $sameFolder) { Write-Ok "Ab jetzt wie gewohnt start.bat in $target verwenden. Dieser entpackte Ordner kann gelöscht werden." }
+if ($oldPlace) {
+    Write-Ok "Die Lohnabrechnung liegt jetzt in $target - dort künftig start.bat, stop.bat und backup.bat verwenden."
+    Write-Warn "Der alte Ordner wird nicht mehr gebraucht. Bitte zuerst prüfen, ob alles da ist, und ihn dann löschen"
+    Write-Warn "(danach auch den Papierkorb von OneDrive leeren): $oldPlace"
+}
+elseif (-not $sameFolder) { Write-Ok "Ab jetzt wie gewohnt start.bat in $target verwenden. Dieser entpackte Ordner kann gelöscht werden." }
 exit 0

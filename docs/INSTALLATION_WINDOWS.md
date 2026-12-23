@@ -83,6 +83,11 @@ Backup, tauscht die Programmdateien aus und startet neu (einige Minuten, Interne
 nichts geändert. `.env`, `backups` und alle Daten bleiben erhalten; die alten Programmdateien liegen danach unter
 `backups\programm-vorher-<Zeit>`. Der entpackte Ordner kann anschließend gelöscht werden.
 
+Liegt die Installation in OneDrive, bietet das Programm den Umzug nach `C:\Lohnabrechnung` an (ist der Ordner belegt:
+`C:\Lohnabrechnung-2`). Mit `J` werden Programm, `.env` und Backups dorthin kopiert; die Datenbank liegt ohnehin in
+Docker und bleibt dieselbe. Der alte Ordner bleibt vollständig stehen – erst löschen, wenn im neuen alles da ist, und
+danach den OneDrive-Papierkorb leeren, denn die `.env` enthält die Schlüssel.
+
 Wird die Installation nicht gefunden, fragt das Programm nach dem Ordner (dort liegt die Datei `.env`).
 `start.bat` im neu entpackten Ordner bricht mit einem Hinweis ab, solange schon eine Datenbank vorhanden ist: Dort
 fehlt Ihre `.env`, und mit neu erzeugten Schlüsseln ließe sich die Datenbank nicht öffnen.
@@ -97,6 +102,8 @@ fehlt Ihre `.env`, und mit neu erzeugten Schlüsseln ließe sich die Datenbank n
 | „ports are not available … Port 3000“ bzw. „Zugriff auf einen Socket … unzulässig“ | Port belegt oder von Windows reserviert: in `.env` z. B. `APP_PORT=3100` setzen, `start.bat` erneut ausführen und `http://localhost:3100` öffnen |
 | Gleiche Meldung mit Port 5432 (ältere Programmversion) | Ab dieser Version veröffentlicht die Datenbank keinen Port mehr – aktuelle Version verwenden. Nur für Datenbank-Werkzeuge: `docker-compose.db-port.yml` (siehe Datei) |
 | Skript wird von Windows blockiert | Rechtsklick auf die `.bat` → Eigenschaften → „Zulassen“; die Skripte rufen PowerShell mit `-ExecutionPolicy Bypass` nur für sich selbst auf |
+| Update/Start bleibt bei „load build context“ stehen | Ordner liegt meist in OneDrive: Fenster schließen, Docker Desktop neu starten, `update.bat` erneut ausführen und den Umzug mit `J` bestätigen |
+| „Failed to type check“ beim Bauen | Im Installationsordner lag eine zweite, ältere Programmkopie und wurde mitgebaut. Behoben: Es gelangen nur noch die benötigten Dateien in das Image – aktuelle Version mit `update.bat` einspielen |
 | Anwendung startet nicht | `logs.bat` öffnen; häufig: falsche/fehlende Werte in `.env` |
 | Startpasswort vergessen | `docker compose exec app npx tsx scripts/create-admin.ts admin admin@firma.de NeuesPasswort2026!` (setzt Passwort zurück, Änderung bei Anmeldung erzwungen) |
 | Alles zurücksetzen (Testdaten löschen) | In der Anwendung: *Einstellungen → Datenlöschung & Aufbewahrung → Alle Daten löschen* |

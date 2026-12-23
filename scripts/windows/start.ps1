@@ -50,6 +50,11 @@ if (-not (Test-Path "backups")) { New-Item -ItemType Directory -Path "backups" |
 
 Write-Step "Container werden gebaut und gestartet (beim ersten Mal einige Minuten)"
 docker compose up -d --build
+if ($LASTEXITCODE -ne 0) {
+    # Downloads brechen gelegentlich ab. Fertige Schritte sind zwischengespeichert, es geht dort weiter.
+    Write-Warn "Der erste Versuch ist fehlgeschlagen (oft nur ein abgebrochener Download). Zweiter Versuch ..."
+    docker compose up -d --build
+}
 if ($LASTEXITCODE -ne 0) { Write-Err "Start fehlgeschlagen. Details: logs.bat"; exit 1 }
 
 $port = 3000
