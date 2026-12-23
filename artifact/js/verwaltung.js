@@ -61,10 +61,12 @@ async function purge(ids, title) {
   const kept = ids.map((id) => S().trash.find((t) => t.id === id)).filter((t) => t.type === "employee" && S().payslips.some((p) => p.employeeId === t.bundle.employee.id)).length;
   if (!(await ask(title, `Das lässt sich nicht rückgängig machen. Zugehörige Dateien werden mit gelöscht.${kept ? " Abgeschlossene Abrechnungen bleiben wegen der Aufbewahrungspflicht im Archiv." : ""} Ältere Sicherungen können die Daten noch enthalten.`, "Endgültig löschen"))) return;
   await guarded(async () => {
-    const files = await tx((s) => C.purgeTrash(s, ids), "Endgültig gelöscht.");
+    const files = await tx((s) => C.purgeTrash(s, ids));
     const failed = [];
     for (const f of files) await st.files.removeRel(f).catch(() => failed.push(f));
-    if (failed.length) toast(`Diese Dateien waren noch geöffnet und liegen noch im Datenordner: ${failed.join(", ")}`, "warn");
+    // Erst melden, wenn die Dateien wirklich weg sind
+    if (!failed.length) toast("Endgültig gelöscht.", "ok");
+    else toast(`Diese Dateien waren noch geöffnet und liegen noch im Datenordner: ${failed.join(", ")}`, "warn");
     selection("pk").clear();
     render();
   });

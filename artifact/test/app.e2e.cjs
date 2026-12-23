@@ -166,7 +166,7 @@ const LIST = [HEADER,
     if (await p.locator("#ack").count()) await p.check("#ack");
     await shot("abrechnung"); await p.click("[data-act=finalize]"); await toast(/abgeschlossen/);
     const s = a.data().payslips.find((x) => x.status === "ABGESCHLOSSEN");
-    assert.equal(s.result.totals.grossTotal, 4200); assert.ok(fs.existsSync(path.join(a.base, s.pdfFile))); assert.ok((await a.opened()).some((f) => f.endsWith(".pdf")));
+    assert.equal(s.result.totals.grossTotal, 4200); assert.ok(fs.existsSync(path.join(a.base, s.pdfFile))); await p.waitForFunction(() => window.__opened.some((f) => f.endsWith(".pdf")));
   });
 
   await step("8 Gehaltsänderung wirkt künftig, abgeschlossene Abrechnung bleibt unverändert", async () => {
@@ -300,7 +300,7 @@ const LIST = [HEADER,
   });
 
   await step("Daten bleiben nach dem Neustart erhalten", async () => {
-    const n = a.data().employees.length; await p.reload(); await p.waitForSelector(".kpi"); await nav("ma"); await p.selectOption("#maState", "alle"); assert.equal(await p.locator("main tbody tr").count(), n);
+    const n = a.data().employees.length; await p.reload(); await a.ready(); await p.waitForSelector(".kpi"); await nav("ma"); await p.selectOption("#maState", "alle"); assert.equal(await p.locator("main tbody tr").count(), n);
   });
 
   const bad = results.filter((r) => !r[0]).length;

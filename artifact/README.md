@@ -1,26 +1,32 @@
-# Sectron Lohn – Desktop-App (Claude-Artefakt)
+# Sectron Lohn – Einzelplatz-Version zum Herunterladen (Claude-Artefakt)
 
-Eine abgespeckte Einzelplatz-Version der Lohnabrechnung, die **ohne Docker** als eigene App über die
-Claude-Desktop-App (Windows/Mac) installiert wird. Sie rechnet mit **demselben Programmcode** wie die
-Server-Version (Engine, amtlicher Lohnsteuer-PAP, Rechengrößen, PDF-Layout) – nur Datenhaltung und
-Oberfläche sind eigenständig.
+Eine abgespeckte Einzelplatz-Version der Lohnabrechnung **ohne Docker**. Das ganze Programm ist eine
+einzige Datei, `Sectron Lohn.html`, die auf der Artefaktseite heruntergeladen und mit Microsoft Edge oder
+Google Chrome geöffnet wird. Sie rechnet mit **demselben Programmcode** wie die Server-Version (Engine,
+amtlicher Lohnsteuer-PAP, Rechengrößen, PDF-Layout) – nur Datenhaltung und Oberfläche sind eigenständig.
 
-## Installation (Anwender)
+## Herunterladen und starten (Anwender)
 
-1. Claude-Desktop-App öffnen und das veröffentlichte Artefakt „Sectron Lohn“ aufrufen.
-2. **„Herunterladen und installieren“** klicken und bestätigen (oder im Menü des Artefakts „Als App
-   installieren“) – die App erscheint mit eigenem Symbol im Startmenü
-   bzw. im Dock und öffnet sich in einem eigenen Fenster.
-3. Beim ersten Start einmalig **„Zugriff erlauben“** (Dateizugriff), damit die App ihren Datenordner
-   anlegen und PDFs öffnen kann.
+1. Auf dem Laptop im Browser das Artefakt „Sectron Lohn“ öffnen, **„Herunterladen“** klicken und das
+   Speichern bestätigen.
+2. Die Datei **`Sectron Lohn.html`** doppelt anklicken. Öffnet sich Firefox oder Safari: rechte Maustaste,
+   „Öffnen mit“, „Microsoft Edge“ (oder Google Chrome).
+3. Beim ersten Start **einen Ordner für die Daten auswählen**, z. B. einen neuen Ordner `Sectron Lohn` unter
+   „Dokumente“, und die Rückfrage des Browsers mit „Zulassen“ bestätigen.
 
-Im normalen Browser oder auf dem Handy zeigt das Artefakt nur die Installationsseite mit dem Weg zur Claude-Desktop-App – gerechnet wird
-ausschließlich in der installierten App, weil nur dort Dateien auf dem Rechner gespeichert werden können.
+Bei jedem weiteren Start genügt „Sectron Lohn öffnen“ und die Bestätigung des Browsers. Eine Anmeldung bei
+Claude, eine Installation oder Internet ist dafür nicht nötig. **Neue Programmversion:** Datei erneut
+herunterladen und die alte ersetzen; die Daten bleiben im gewählten Ordner. **Umzug vom anderen Rechner:**
+Datenordner kopieren und beim ersten Start auswählen.
+
+Wer die Artefaktseite in der Claude-Desktop-App öffnet, kann Sectron Lohn dort zusätzlich als App
+installieren. Dann liegen die Daten immer in `Lohnabrechnung-Daten` im Benutzerverzeichnis; beide Fassungen
+verwenden dasselbe Datenformat.
 
 ## Datenablage
 
-Alle Daten liegen **nur auf diesem Rechner** im Ordner `Lohnabrechnung-Daten` im Benutzerverzeichnis
-(Windows: `C:\Users\<Name>\Lohnabrechnung-Daten`, Mac: `/Users/<Name>/Lohnabrechnung-Daten`):
+Alle Daten liegen **nur im gewählten Ordner auf diesem Rechner**. Enthält der Ordner schon andere Dateien,
+legt das Programm darin einen eigenen Ordner `Lohnabrechnung-Daten` an:
 
 | Datei / Ordner | Inhalt |
 |---|---|
@@ -34,7 +40,9 @@ Alle Daten liegen **nur auf diesem Rechner** im Ordner `Lohnabrechnung-Daten` im
 
 - `daten.json` wird atomar geschrieben (temporäre Datei + Umbenennen). Hat sich die Datei seit dem
   Laden geändert (z. B. zweites Fenster), bricht das Speichern mit einem Hinweis ab, statt Daten zu
-  überschreiben.
+  überschreiben. Die heruntergeladene Datei erkennt außerdem, wenn sie schon in einem anderen Tab läuft.
+- Die heruntergeladene Datei darf laut ihrer eigenen Inhaltsrichtlinie nichts aus dem Internet laden und
+  nichts dorthin senden; auch die Seitenübersetzung des Browsers ist abgeschaltet.
 - Ein Datenbestand der ersten App-Fassung wird beim Öffnen übernommen. Der alte Stand bleibt als
   `Sicherungen/daten-…-vor-umstellung.json` erhalten; abgeschlossene Abrechnungen ändern sich nicht.
 - Die Daten sind **nicht verschlüsselt**, auch nicht im Sicherungspaket. Den Rechner mit BitLocker
@@ -128,6 +136,10 @@ npx vitest run --project unit artifact      # Datenlogik der App
 LOHN_HOME=<leerer-ordner> node artifact/test/app.e2e.cjs <ordner>
 LOHN_HOME=<derselbe-ordner> node artifact/test/ansicht.e2e.cjs <ordner>
 LOHN_PLATFORM=win32 node artifact/test/app.e2e.cjs <ordner>   # mit nachgebildeten Windows-Pfaden
+LOHN_DATEI=1 LOHN_HOME=<leerer-ordner> node artifact/test/app.e2e.cjs <ordner>   # als heruntergeladene Datei (file://)
+node artifact/test/datei.e2e.cjs <ordner>                     # Herunterladen und Startbildschirme
+# echtes Browserfenster mit echtem Ordnerdialog (Linux mit xvfb und xdotool), Paket aus app.e2e.cjs
+LOHN_PAKET=<Sicherungspaket.zip> xvfb-run -a -s "-screen 0 1360x900x24" node artifact/test/ordnerdialog.e2e.cjs <ordner>
 ```
 
 | Datei | Zweck |
@@ -136,14 +148,15 @@ LOHN_PLATFORM=win32 node artifact/test/app.e2e.cjs <ordner>   # mit nachgebildet
 | `artifact/lib/*` | Datenlogik ohne Oberfläche: Datenmodell, Zeiträume, Import, Dokumente, Export, Papierkorb, Sicherung, Übersicht. **Keine eigene Lohnberechnung** – gerechnet wird mit `calculatePayroll` |
 | `artifact/shims/*` | Ersatz für serverseitige Module (Logo aus dem Datenbestand, Klartext statt Entschlüsselung) |
 | `artifact/app.html`, `artifact/js/*` | Oberfläche als klassische Skripte mit gemeinsamem Namensraum; Reihenfolge steht in `app.html`, Grundfunktionen in `basis.js` |
-| `artifact/build.mjs` | Bündelung nach `artifact/dist`; bricht ab, falls serverseitiger Code (`server-only`, `@/server/*`, Prisma, `node:*`) hineingerät |
-| `artifact/test/*` | Browser-Prüfungen mit nachgebildeter Desktop-Schnittstelle und echtem Ordner; Beispieldateien mit erfundenen Personen |
+| `artifact/datei/datei.js` | nur in der heruntergeladenen Datei: Datenordner über die Ordnerauswahl des Browsers, Startbildschirme, eingebettete Bausteine. Bildet die Schnittstelle der Desktop-App nach, damit alle Ansichten unverändert bleiben |
+| `artifact/build.mjs` | Bündelung nach `artifact/dist` und als eine Datei nach `artifact/dist/download/programm.txt` (wird als `Sectron Lohn.html` gespeichert); bricht ab, falls serverseitiger Code (`server-only`, `@/server/*`, Prisma, `node:*`) hineingerät |
+| `artifact/test/*` | Browser-Prüfungen mit nachgebildeter Desktop- bzw. Ordnerschnittstelle und echtem Ordner; Beispieldateien mit erfundenen Personen |
 
 Gemeinsam genutzte reine Funktionen (Jahreswerte, Summen, Aufbewahrungsfrist, PDF-Auslesen) liegen in
 `src/lib/` und werden auch von der Server-Version verwendet.
 
 Veröffentlichung als Artefakt: alle Dateien aus `artifact/dist/` unter ihren relativen Pfaden sowie die
-Fähigkeit `desktop`. Die Seite fordert über ihr Manifest das Recht `full-access` (Dateizugriff) an.
+Fähigkeiten `downloads` (Herunterladen) und `desktop`. Die Seite fordert über ihr Manifest das Recht `full-access` (Dateizugriff) an.
 
 Nach Änderungen an Engine, Parametern oder PDF muss das Artefakt neu gebaut und neu veröffentlicht
 werden, damit beide Versionen gleich rechnen.

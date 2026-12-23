@@ -17,25 +17,50 @@ function drawIcon() {
   return c.toDataURL('image/png');
 }
 
+const capability = (name) => (window.claude?.use ? window.claude.use(name).catch(() => null) : Promise.resolve(null));
+
 async function boot() {
-  const desktop = window.claude?.use ? await window.claude.use('desktop').catch(() => null) : null;
+  // Heruntergeladene Fassung: arbeitet ohne Claude mit einem Ordner auf dem Rechner
+  if (window.LohnDatei) return LohnDatei.begin();
+  const desktop = await capability('desktop');
   st.desktop = desktop;
-  if (!desktop?.fs) {
-    const state = desktop?.install ? await desktop.install.state().catch(() => 'unavailable') : 'unavailable';
-    if (state === 'available') {
-      gate('Auf den Laptop herunterladen', '<p>Mit einem Klick wird Sectron Lohn als eigenes Programm mit Symbol im Startmenü eingerichtet. Die Daten bleiben in einem Ordner auf diesem Rechner.</p><ol><li>Unten auf „Herunterladen und installieren“ klicken.</li><li>Die Rückfrage von Claude bestätigen.</li><li>Das Programm öffnen und den Zugriff auf den Datenordner erlauben.</li></ol>', '<button class="btn acc" id="inst">Herunterladen und installieren</button>');
-      document.getElementById('inst').onclick = async () => { const r = await desktop.install.request().catch(() => 'failed'); if (r === 'installed') gate('Wird installiert', '<p>Die App wird installiert und öffnet sich gleich in einem eigenen Fenster. Sie finden sie danach im Startmenü unter „Sectron Lohn“.</p>'); else if (r === 'failed' || r === 'unavailable') gate('Installation nicht möglich', '<p>Die Installation ist fehlgeschlagen. Bitte die Claude-Desktop-App aktualisieren und erneut versuchen.</p>'); };
-    } else if (state === 'installed') {
-      gate('Bereits installiert', '<p>Die App ist auf diesem Rechner installiert. Öffnen Sie sie über das Startmenü („Sectron Lohn“) oder hier:</p>', desktop.install.open ? '<button class="btn acc" id="openApp">App öffnen</button>' : '');
-      const b = document.getElementById('openApp'); if (b) b.onclick = () => desktop.install.open().catch(() => {});
-    } else {
-      gate('Auf den Laptop herunterladen', '<p>Das Programm wird über die <b>Claude-Desktop-App</b> eingerichtet, weil nur dort Dateien sicher auf Ihrem Rechner gespeichert werden können.</p><ol><li>Claude-Desktop-App für Windows oder Mac herunterladen und mit demselben Konto anmelden.</li><li>Dort links „Artefakte“ und dann „Sectron Lohn“ öffnen.</li><li>Auf „Herunterladen und installieren“ klicken.</li></ol><p class="muted">Sie sind schon in der Claude-Desktop-App? Dann im Menü dieses Artefakts „Als App installieren“ wählen. Im Browser und auf dem Handy lässt sich das Programm nicht starten.</p>', '<a class="btn acc" href="https://claude.ai/download" target="_blank" rel="noopener">Claude-Desktop-App herunterladen</a>');
-    }
-    return;
-  }
+  if (!desktop?.fs) return offerDownload(desktop?.install);
   desktop.app?.dock?.setIcon(drawIcon()).catch(() => {});
   desktop.window?.setOptions({ width: 1320, height: 880, minWidth: 900, minHeight: 620 }).catch(() => {});
   await ensureAccess();
+}
+
+/** Artefaktseite: das ganze Programm als eine Datei anbieten */
+const PROGRAM = 'Sectron Lohn.html';
+let program = null, saver = null;
+const loadProgram = () => (program ??= fetch('download/programm.txt').then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`)))).catch((e) => { program = null; throw e; }));
+
+async function offerDownload(install, message = '') {
+  saver ??= capability('downloads');
+  loadProgram().catch(() => {});
+  const state = install ? await install.state().catch(() => 'unavailable') : 'unavailable';
+  gate('Sectron Lohn herunterladen', `${message ? `<div class="note warn">${esc(message)}</div>` : ''}<p>Das ganze Programm ist eine einzige Datei. Sie brauchen kein weiteres Programm, nur Microsoft Edge oder Google Chrome.</p><ol><li>Auf „Herunterladen“ klicken und das Speichern bestätigen.</li><li>Die Datei <b>${PROGRAM}</b> doppelt anklicken.</li><li>Einen Ordner für Ihre Daten auswählen. Fertig.</li></ol>`,
+    `<button class="btn acc" id="load">Herunterladen</button>${state === 'available' ? '<button class="btn" id="inst">In Claude als App installieren</button>' : state === 'installed' && install.open ? '<button class="btn" id="openApp">Installierte App öffnen</button>' : ''}`);
+  const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => fn(b); };
+  on('load', async (b) => {
+    b.disabled = true; b.textContent = 'Wird vorbereitet …';
+    try {
+      const [data, downloads] = await Promise.all([loadProgram(), saver]);
+      if (!downloads) return offerDownload(install, 'In dieser Ansicht lässt sich keine Datei speichern. Bitte diese Seite auf dem Laptop im Browser unter claude.ai öffnen und dort angemeldet sein.');
+      await downloads.save({ filename: PROGRAM, data });
+      gate('Sectron Lohn ist heruntergeladen', `<ol><li>Im Ordner „Downloads“ liegt die Datei <b>${PROGRAM}</b>. Am besten auf den Desktop ziehen.</li><li>Doppelt anklicken. Öffnet sich ein anderer Browser als Edge oder Chrome: rechte Maustaste, „Öffnen mit“, „Microsoft Edge“.</li><li>Einen Ordner für Ihre Daten auswählen und mit „Zulassen“ bestätigen.</li></ol><p class="muted">Diese Seite brauchen Sie erst wieder für eine neue Programmversion. Dann die Datei ersetzen; Ihre Daten bleiben im Ordner.</p>`, '<button class="btn" id="more">Noch einmal herunterladen</button>');
+      on('more', () => offerDownload(install));
+    } catch (e) {
+      if (e?.code !== 'declined') console.warn(e);
+      offerDownload(install, { declined: '', rate_limited: 'Es ist noch eine Speicheranfrage offen. Bitte kurz warten und erneut klicken.', host_unavailable: 'Hier lässt sich keine Datei speichern. Bitte die Seite auf dem Laptop im Browser öffnen.' }[e?.code] ?? 'Das Herunterladen hat nicht geklappt. Bitte die Seite neu laden und noch einmal versuchen.');
+    }
+  });
+  on('inst', async () => {
+    const r = await install.request().catch(() => 'failed');
+    if (r === 'installed') gate('Wird installiert', '<p>Die App wird installiert und öffnet sich gleich in einem eigenen Fenster. Sie finden sie danach im Startmenü unter „Sectron Lohn“.</p>');
+    else if (r !== 'cancelled') offerDownload(install, 'Die Installation hat nicht geklappt. Bitte stattdessen die Datei herunterladen.');
+  });
+  on('openApp', () => install.open().catch(() => {}));
 }
 
 async function ensureAccess() {

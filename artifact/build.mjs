@@ -4,6 +4,7 @@ import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "artifact/dist");
@@ -87,3 +88,38 @@ await writeFile(path.join(dist, "vendor/LIZENZEN.txt"), [
   "Tesseract.js, Tesseract.js-core, Tesseract OCR und deutsches Sprachmodell – Apache License 2.0",
   "pdfkit, fflate, fast-xml-parser, decimal.js, zod – MIT-Lizenz",
 ].join("\n") + "\n");
+
+// ---------------------------------------------------------------- das ganze Programm als eine Datei (Knopf „Herunterladen“)
+const text = (f) => readFile(path.join(dist, f), "utf8");
+const logo = `data:image/svg+xml;base64,${Buffer.from(await text("logo-white.svg")).toString("base64")}`;
+// Zeichenfolgen, die ein eingebettetes Skript vorzeitig beenden würden; in Zeichenketten gleichbedeutend
+const inline = (code) => `<script>\n${code.replaceAll("logo-white.svg", logo).replace(/<\/(script)/gi, "<\\/$1").replaceAll("<!--", "<\\!--")}\n</script>`;
+// pdf.js: Aus einer lokalen Datei startet kein Modul-Worker, und er darf keine Module der Seite laden. Deshalb ein
+// einfacher Worker, der Modul und Bilddekoder mitbringt; Nachrichten vor dem Laden werden danach zugestellt.
+const lookup = "`${WasmImage.#_}${this._noWasmFilename}`", worker = await text("vendor/pdf.worker.js");
+if (worker.split(lookup).length !== 2) throw new Error("pdf.js hat sich geändert – Laden der Bilddekoder in artifact/build.mjs prüfen.");
+const pdfWorker = `const modul = (t) => URL.createObjectURL(new Blob([t], { type: "text/javascript" }));
+self.dekoder = { ${(await Promise.all(["jbig2_nowasm_fallback.js", "openjpeg_nowasm_fallback.js"].map(async (f) => `"${f}": modul(${JSON.stringify(await text(`vendor/${f}`))})`))).join(", ")} };
+const frueh = [], merken = (e) => { e.stopImmediatePropagation(); frueh.push(e); };
+self.addEventListener("message", merken);
+import(modul(${JSON.stringify(worker.replace(lookup, () => "self.dekoder[this._noWasmFilename]"))})).then(() => {
+  self.removeEventListener("message", merken);
+  for (const e of frueh) self.dispatchEvent(new MessageEvent("message", { data: e.data, ports: [...e.ports] }));
+});`;
+const packed = [];
+for (const f of ["pdf.js", "pdf.worker.js", "tesseract.js", "ocr-worker.js", "ocr-deu.json"]) {
+  packed.push(`<script type="text/plain" id="baustein:${f}">${gzipSync(f === "pdf.worker.js" ? pdfWorker : await text(`vendor/${f}`), { level: 9 }).toString("base64")}</script>`);
+}
+let page = await text("index.html");
+const swap = (from, to) => { if (page.split(from).length !== 2) throw new Error(`Einzeldatei: Stelle nicht eindeutig: ${from}`); page = page.replace(from, () => to); };
+// Die Datei darf nichts aus dem Netz laden und nichts dorthin senden
+swap('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src blob: data:; worker-src blob:; base-uri 'none'; form-action 'none'">`);
+// Übersetzungsdienste des Browsers sollen keine Lohndaten erhalten
+swap('<html lang="de">', '<html lang="de" translate="no" class="notranslate">');
+page = page.replace(/<meta name="claude:search"[^>]*>\n/, "").replace(/<script type="application\/json" id="claude-artifacts-manifest">.*?<\/script>\n/, "");
+swap("</head>", `<!--\n${(await text("vendor/LIZENZEN.txt")).replaceAll("--", "–")}\n-->\n</head>`);
+const own = inline(await readFile(path.join(root, "artifact/datei/datei.js"), "utf8"));
+for (const [tag, src] of [...page.matchAll(/<script src="([^"]+)"><\/script>/g)]) swap(tag, (src === "js/start.js" ? `${own}\n` : src === "core.js" ? `${packed.join("\n")}\n` : "") + inline(await text(src)));
+if (/<script[^>]+src=|claude-artifacts-manifest/.test(page.replace(/<script>[\s\S]*?<\/script>/g, ""))) throw new Error("Einzeldatei: nicht alle Bausteine eingebettet.");
+await mkdir(path.join(dist, "download"), { recursive: true });
+await writeFile(path.join(dist, "download/programm.txt"), page);

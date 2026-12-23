@@ -280,7 +280,7 @@ function renderNav() {
     dok: S().documents.filter((d) => !d.employeeId && !d.insurerId).length,
   };
   document.getElementById("side").innerHTML = `<img src="logo-white.svg" alt="Sectron Solutions">${NAV.map(([title, list]) => `<h2>${title}</h2>${list.map(([k, t]) => `<button type="button" data-act="nav" data-v="${k}"${st.view === k ? ' aria-current="page"' : ""}>${ico(k)}${t}${badge[k] ? `<span class="n">${badge[k]}</span>` : ""}</button>`).join("")}`).join("")}
-    <div class="foot">Daten nur auf diesem Rechner<br><b>${esc(st.files.base)}</b></div>`;
+    <div class="foot">Daten nur auf diesem Rechner<br><b>${esc(st.files.label)}</b></div>`;
 }
 /** Ansicht neu zeichnen; Eingabefokus und Scrollposition bleiben erhalten */
 function render() {
@@ -298,10 +298,15 @@ function render() {
   }
   window.scrollTo(0, y);
 }
-/** Wechsel in eine Ansicht. Ungespeicherte Eingaben werden nur nach Rückfrage verworfen. */
-async function go(view, ui = {}) {
+/** Rückfrage bei nicht gespeicherten Eingaben; false = auf der Seite bleiben */
+async function mayLeave() {
   if (st.dirty && !(await ask("Nicht gespeicherte Eingaben verwerfen?", "Die Eingaben auf dieser Seite sind noch nicht gespeichert.", "Verwerfen"))) return false;
   st.dirty = false;
+  return true;
+}
+/** Wechsel in eine Ansicht. Ungespeicherte Eingaben werden nur nach Rückfrage verworfen. */
+async function go(view, ui = {}) {
+  if (!(await mayLeave())) return false;
   st.view = view;
   Object.assign(st.ui, { edit: null, kkEdit: null }, ui);
   closeMenu();
@@ -449,6 +454,8 @@ function makeFiles(desktop, home, platform) {
   let lastOpen = 0;
   return {
     base, dataFile, dirs, join, rel,
+    /** Anzeige „wo liegen meine Daten?“ */
+    label: desktop.label ?? base,
     async init() { for (const d of Object.values(dirs)) await fs.mkdir(d, { recursive: true }); },
     async load() {
       if (!(await fs.exists(dataFile))) { mtime = 0; return C.emptyStore(); }
@@ -461,7 +468,7 @@ function makeFiles(desktop, home, platform) {
     async save(store) {
       if (await fs.exists(dataFile)) {
         const s = await fs.stat(dataFile);
-        if (mtime && s.mtimeMs > mtime + 1) throw new C.UserError("Die Datendatei wurde zwischenzeitlich in einem anderen Fenster geändert. Bitte die App neu laden (Strg+R), damit nichts überschrieben wird.");
+        if (!mtime || s.mtimeMs > mtime + 1) throw new C.UserError("Die Datendatei wurde zwischenzeitlich in einem anderen Fenster geändert. Bitte die App neu laden (Strg+R), damit nichts überschrieben wird.");
         // Tagessicherung: der erste Speichervorgang eines Tages sichert den vorherigen Stand
         const daily = join(dirs.backup, `daten-${day()}.json`);
         if (!(await fs.exists(daily))) { await fs.copyFile(dataFile, daily); await this.prune(); }

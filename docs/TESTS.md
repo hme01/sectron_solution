@@ -116,6 +116,21 @@ Alle Personen sind erfunden. Umgebung: Linux, Node.js 22, Chromium (Playwright),
 | Netzwerk | die Prüfumgebung meldet jeden Aufruf fremder Adressen als Fehler; keiner aufgetreten, auch nicht bei der Texterkennung |
 | Echte Claude-Desktop-App auf Windows/Mac, echte eingescannte oder handschriftliche Fragebögen, Dateien echter Lohnprogramme | **nicht getestet** – in der Entwicklungsumgebung nicht verfügbar; die Desktop-Schnittstelle ist in den Prüfungen nachgebildet |
 
+## Testläufe 23.12.2026 (Sectron Lohn als eine Datei zum Herunterladen)
+
+Alle Personen sind erfunden. Umgebung: Linux, Chromium (Playwright), Datei über `file://` geöffnet.
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` / `npm run lint` / `npm run artifact:build` / `npx vitest run --project unit artifact` | ohne Fehler; 45 Tests bestanden |
+| `artifact/test/app.e2e.cjs` mit `LOHN_DATEI=1` | **24 von 24 Abläufen** in der heruntergeladenen Datei erfolgreich, einschließlich PDF-Auslesen und Texterkennung ohne Netz (Ordnerdialog nachgebildet, Dateien echt) |
+| `artifact/test/app.e2e.cjs` mit `LOHN_PLATFORM=win32` | **24 von 24 Abläufen** in der App-Fassung weiterhin erfolgreich |
+| `artifact/test/datei.e2e.cjs` | Herunterladen liefert das vollständige Programm, Ablehnen und fehlende Speicherfunktion verständlich, eigener Unterordner neben fremden Dateien, zweiter Tab, kein Überschreiben fremder Änderungen, Hinweis in Browsern ohne Ordnerzugriff |
+| `artifact/test/ordnerdialog.e2e.cjs` | im echten Browserfenster mit echtem Ordnerdialog: Ordner wählen und freigeben, Sicherungspaket einspielen, Lohnabrechnung als PDF öffnen, Export übergeben, Browser neu starten und Ordner mit einem Klick wieder öffnen, verschobener Ordner |
+| `artifact/test/ansicht.e2e.cjs` | alle Ansichten in beiden Fassungen bei 390, 768, 1024 und 1280 px ohne seitliches Überlaufen und ohne Konsolenfehler |
+| Dabei behoben | Ein Klick direkt nach dem Öffnen eines Imports konnte verloren gehen (gespeichert wurde erst nach dem Anzeigen); „Endgültig gelöscht“ erschien vor dem Entfernen der Dateien |
+| Microsoft Edge, Windows/Mac, der Speicherdialog der echten Artefaktseite | **nicht getestet** – in der Entwicklungsumgebung nicht verfügbar |
+
 ## Nicht automatisiert getestet / offen
 
 | Bereich | Status |

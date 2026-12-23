@@ -37,12 +37,13 @@ const VIEWS = ["start", "ma", "abr", "url", "arch", "imp", "exp", "dok", "ausw",
   };
   await Promise.all([run(390, "light"), run(768, "light"), run(1280, "dark")]);
   await run(1024, "light");
-  for (const [name, o, text] of [["installieren", { install: "available" }, "Auf den Laptop herunterladen"], ["installiert", { install: "installed" }, "Bereits installiert"], ["browser", { install: "unavailable" }, "Auf den Laptop herunterladen"], ["freigabe", { permission: "prompt" }, "Zugriff auf den Datenordner"], ["abgelehnt", { permission: "denied" }, "Zugriff abgelehnt"]]) {
-    const a = await launch({ ...o, server, browser });
+  for (const [name, o, text] of [["installieren", { install: "available" }, "Sectron Lohn herunterladen"], ["installiert", { install: "installed" }, "Sectron Lohn herunterladen"], ["browser", { install: "unavailable" }, "Sectron Lohn herunterladen"], ["handy", { install: "unavailable", viewport: { width: 390, height: 844 } }, "Sectron Lohn herunterladen"], ["freigabe", { permission: "prompt" }, "Zugriff auf den Datenordner"], ["abgelehnt", { permission: "denied" }, "Zugriff abgelehnt"]]) {
+    const a = await launch({ ...o, server, browser, datei: false });
     await a.page.waitForSelector(`h2:has-text("${text}")`).catch(() => problems.push(`${name}: Bildschirm fehlt`));
     if (SHOTS) await a.page.screenshot({ path: path.join(SHOTS, `start-${name}.png`) });
     if (name === "installieren") { await a.page.click("#inst"); await a.page.waitForSelector('h2:has-text("Wird installiert")').catch(() => problems.push("installieren: Knopf startet die Installation nicht")); }
-    if (name === "browser" && (await a.page.getAttribute(".gate a.btn", "href")) !== "https://claude.ai/download") problems.push("browser: Verweis auf die Desktop-App fehlt");
+    if (name === "installiert" && !(await a.page.locator("#openApp").count())) problems.push("installiert: Knopf „App öffnen“ fehlt");
+    if (["browser", "handy"].includes(name) && (await a.page.locator(".gate button").count()) !== 1) problems.push(`${name}: genau ein Knopf erwartet`);
     if (name === "freigabe") { await a.page.click("#allow"); await a.page.waitForSelector("form[data-form=firma]").catch(() => problems.push("freigabe: Start nach Freigabe fehlt")); }
     problems.push(...a.errors.map((e) => `${name}: ${e}`));
     await a.ctx.close();

@@ -2,20 +2,23 @@
    Es wird nichts an andere Dienste geschickt. */
 "use strict";
 
-const VENDOR = new URL("vendor/", document.baseURI).href;
+/** Adresse eines mitgelieferten Bausteins; die heruntergeladene Fassung trägt sie in sich (artifact/datei) */
+const vendor = async (name) => (window.LohnDatei ? LohnDatei.baustein(name) : new URL(`vendor/${name}`, document.baseURI).href);
 let pdfjsLib = null, ocrWorker = null, ocrTimer = 0;
 
 async function pdfjs() {
   if (!pdfjsLib) {
-    pdfjsLib = await import(VENDOR + "pdf.js");
-    pdfjsLib.GlobalWorkerOptions.workerSrc = VENDOR + "pdf.worker.js";
+    const lib = await import(await vendor("pdf.js"));
+    if (window.LohnDatei) lib.GlobalWorkerOptions.workerPort = await LohnDatei.pdfWorker();
+    else lib.GlobalWorkerOptions.workerSrc = await vendor("pdf.worker.js");
+    pdfjsLib = lib;
   }
   return pdfjsLib;
 }
 async function openPdf(bytes) {
   const lib = await pdfjs();
   // eigene Kopie: pdf.js übernimmt den Speicher; Bilddekoder für Scans aus dem Programmordner
-  const task = lib.getDocument({ data: bytes.slice(), wasmUrl: VENDOR, useWasm: false, isEvalSupported: false, verbosity: 0 });
+  const task = lib.getDocument({ data: bytes.slice(), wasmUrl: window.LohnDatei ? "eingebaut/" : await vendor(""), useWasm: false, isEvalSupported: false, verbosity: 0 });
   const doc = await task.promise;
   return { numPages: doc.numPages, getPage: (n) => doc.getPage(n), destroy: () => task.destroy() };
 }
@@ -32,12 +35,12 @@ function loadScript(src) {
 async function ocrEngine() {
   if (ocrWorker) return ocrWorker;
   const load = async () => {
-    if (!window.Tesseract) await loadScript(VENDOR + "tesseract.js");
-    const [code, model] = await Promise.all([fetch(VENDOR + "ocr-worker.js").then((r) => r.blob()), fetch(VENDOR + "ocr-deu.json").then((r) => r.json())]);
+    if (!window.Tesseract) await loadScript(await vendor("tesseract.js"));
+    const [code, model] = await Promise.all([fetch(await vendor("ocr-worker.js")).then((r) => r.blob()), fetch(await vendor("ocr-deu.json")).then((r) => r.json())]);
     const data = Uint8Array.from(atob(model.daten), (c) => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
     try {
-      const worker = await Tesseract.createWorker([{ code: model.sprache, data }], 1, { workerPath: url, workerBlobURL: false, corePath: VENDOR + "ocr-worker.js", cacheMethod: "none", gzip: model.gzip });
+      const worker = await Tesseract.createWorker([{ code: model.sprache, data }], 1, { workerPath: url, workerBlobURL: false, corePath: url, cacheMethod: "none", gzip: model.gzip });
       await worker.setParameters({ tessedit_pageseg_mode: "4", preserve_interword_spaces: "1" });
       return worker;
     } finally { URL.revokeObjectURL(url); }

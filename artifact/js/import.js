@@ -155,13 +155,14 @@ ACTIONS.runDel = async (el) => {
 // ------------------------------------------------------------------ Vorschau und Abgleich
 async function openRun(id) {
   const run = S().imports.find((r) => r.id === id);
-  if (!run) return;
-  if (!(await go("imp", { ...HOME, run: id, rowState: "", rowOpen: run.rows.length === 1 ? [run.rows[0].line] : [], rowAll: false }))) return;
+  if (!run || !(await mayLeave())) return;
+  // Vor dem Anzeigen speichern: Danach ist die Seite sofort bedienbar und kein Klick geht verloren
   if (run.status === "EINGELESEN") {
     const busy = st.busy;
     st.busy = true;
-    try { await tx((s) => { s.imports.find((r) => r.id === id).status = "IN_PRUEFUNG"; }); render(); } catch (e) { report(e); } finally { st.busy = busy; }
+    try { await tx((s) => { s.imports.find((r) => r.id === id).status = "IN_PRUEFUNG"; }); } catch (e) { report(e); } finally { st.busy = busy; }
   }
+  await go("imp", { ...HOME, run: id, rowState: "", rowOpen: run.rows.length === 1 ? [run.rows[0].line] : [], rowAll: false });
 }
 const ROW_STATE = { neu: ["neu", "ok"], geaendert: ["ändert Angaben", ""], pruefen: ["bitte prüfen", "warn"], fehler: ["Fehler", "err"], unveraendert: ["unverändert", "off"], uebernommen: ["übernommen", "ok"] };
 const FIELD_STATE = { gleich: "gleich", neu: "neu", geaendert: "geändert", widerspruch: "Widerspruch", pruefen: "unsicher gelesen", unlesbar: "nicht verwertbar" };
