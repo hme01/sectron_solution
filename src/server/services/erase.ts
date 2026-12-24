@@ -40,9 +40,8 @@ export async function eraseTraces(tx: Tx, ids: string[], erasedPayslips: string[
 
   // Einzeln gelöschte Dokumente, Entwürfe und Abwesenheiten derselben Person liegen noch im Papierkorb
   const mine = { employeeId: { in: ids } };
-  const files = await tx.document.findMany({ where: { ...mine, kind: { notIn: ["PAYSLIP_PDF"] }, ...WITH_TRASH }, select: { id: true, trashId: true } });
-  const drafts = await tx.payslip.findMany({ where: { ...mine, status: { notIn: ["FINALIZED", "CORRECTED"] }, ...WITH_TRASH }, select: { id: true, trashId: true } });
-  const absences = await tx.vacationEntry.findMany({ where: { ...mine, ...WITH_TRASH }, select: { id: true, trashId: true } });
+  const files = await tx.document.findMany({ where: { ...mine, kind: { notIn: ["PAYSLIP_PDF"] }, ...WITH_TRASH }, select: { id: true } });
+  const drafts = await tx.payslip.findMany({ where: { ...mine, status: { notIn: ["FINALIZED", "CORRECTED"] }, ...WITH_TRASH }, select: { id: true } });
   await tx.changeRecord.deleteMany({ where: { OR: [mine, { entity: "employee", entityId: { in: ids } }, { documentId: { in: files.map((f) => f.id) } }, { entity: "import", entityId: { in: redactedRuns } }] } });
   await tx.document.deleteMany({ where: { id: { in: files.map((f) => f.id) }, ...WITH_TRASH } });
   await tx.payslip.deleteMany({ where: { id: { in: drafts.map((p) => p.id) }, ...WITH_TRASH } });

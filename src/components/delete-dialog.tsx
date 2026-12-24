@@ -1,71 +1,89 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import type { ClientActionResult } from "@/components/forms";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAction, type ClientActionResult } from "@/components/forms";
 
-/**
- * Sicherheitsabfrage vor dem endgültigen Löschen: zählt auf, was gelöscht wird, und
- * verlangt einen Haken. `blocked` zeigt statt der Schaltfläche den Grund an.
- */
-export function DeleteDialog({ trigger, title, description, children, blocked, action, redirectTo }: {
-  trigger: React.ReactNode;
+/** Eine kurze Rückfrage mit „Abbrechen“ und einer Bestätigung – ohne Pflichtfelder und Zwischenschritte. */
+export function ConfirmDialog({ open, onOpenChange, title, text, confirm = "Löschen", destructive = true, pending = false, onConfirm, children }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   title: string;
-  description: string;
-  children: React.ReactNode;
-  blocked?: React.ReactNode;
-  action: () => Promise<ClientActionResult>;
-  redirectTo?: string;
+  text?: React.ReactNode;
+  confirm?: string;
+  destructive?: boolean;
+  pending?: boolean;
+  onConfirm: () => void;
+  children?: React.ReactNode;
 }) {
-  const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [agreed, setAgreed] = React.useState(false);
-  const [pending, startTransition] = React.useTransition();
-
-  function run() {
-    startTransition(async () => {
-      const res = await action();
-      if (res.ok) {
-        setOpen(false);
-        if (res.message) toast.success(res.message);
-        if (redirectTo) router.push(redirectTo);
-        else router.refresh();
-      } else toast.error(res.error);
-    });
-  }
-
   return (
-    <Dialog open={open} onOpenChange={(value) => { setOpen(value); setAgreed(false); }}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle className="pr-6 break-words">{title}</DialogTitle>
+          <DialogDescription className={text ? undefined : "sr-only"}>{text ?? title}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 text-sm">
-          {children}
-          {blocked ? (
-            <div className="rounded-md border border-warning/40 bg-warning/10 p-3">{blocked}</div>
-          ) : (
-            <label className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
-              <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--primary)] md:size-4" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>Ich möchte diese Daten unwiderruflich löschen. Bereits erstellte Backups enthalten sie weiterhin.</span>
-            </label>
-          )}
-        </div>
+        {children}
         <DialogFooter>
           <DialogClose asChild><Button variant="outline">Abbrechen</Button></DialogClose>
-          {!blocked && (
-            <Button variant="destructive" onClick={run} disabled={!agreed || pending}>
-              {pending ? <Loader2 className="animate-spin" /> : <Trash2 />} Endgültig löschen
-            </Button>
-          )}
+          <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm} disabled={pending} autoFocus>
+            {pending && <Loader2 className="animate-spin" />} {confirm}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Schaltfläche mit Rückfrage. Ohne `children` erscheint das Papierkorb-Symbol, wie es neben jedem
+ * Datensatz steht. `loadText` lädt Zusatzangaben erst beim Öffnen (z. B. „2 Dokumente gehören dazu“).
+ */
+export function ConfirmButton({ children, label, title, text, loadText, confirm, destructive, action, redirectTo, onDone, variant, size, className, disabled }: {
+  children?: React.ReactNode;
+  /** Bezeichnung des Symbols für Vorleseprogramme */
+  label?: string;
+  title: string;
+  text?: React.ReactNode;
+  loadText?: () => Promise<string>;
+  confirm?: string;
+  destructive?: boolean;
+  action: () => Promise<ClientActionResult>;
+  redirectTo?: string;
+  onDone?: () => void;
+  variant?: React.ComponentProps<typeof Button>["variant"];
+  size?: React.ComponentProps<typeof Button>["size"];
+  className?: string;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [loaded, setLoaded] = React.useState<string | null>(null);
+  const { pending, run } = useAction();
+  return (
+    <>
+      <Button
+        type="button"
+        variant={variant ?? (children ? "outline" : "ghost")}
+        size={size ?? (children ? "sm" : "icon")}
+        className={className ?? (children ? undefined : "text-muted-foreground hover:text-destructive")}
+        disabled={disabled}
+        aria-label={children ? undefined : label ?? title}
+        title={children ? undefined : label ?? title}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(true);
+          setLoaded(null);
+          loadText?.().then(setLoaded, () => undefined);
+        }}
+      >
+        {children ?? <Trash2 />}
+      </Button>
+      <ConfirmDialog
+        open={open} onOpenChange={setOpen} title={title} text={loaded ?? text} confirm={confirm} destructive={destructive} pending={pending}
+        onConfirm={() => run(action, { redirectTo, onOk: () => { setOpen(false); onDone?.(); } })}
+      />
+    </>
   );
 }

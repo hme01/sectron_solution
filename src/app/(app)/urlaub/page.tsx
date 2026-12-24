@@ -1,74 +1,47 @@
 import Link from "next/link";
-import { requirePagePermission } from "@/lib/auth/guard";
-import { prisma } from "@/lib/db";
+import { requirePagePermission, can } from "@/lib/auth/guard";
 import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { vacationOverview } from "@/server/services/vacation";
+import { QuerySelect } from "@/components/query-select";
 import { currentPayrollMonth } from "@/server/services/periods";
+import { vacationOverview } from "@/server/services/vacation";
 import { formatNumber } from "@/lib/utils";
+import { AbsenceButton, AbsenceTable } from "./absences";
 
 export const metadata = { title: "Urlaub" };
+const days = (n: number) => formatNumber(n, Number.isInteger(n) ? 0 : 1);
 
 export default async function VacationPage({ searchParams }: { searchParams: Promise<{ jahr?: string }> }) {
-  await requirePagePermission("vacation.view");
-  const sp = await searchParams;
-  const cur = currentPayrollMonth();
-  const year = Number(sp.jahr) || cur.year;
-  const start = new Date(Date.UTC(year, 0, 1));
-  const end = new Date(Date.UTC(year, 11, 31));
-  const employees = await prisma.employee.findMany({
-    where: { status: { not: "ARCHIVED" }, entryDate: { lte: end }, OR: [{ exitDate: null }, { exitDate: { gte: start } }] },
-    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-    select: { id: true, personnelNumber: true, firstName: true, lastName: true },
-  });
-  const overviews = await Promise.all(employees.map((e) => vacationOverview(e.id, year)));
+  const user = await requirePagePermission("vacation.view");
+  const now = currentPayrollMonth().year, asked = Number((await searchParams).jahr), year = asked >= 1990 && asked <= 2100 ? asked : now;
+  const { rows, absences, people } = await vacationOverview(user, year), editable = can(user, "vacation.edit"), profile = can(user, "employees.view");
+  const years = [...new Set([year, now - 1, now, now + 1])].sort((a, b) => b - a);
   return (
     <>
-      <PageHeader title={`Urlaubsübersicht ${year}`} description="Jahresurlaub, Resturlaub Vorjahr, genommener und verbleibender Urlaub je Mitarbeiter." />
-      <form className="mb-4 flex items-end gap-2">
-        <div className="w-32"><NativeSelect name="jahr" defaultValue={String(year)}>{[cur.year - 1, cur.year, cur.year + 1].map((y) => <option key={y} value={y}>{y}</option>)}</NativeSelect></div>
-        <Button type="submit" variant="secondary">Anzeigen</Button>
-      </form>
-      <div className="grid gap-2 md:hidden">
-        {employees.map((e, i) => {
-          const o = overviews[i]!;
-          return (
-            <Link key={e.id} href={`/urlaub/${e.id}?jahr=${year}`} className="rounded-xl border bg-card px-4 py-3 shadow-xs active:bg-accent">
-              <div className="flex items-center justify-between gap-3">
-                <span className="truncate font-medium">{e.lastName}, {e.firstName}</span>
-                <span className={`tabular text-lg font-semibold ${o.remaining < 0 ? "text-destructive" : ""}`}>{formatNumber(o.remaining, 1)}</span>
-              </div>
-              <div className="text-xs text-muted-foreground">Anspruch {formatNumber(o.entitlement, 1)} · Rest Vorjahr {formatNumber(o.carryOver, 1)} · genommen {formatNumber(o.taken, 1)}</div>
-            </Link>
-          );
-        })}
-      </div>
-      <Card className="hidden md:block">
-        <Table>
-          <TableHeader>
-            <TableRow><TableHead>Pers.-Nr.</TableHead><TableHead>Name</TableHead><TableHead className="text-right">Jahresurlaub</TableHead><TableHead className="text-right">Rest Vorjahr</TableHead><TableHead className="text-right">Genommen</TableHead><TableHead className="text-right">Verbleibend</TableHead><TableHead /></TableRow>
-          </TableHeader>
+      <PageHeader title="Urlaub und Fehlzeiten" description="Genommene Tage kommen aus abgeschlossenen Abrechnungen, geplante aus den Einträgen." actions={editable && <AbsenceButton people={people} />} />
+      <QuerySelect name="jahr" label="Jahr" value={String(year)} options={years.map((y) => [String(y), String(y)])} className="mb-4 w-32" />
+      <Card className="overflow-hidden">
+        <Table className="stack-table">
+          <TableHeader><TableRow><TableHead>Mitarbeiter</TableHead><TableHead className="text-right">Anspruch</TableHead><TableHead className="text-right">Übertrag</TableHead><TableHead className="text-right">Genommen</TableHead><TableHead className="text-right">Geplant</TableHead><TableHead className="text-right">Rest</TableHead></TableRow></TableHeader>
           <TableBody>
-            {employees.map((e, i) => {
-              const o = overviews[i]!;
-              return (
-                <TableRow key={e.id}>
-                  <TableCell className="tabular">{e.personnelNumber}</TableCell>
-                  <TableCell className="font-medium">{e.lastName}, {e.firstName}</TableCell>
-                  <TableCell className="text-right tabular">{formatNumber(o.entitlement, 1)}{!o.stored && <span className="ml-1 text-xs text-muted-foreground">(Vorschlag)</span>}</TableCell>
-                  <TableCell className="text-right tabular">{formatNumber(o.carryOver, 1)}</TableCell>
-                  <TableCell className="text-right tabular">{formatNumber(o.taken, 1)}</TableCell>
-                  <TableCell className={`text-right tabular font-medium ${o.remaining < 0 ? "text-destructive" : ""}`}>{formatNumber(o.remaining, 1)}</TableCell>
-                  <TableCell className="text-right"><Button variant="ghost" size="sm" asChild><Link href={`/urlaub/${e.id}?jahr=${year}`}>Details</Link></Button></TableCell>
-                </TableRow>
-              );
-            })}
+            {rows.length === 0 && <TableRow><TableCell colSpan={6} className="text-muted-foreground">Noch keine Mitarbeiter.</TableCell></TableRow>}
+            {rows.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell className="stack-full font-medium">{profile ? <Link href={`/mitarbeiter/${r.id}?tab=urlaub&jahr=${year}`} className="text-primary hover:underline">{r.name}</Link> : r.name}</TableCell>
+                <TableCell data-label="Anspruch" className="text-right tabular">{r.unknown ? <Badge variant="warning">Urlaubstage fehlen</Badge> : days(r.entitlement)}</TableCell>
+                <TableCell data-label="Übertrag" className="text-right tabular">{days(r.carryOver)}</TableCell>
+                <TableCell data-label="Genommen" className="text-right tabular">{days(r.taken - r.planned)}</TableCell>
+                <TableCell data-label="Geplant" className="text-right tabular">{days(r.planned)}</TableCell>
+                <TableCell data-label="Rest" className="text-right font-semibold tabular">{r.unknown ? "–" : r.remaining < 0 ? <Badge variant="destructive">{days(r.remaining)}</Badge> : days(r.remaining)}</TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </Card>
+      <h2 className="mb-3 mt-8 text-lg font-semibold">Einträge {year}</h2>
+      <AbsenceTable absences={absences} people={people} editable={editable} showName />
     </>
   );
 }

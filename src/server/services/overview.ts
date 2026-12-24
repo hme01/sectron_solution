@@ -35,7 +35,7 @@ export async function listEmployees(actor: CurrentUser): Promise<EmployeeListRow
   assertCan(actor, "employees.view");
   const full = await readStore(), store = visibleStore(actor, full);
   const insurers = new Map(store.insurers.map((i) => [i.id, i.name]));
-  return store.employees.map((e) => {
+  return [...store.employees].sort((a, b) => employeeName(a).localeCompare(employeeName(b), "de")).map((e) => {
     const { gaps, problems } = visibleIssues(actor, full, full.employees.find((x) => x.id === e.id)!), v = e.employment;
     return {
       id: e.id, name: employeeName(e), personnelNumber: e.personnelNumber, jobTitle: e.jobTitle ?? "", department: e.department ?? "", employmentType: EMPLOYMENT_TYPES[v.employmentType as keyof typeof EMPLOYMENT_TYPES] ?? "",
@@ -45,10 +45,21 @@ export async function listEmployees(actor: CurrentUser): Promise<EmployeeListRow
   });
 }
 
-export interface HistoryRow extends HistoryEntry { origin: string }
-/** Änderungsverlauf (neueste zuerst) mit Herkunft */
-export async function listHistory(actor: CurrentUser, where: Prisma.ChangeRecordWhereInput): Promise<HistoryRow[]> {
+export interface EmployeeIssues { id: string; name: string; problems: string[]; gaps: { label: string; blocking: boolean }[] }
+/** Fehlende und falsche Angaben je Mitarbeiter („Daten prüfen“) */
+export async function employeeIssues(actor: CurrentUser, ids: string[]): Promise<EmployeeIssues[]> {
   assertCan(actor, "employees.view");
-  const store = await readStore({ history: where });
-  return store.history.filter((h) => visibleHistory(actor, h)).reverse().map((h) => ({ ...h, origin: originName(store, h) }));
+  const store = await readStore();
+  return store.employees.filter((e) => ids.includes(e.id)).map((e) => {
+    const { gaps, problems } = visibleIssues(actor, store, e);
+    return { id: e.id, name: employeeName(e), problems: problems.map((p) => p.message), gaps: gaps.map((g) => ({ label: g.label, blocking: g.level === "ABRECHNUNG" })) };
+  }).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+export interface HistoryRow extends HistoryEntry { origin: string }
+/** Änderungsverlauf (neueste zuerst) mit Herkunft; `query` sucht in Datensatz, Angabe und Benutzer (die Bezeichnungen sind verschlüsselt gespeichert). */
+export async function listHistory(actor: CurrentUser, where: Prisma.ChangeRecordWhereInput, query = ""): Promise<HistoryRow[]> {
+  assertCan(actor, "employees.view");
+  const store = await readStore({ history: where }), words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return store.history.filter((h) => visibleHistory(actor, h) && words.every((w) => `${h.label} ${h.header} ${h.user}`.toLowerCase().includes(w))).reverse().map((h) => ({ ...h, origin: originName(store, h) }));
 }

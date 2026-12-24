@@ -21,5 +21,6 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|.*\\.(?:png|svg|ico|webmanifest)$).*)"],
+  // Datei-Uploads laufen am Proxy vorbei (er würde große Dateien zwischenspeichern und kürzen); die Routen prüfen die Anmeldung selbst.
+  matcher: ["/((?!api/datenimport$|api/sicherung|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|.*\\.(?:png|svg|ico|webmanifest)$).*)"],
 };

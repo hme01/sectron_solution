@@ -2,10 +2,18 @@
 import { parseGermanNumber } from "@/lib/import/employee-csv";
 import { applyEmploymentTypeDefaults, isIsoDate, type EmployeeMasterData, type FieldError } from "@/lib/import/employee-master";
 import { EMPLOYMENT_TYPES, type EmploymentType } from "@/lib/payroll/sv-keys";
+import { formatIban } from "@/lib/validation/identifiers";
 import { FIELD_BY_PATH, fieldOptions, setPath, type FieldDef } from "./fields";
 import type { Employee, Store } from "./model";
 
 export type FormValues = Record<string, string>;
+/** Gespeicherter Wert in der Schreibweise des Eingabefelds */
+export function inputValue(f: FieldDef, v: unknown): string {
+  if (f.kind === "check") return String(!!v);
+  if (v === null || v === undefined) return "";
+  if (typeof v === "number") return String(v).replace(".", ",");
+  return f.path === "bank.iban" && v ? formatIban(String(v)) : String(v);
+}
 const NUMBER_DEFAULT: Record<string, number> = { "tax.childAllowances": 0, "tax.monthlyAllowance": 0, "tax.monthlyAddition": 0, "sv.numberOfChildren": 0, "sv.childrenUnder25": 0 };
 const MAX_TEXT = 200;
 

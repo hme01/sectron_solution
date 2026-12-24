@@ -4,11 +4,11 @@ import { assertCan, type CurrentUser } from "@/lib/auth/guard";
 import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
 import { decimal, optionalDecimal, optionalText } from "@/lib/validation/schemas";
-import { absenceDaysInMonth, saveAbsence as saveRecord, weekdays } from "@/lib/records/absences";
+import { absenceDaysInMonth, saveAbsence as saveRecord, vacationAccount, weekdays, type VacationAccount } from "@/lib/records/absences";
 import { log } from "@/lib/records/changes";
-import { ABSENCE_TYPES, employeeName, formatDate, type AbsenceType } from "@/lib/records/model";
+import { ABSENCE_TYPES, employeeName, formatDate, type Absence, type AbsenceType, type Employee, type Store } from "@/lib/records/model";
 import { deleteAbsences as trashAbsences } from "@/lib/records/trash";
-import { addHistory, changeRecords } from "@/server/records/store";
+import { addHistory, changeRecords, readStore } from "@/server/records/store";
 
 /**
  * Urlaub und Fehlzeiten. Das Urlaubskonto rechnet `vacationAccount` (`src/lib/records/absences.ts`):
@@ -81,4 +81,32 @@ export async function saveVacationYear(actor: CurrentUser, employeeId: string, y
       await audit({ userId: actor.id, username: actor.username, action: "VACATION_ENTITLEMENT", entityType: "Employee", entityId: employeeId, summary: `Urlaubsanspruch ${year} gespeichert`, details: d, ipAddress: ip }, tx);
     },
   });
+}
+
+export interface AbsenceItem extends Absence { name: string }
+export interface AccountRow extends Omit<VacationAccount, "months"> { id: string; name: string; /** Urlaubstage pro Jahr sind nicht hinterlegt */ unknown: boolean }
+const unknownEntitlement = (e: Employee, year: number) => (e.employment.vacationDaysPerYear ?? null) === null && e.vacationEntitlement?.[String(year)] === undefined;
+
+/** Urlaubskonten und Einträge eines Jahres */
+export async function vacationOverview(actor: CurrentUser, year: number): Promise<{ rows: AccountRow[]; absences: AbsenceItem[]; people: { id: string; name: string }[] }> {
+  assertCan(actor, "vacation.view");
+  const store = await readStore(), names = new Map(store.employees.map((e) => [e.id, employeeName(e)]));
+  const people = store.employees.filter((e) => !e.archived).sort((a, b) => employeeName(a).localeCompare(employeeName(b), "de"));
+  return {
+    rows: people.filter((e) => !e.exitDate || e.exitDate >= `${year}-01-01`).map((e) => {
+      const { months, ...account } = vacationAccount(store, e, year);
+      void months;
+      return { id: e.id, name: employeeName(e), unknown: unknownEntitlement(e, year), ...account };
+    }),
+    absences: store.absences.filter((a) => a.from.slice(0, 4) <= String(year) && a.to.slice(0, 4) >= String(year)).map((a) => ({ ...a, name: names.get(a.employeeId) ?? "" })).sort((a, b) => b.from.localeCompare(a.from)),
+    people: people.map((e) => ({ id: e.id, name: employeeName(e) })),
+  };
+}
+
+/** Urlaubskonto und Einträge einer Personalakte (`store` nach den Rechten des Benutzers gefiltert) */
+export function employeeVacation(store: Store, e: Employee, year: number) {
+  return {
+    account: vacationAccount(store, e, year), unknown: unknownEntitlement(e, year), entitlementOverride: e.vacationEntitlement?.[String(year)] ?? null,
+    absences: store.absences.filter((a) => a.employeeId === e.id).map((a) => ({ ...a, name: employeeName(e) })).sort((a, b) => b.from.localeCompare(a.from)),
+  };
 }

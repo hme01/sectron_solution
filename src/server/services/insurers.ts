@@ -1,13 +1,13 @@
 import "server-only";
 import { z } from "zod";
-import { assertCan, type CurrentUser } from "@/lib/auth/guard";
+import { assertCan, can, type CurrentUser } from "@/lib/auth/guard";
 import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
 import { checkbox, optionalDecimal, optionalText, requiredText } from "@/lib/validation/schemas";
 import { effectiveRates } from "@/lib/import/insurer-csv";
-import { log, saveInsurer as saveRecord } from "@/lib/records/changes";
+import { currentRates, log, saveInsurer as saveRecord } from "@/lib/records/changes";
 import { employeeName, formatDate, toInsurerRecord, type Insurer, type SvData } from "@/lib/records/model";
-import { changeRecords } from "@/server/records/store";
+import { changeRecords, readStore } from "@/server/records/store";
 import { todayIso } from "./periods";
 
 /** Krankenkassen: anlegen, ändern, Beitragszeiträume, Versicherte umstellen. */
@@ -77,4 +77,33 @@ export async function moveInsured(actor: CurrentUser, fromId: string, toId: stri
     }
     return moved;
   }, { after: (tx, { result }) => audit(auditInsurer(actor, ip, "INSURER_MOVED", fromId, `${result} Mitarbeiter auf eine andere Krankenkasse umgestellt`), tx) });
+}
+
+export interface InsurerRow { id: string; name: string; betriebsnummer: string; additionalRate: number; u1Rate: number; u2Rate: number; incomplete: boolean; inactive: boolean; expired: boolean; members: number }
+const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, "de");
+
+export async function listInsurers(actor: CurrentUser): Promise<InsurerRow[]> {
+  assertCan(actor, "settings.manage");
+  const store = await readStore(), today = todayIso();
+  return store.insurers.map((i) => {
+    const r = currentRates(i, today);
+    return {
+      id: i.id, name: i.name, betriebsnummer: i.betriebsnummer ?? "", additionalRate: r.additionalRate, u1Rate: r.u1Rate, u2Rate: r.u2Rate, incomplete: !!i.incomplete, inactive: !!i.inactive, expired: r.expired,
+      members: store.employees.filter((e) => !e.archived && e.sv.insurerId === i.id).length,
+    };
+  }).sort(byName);
+}
+
+/** Eine Krankenkasse mit heutigen Sätzen, Versicherten und Dokumenten */
+export async function getInsurer(actor: CurrentUser, id: string) {
+  assertCan(actor, "settings.manage");
+  const store = await readStore(), insurer = store.insurers.find((i) => i.id === id);
+  if (!insurer) return null;
+  const { period, expired, ...rates } = currentRates(insurer, todayIso());
+  return {
+    insurer, now: { ...rates, validFrom: period?.validFrom ?? null }, expired,
+    members: store.employees.filter((e) => !e.archived && e.sv.insurerId === id).map((e) => ({ id: e.id, name: employeeName(e) })).sort(byName),
+    others: store.insurers.filter((i) => i.id !== id && !i.inactive).map((i) => ({ id: i.id, name: i.name })).sort(byName),
+    documents: can(actor, "documents.view") ? store.documents.filter((d) => d.insurerId === id).map((d) => ({ id: d.id, name: d.name, kind: d.kind })) : [],
+  };
 }

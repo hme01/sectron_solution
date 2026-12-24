@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, History } from "lucide-react";
 import { requirePagePermission, can } from "@/lib/auth/guard";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title={`Auswertungen ${year}`}
         description="Lohnjournal, Arbeitgeberkosten und Jahreswerte aus abgeschlossenen Abrechnungen."
-        actions={can(user, "data.export") && <Button variant="outline" asChild><a href={`/api/export/payroll?jahr=${year}`}><FileSpreadsheet /> CSV-Export {year}</a></Button>}
+        actions={
+          <>
+            {can(user, "employees.view") && <Button variant="outline" asChild><Link href="/auswertungen/aenderungen"><History /> Änderungsverlauf</Link></Button>}
+            {can(user, "data.export") && <Button variant="outline" asChild><Link href={`/datenexport?daten=payslips,yearly,contributions&jahr=${year}`}><FileSpreadsheet /> Exportieren</Link></Button>}
+          </>
+        }
       />
       <form className="mb-6 flex flex-wrap items-end gap-2">
         <div className="w-32"><NativeSelect name="jahr" defaultValue={String(year)}>{[cur.year - 2, cur.year - 1, cur.year].map((y) => <option key={y} value={y}>{y}</option>)}</NativeSelect></div>
@@ -83,7 +88,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             {ytd.map((t) => (
               <TableRow key={t.employeeId}>
                 <TableCell className="tabular">{t.employee.personnelNumber}</TableCell>
-                <TableCell><Link href={`/mitarbeiter/${t.employee.id}?tab=payslips`} className="text-primary hover:underline">{t.employee.lastName}, {t.employee.firstName}</Link></TableCell>
+                <TableCell><Link href={`/mitarbeiter/${t.employee.id}?tab=abrechnungen`} className="text-primary hover:underline">{t.employee.lastName}, {t.employee.firstName}</Link></TableCell>
                 <TableCell className="text-right">{t.months}</TableCell>
                 {[t.grossTotal, t.incomeTax, t.svEmployee, t.netPay, t.payout, t.employerCost].map((v, k) => <TableCell key={k} className="text-right tabular">{formatEuro(v)}</TableCell>)}
               </TableRow>

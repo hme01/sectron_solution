@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { WITH_TRASH, prisma } from "@/lib/db";
 import { ForbiddenError } from "@/lib/auth/guard";
-import { UserError } from "@/server/action";
 import { calculatePayslip, checkPayslip, createDraft, finalizePayslip } from "@/server/services/payroll";
 import { applyImport, closeImport, importFile } from "@/server/services/imports";
 import { getProfile } from "@/server/services/employees";

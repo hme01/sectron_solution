@@ -2,64 +2,50 @@
 
 import { z } from "zod";
 import { clientIp, requireActionPermission } from "@/lib/auth/guard";
-import { runAction, UserError, type ActionResult } from "@/server/action";
-import { applyImport, createImportRun, deleteImportFile, discardImport, updateImportDraft } from "@/server/services/imports";
-import type { ImportKind } from "@/lib/import/draft";
+import { runAction, type ActionResult } from "@/server/action";
+import { applyImport, closeImport, editRun, reopenImport, revertImport } from "@/server/services/imports";
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const kindSchema = z.enum(["EMPLOYEES", "INSURERS"]).nullable();
-const formatSchema = z.enum(["CSV", "PDF"]).nullable();
+const id = z.string().min(1).max(100);
 
-export async function uploadImportAction(kind: ImportKind | null, format: "CSV" | "PDF" | null, fd: FormData): Promise<ActionResult<{ id: string }>> {
+/** Eine Entscheidung in der Vorschau speichern (siehe `RunEdit`) */
+export async function editRunAction(runId: string, edit: unknown): Promise<ActionResult> {
+  return runAction(async () => { await editRun(await requireActionPermission("data.import"), id.parse(runId), edit); });
+}
+
+/** Geprüfte Zeilen übernehmen; `lines` = nur diese. Rückgabe: Personalakte, wenn es nur eine Person war. */
+export async function applyImportAction(runId: string, lines?: number[]): Promise<ActionResult<{ employeeId: string | null }>> {
   return runAction(async () => {
     const actor = await requireActionPermission("data.import");
-    const file = fd.get("file");
-    if (!(file instanceof File) || !file.size) throw new UserError("Bitte eine Datei wählen.");
-    if (file.size > MAX_BYTES) throw new UserError("Die Datei ist größer als 10 MB.");
-    const data = Buffer.from(await file.arrayBuffer());
-    const wantedFormat = formatSchema.parse(format);
-    if (wantedFormat && (data.subarray(0, 1024).includes("%PDF-") ? "PDF" : "CSV") !== wantedFormat) {
-      throw new UserError(`Bitte eine ${wantedFormat}-Datei wählen.`);
-    }
-    const id = await createImportRun(actor, { name: file.name, data }, kindSchema.parse(kind), await clientIp());
-    return { ok: true, message: "Datei eingelesen. Bitte die Vorschau prüfen.", data: { id } };
+    const r = await applyImport(actor, id.parse(runId), z.array(z.number().int()).max(20_000).optional().parse(lines), await clientIp());
+    const [one, many] = r.kind === "EMPLOYEES" ? ["Mitarbeiter", "Mitarbeiter"] : ["Krankenkasse", "Krankenkassen"];
+    const parts = [r.created ? `${r.created} ${r.created === 1 ? one : many} angelegt` : "", r.updated ? `${r.updated} aktualisiert` : "", r.skipped ? `${r.skipped} unverändert` : "", r.open ? `${r.open} noch offen` : ""].filter(Boolean);
+    return {
+      ok: true, message: `${parts.join(", ") || "Nichts zu übernehmen"}.`, data: { employeeId: r.kind === "EMPLOYEES" ? r.only : null },
+      ...(r.newInsurers.length ? { warning: `Neu angelegt: ${r.newInsurers.join(", ")}. Bitte die Beitragssätze in den Einstellungen ergänzen.` } : {}),
+    };
   });
 }
 
-const changesSchema = z.object({
-  rows: z.array(z.object({ line: z.number().int(), values: z.record(z.string().max(60), z.string().max(2000)), include: z.boolean(), confirmed: z.boolean() })).max(600),
-  validFrom: z.string().max(10).optional(),
-  updateInsuredRates: z.boolean().optional(),
-});
-
-export async function saveImportDraftAction(id: string, changes: z.input<typeof changesSchema>): Promise<ActionResult> {
+export async function closeImportAction(runId: string): Promise<ActionResult> {
   return runAction(async () => {
-    const actor = await requireActionPermission("data.import");
-    await updateImportDraft(actor, id, changesSchema.parse(changes));
-    return { ok: true, message: "Vorschau aktualisiert." };
+    await closeImport(await requireActionPermission("data.import"), id.parse(runId), await clientIp());
+    return { ok: true, message: "Offene Datensätze verworfen." };
   });
 }
 
-export async function applyImportAction(id: string, fingerprint: string): Promise<ActionResult> {
+export async function reopenImportAction(runId: string): Promise<ActionResult> {
   return runAction(async () => {
-    const actor = await requireActionPermission("data.import");
-    await applyImport(actor, id, fingerprint, await clientIp());
-    return { ok: true, message: "Import übernommen." };
+    await reopenImport(await requireActionPermission("data.import"), id.parse(runId));
+    return { ok: true, message: "Der Import ist wieder geöffnet." };
   });
 }
 
-export async function discardImportAction(id: string): Promise<ActionResult> {
+export async function revertImportAction(runId: string): Promise<ActionResult> {
   return runAction(async () => {
-    const actor = await requireActionPermission("data.import");
-    await discardImport(actor, id, await clientIp());
-    return { ok: true, message: "Import verworfen. Es wurde nichts gespeichert." };
-  });
-}
-
-export async function deleteImportFileAction(id: string): Promise<ActionResult> {
-  return runAction(async () => {
-    const actor = await requireActionPermission("data.import");
-    await deleteImportFile(actor, id, await clientIp());
-    return { ok: true, message: "Importdatei gelöscht." };
+    const r = await revertImport(await requireActionPermission("data.import", "records.delete"), id.parse(runId), await clientIp());
+    return {
+      ok: true, message: `${r.reverted} ${r.reverted === 1 ? "Datensatz" : "Datensätze"} zurückgenommen.`,
+      ...(r.kept.length ? { warning: `Unverändert geblieben, weil inzwischen bearbeitet oder abgerechnet: ${r.kept.join("; ")}.` } : {}),
+    };
   });
 }

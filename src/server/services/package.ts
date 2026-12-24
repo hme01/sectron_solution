@@ -28,6 +28,7 @@ import { todayIso } from "./periods";
 
 const MAGIC = Buffer.from("LOHNPAKET1", "latin1");
 export const PACKAGE_PASSWORD_MIN = 8;
+export const PACKAGE_MAX_BYTES = 250 * 1024 * 1024;
 const deriveKey = (password: string, salt: Buffer) => scryptSync(password.normalize("NFKC"), salt, 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 128 * 1024 * 1024 });
 export const isSealedPackage = (data: Buffer) => data.subarray(0, MAGIC.length).equals(MAGIC);
 function seal(data: Uint8Array, password: string): Buffer {

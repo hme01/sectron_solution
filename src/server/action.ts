@@ -6,7 +6,7 @@ import { UserError } from "@/lib/errors";
 
 /** Einheitliches Ergebnis aller Server Actions. */
 export type ActionResult<T = undefined> =
-  | { ok: true; message?: string; data?: T }
+  | { ok: true; message?: string; /** Hinweis, den der Anwender beachten sollte */ warning?: string; data?: T }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 export { UserError };

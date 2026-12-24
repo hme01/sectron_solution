@@ -2,7 +2,7 @@
 
 import { clientIp, requireActionPermission } from "@/lib/auth/guard";
 import { runAction, type ActionResult } from "@/server/action";
-import { calculatePayslip, checkPayslip, createCorrection, createDraft, discardDraft, finalizePayslip } from "@/server/services/payroll";
+import { calculatePayslip, checkPayslip, createCorrection, createDraft, discardDrafts, finalizePayslip } from "@/server/services/payroll";
 
 export async function createDraftAction(employeeId: string, year: number, month: number): Promise<ActionResult<{ id: string }>> {
   return runAction(async () => {
@@ -54,7 +54,7 @@ export async function correctionAction(id: string, fd: FormData): Promise<Action
 export async function discardAction(id: string): Promise<ActionResult> {
   return runAction(async () => {
     const actor = await requireActionPermission("payroll.create");
-    await discardDraft(actor, id, await clientIp());
-    return { ok: true, message: "Entwurf verworfen." };
+    await discardDrafts(actor, [id], await clientIp());
+    return { ok: true, message: "Entwurf gelöscht." };
   });
 }

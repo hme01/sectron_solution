@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { RUN_STATUS, type EmployeeState, type RunStatus } from "@/lib/records/model";
 
 export const PAYSLIP_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Entwurf",
@@ -13,11 +14,14 @@ export function PayslipStatusBadge({ status }: { status: string }) {
   return <Badge variant={variant}>{PAYSLIP_STATUS_LABEL[status] ?? status}</Badge>;
 }
 
-export const EMPLOYEE_STATUS_LABEL: Record<string, string> = { ACTIVE: "Aktiv", EXITED: "Ausgeschieden", ARCHIVED: "Archiviert" };
+/** Aktiv, ausgeschieden, archiviert */
+export function StateBadge({ state }: { state: EmployeeState }) {
+  return <Badge variant={state === "aktiv" ? "success" : state === "ausgeschieden" ? "warning" : "secondary"}>{state}</Badge>;
+}
 
-export function EmployeeStatusBadge({ status }: { status: string }) {
-  const variant = status === "ACTIVE" ? "success" : status === "EXITED" ? "warning" : "secondary";
-  return <Badge variant={variant}>{EMPLOYEE_STATUS_LABEL[status] ?? status}</Badge>;
+const RUN_VARIANT = { EINGELESEN: "default", IN_PRUEFUNG: "default", UEBERNOMMEN: "success", TEILWEISE: "warning", VERWORFEN: "secondary", FEHLERHAFT: "destructive" } as const;
+export function RunBadge({ status }: { status: RunStatus }) {
+  return <Badge variant={RUN_VARIANT[status]}>{RUN_STATUS[status]}</Badge>;
 }
 
 export const USER_STATUS_LABEL: Record<string, string> = { ACTIVE: "Aktiv", INVITED: "Eingeladen", DISABLED: "Gesperrt" };

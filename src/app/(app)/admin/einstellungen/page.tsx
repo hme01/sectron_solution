@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/page-header";
@@ -12,7 +13,7 @@ import { supportedTaxYears, papMeta } from "@/lib/payroll/pap";
 import { formatDate } from "@/lib/utils";
 import { AlertTriangle } from "lucide-react";
 import { createParameterVersionAction, saveSecurityAction } from "./actions";
-import { InsurersCard } from "./insurers";
+
 import { RetentionCard } from "./retention";
 
 export const metadata = { title: "Einstellungen" };
@@ -20,6 +21,7 @@ export const metadata = { title: "Einstellungen" };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requirePagePermission("settings.manage");
   const sp = await searchParams;
+  if (sp.tab === "insurers") redirect("/krankenkassen");
   const [security, paramSets, roles] = await Promise.all([
     getSecuritySettings(),
     prisma.legalParameterSet.findMany({ orderBy: [{ year: "desc" }, { version: "desc" }] }),
@@ -30,18 +32,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Einstellungen" description="Krankenkassen, gesetzliche Jahresparameter, Sicherheit und Aufbewahrung." />
-      <Tabs defaultValue={sp.tab ?? "insurers"}>
+      <PageHeader title="Einstellungen" description="Gesetzliche Jahresparameter, Sicherheit und Aufbewahrung." />
+      <Tabs defaultValue={sp.tab ?? "params"}>
         <TabsList>
-          <TabsTrigger value="insurers">Krankenkassen</TabsTrigger>
           <TabsTrigger value="params">Jahresparameter</TabsTrigger>
           <TabsTrigger value="security">Sicherheit</TabsTrigger>
           <TabsTrigger value="retention">Datenlöschung & Aufbewahrung</TabsTrigger>
         </TabsList>
-
-        <TabsContent value="insurers" className="grid gap-6">
-          <InsurersCard user={user} />
-        </TabsContent>
 
         <TabsContent value="params" className="grid gap-6">
           <Alert variant="warning">

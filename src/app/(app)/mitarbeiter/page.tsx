@@ -1,99 +1,58 @@
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { FileDown, Upload, UserPlus } from "lucide-react";
 import { requirePagePermission, can } from "@/lib/auth/guard";
+import { prisma } from "@/lib/db";
 import { PageHeader, EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmployeeStatusBadge } from "@/components/status-badges";
-import { listEmployees } from "@/server/services/employees";
-import { EMPLOYMENT_TYPES } from "@/lib/payroll/sv-keys";
-import { formatDate } from "@/lib/utils";
+import { EMPLOYEE_SECTIONS } from "@/lib/records/fields";
+import { hasValidity } from "@/lib/records/changes";
+import { canEditArea, type Area } from "@/server/records/access";
+import { listDocuments } from "@/server/services/documents";
+import { listEmployees } from "@/server/services/overview";
+import { canDelete } from "@/server/services/trash";
+import { EmployeeList } from "./employee-list";
 
 export const metadata = { title: "Mitarbeiter" };
 
-export default async function EmployeesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
+export default async function EmployeesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; angaben?: string }> }) {
   const user = await requirePagePermission("employees.view");
-  const sp = await searchParams;
-  const rows = await listEmployees(user, { q: sp.q, status: sp.status });
+  const sp = await searchParams, filing = can(user, "documents.view", "documents.edit");
+  const [rows, docs, insurers] = await Promise.all([
+    listEmployees(user),
+    filing ? listDocuments(user) : null,
+    prisma.healthInsurer.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
+  const active = rows.filter((r) => r.state === "aktiv").length;
+  const create = can(user, "employees.create"), upload = can(user, "data.import");
   return (
     <>
       <PageHeader
         title="Mitarbeiter"
-        description="Digitale Personalakten"
-        actions={can(user, "employees.create") && (
-          <Button asChild><Link href="/mitarbeiter/neu"><Plus /> Mitarbeiter hinzufügen</Link></Button>
-        )}
+        description={`${active} ${active === 1 ? "aktiver Mitarbeiter" : "aktive Mitarbeiter"}`}
+        actions={
+          <>
+            {upload && <Button variant="outline" asChild><Link href="/datenimport"><Upload /> Importieren</Link></Button>}
+            {can(user, "data.export") && <Button variant="outline" asChild><Link href="/datenexport?daten=employees"><FileDown /> Exportieren</Link></Button>}
+            {create && <Button asChild><Link href="/mitarbeiter/neu"><UserPlus /> Neuer Mitarbeiter</Link></Button>}
+          </>
+        }
       />
-      <form className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input name="q" defaultValue={sp.q ?? ""} placeholder="Suche nach Name, Personalnummer, Abteilung …" className="pl-9" />
-        </div>
-        <div className="sm:w-56">
-          <NativeSelect name="status" defaultValue={sp.status ?? ""}>
-            <option value="">Aktive & Ausgeschiedene</option>
-            <option value="ACTIVE">Nur aktive</option>
-            <option value="EXITED">Nur ausgeschiedene</option>
-            <option value="ARCHIVED">Archiv</option>
-          </NativeSelect>
-        </div>
-        <Button type="submit" variant="secondary">Filtern</Button>
-      </form>
       {rows.length === 0 ? (
-        <EmptyState title="Keine Mitarbeiter gefunden" description="Passen Sie die Suche an oder legen Sie einen neuen Mitarbeiter an." />
+        <EmptyState
+          title="Noch keine Mitarbeiter"
+          description={upload ? "Legen Sie Mitarbeiter einzeln an oder übernehmen Sie sie aus einer CSV-, Excel- oder PDF-Datei." : "Legen Sie den ersten Mitarbeiter an. Nur der Name ist nötig."}
+          action={<div className="flex flex-wrap justify-center gap-2">{create && <Button asChild><Link href="/mitarbeiter/neu">Neuer Mitarbeiter</Link></Button>}{upload && <Button variant="outline" asChild><Link href="/datenimport">Importieren</Link></Button>}</div>}
+        />
       ) : (
-        <>
-        <div className="grid gap-2 md:hidden">
-          {rows.map((r) => (
-            <Link key={r.id} href={`/mitarbeiter/${r.id}`} className="flex min-h-16 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs active:bg-accent">
-              <div className="min-w-0">
-                <div className="truncate font-medium">{r.lastName}, {r.firstName}</div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {r.personnelNumber}{r.department ? ` · ${r.department}` : ""}{r.employmentType ? ` · ${EMPLOYMENT_TYPES[r.employmentType as keyof typeof EMPLOYMENT_TYPES] ?? r.employmentType}` : ""}
-                </div>
-              </div>
-              <EmployeeStatusBadge status={r.status} />
-            </Link>
-          ))}
-        </div>
-        <Card className="hidden md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Pers.-Nr.</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Abteilung</TableHead>
-                <TableHead>Tätigkeit</TableHead>
-                <TableHead>Beschäftigungsart</TableHead>
-                <TableHead>Eintritt</TableHead>
-                <TableHead>Austritt</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell className="tabular">{r.personnelNumber}</TableCell>
-                  <TableCell>
-                    <Link href={`/mitarbeiter/${r.id}`} className="font-medium text-primary hover:underline">{r.lastName}, {r.firstName}</Link>
-                  </TableCell>
-                  <TableCell>{r.department ?? "–"}</TableCell>
-                  <TableCell>{r.jobTitle ?? "–"}</TableCell>
-                  <TableCell>{r.employmentType ? EMPLOYMENT_TYPES[r.employmentType as keyof typeof EMPLOYMENT_TYPES] ?? r.employmentType : "–"}</TableCell>
-                  <TableCell>{formatDate(r.entryDate)}</TableCell>
-                  <TableCell>{formatDate(r.exitDate)}</TableCell>
-                  <TableCell><EmployeeStatusBadge status={r.status} /></TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
-        </>
+        <EmployeeList
+          rows={rows}
+          initial={{ q: sp.q ?? "", state: sp.status ?? "aktiv", check: sp.angaben ?? "" }}
+          perms={{ remove: canDelete(user, "employee"), archive: can(user, "employees.archive"), export: can(user, "data.export"), pay: can(user, "employees.salary.view"), sv: can(user, "employees.sv.view") }}
+          fields={EMPLOYEE_SECTIONS.flatMap((s) => (canEditArea(user, s.key as Area) ? s.fields.filter((f) => f.bulk).map((f) => ({ path: f.path, validity: s.validity && hasValidity(f.column) })) : []))}
+          insurers={insurers}
+          documents={docs ? docs.documents.filter((d) => !d.employeeId && !d.insurerId).map((d) => ({ id: d.id, name: d.name, kind: d.kind, suggestion: d.suggestion?.employeeId ?? null })) : null}
+        />
       )}
-      <p className="mt-3 text-xs text-muted-foreground">{rows.length} Einträge</p>
     </>
   );
 }

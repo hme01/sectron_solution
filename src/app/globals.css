@@ -136,3 +136,35 @@
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * Listen mit einer einzigen Auszeichnung: ab 768 px als Tabelle, darunter als Karten.
+ * Zellen mit data-label zeigen ihre Überschrift vor dem Wert.
+ */
+@media (max-width: 767px) {
+  .stack-table thead { display: none; }
+  .stack-table, .stack-table tbody { display: block; }
+  .stack-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+  .stack-table td {
+    display: block;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td:empty { display: none; }
+  .stack-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+  .stack-table td.stack-main { flex: 1 1 70%; min-width: 0; }
+  .stack-table td.stack-full { flex-basis: 100%; }
+  .stack-table td.stack-end { margin-left: auto; }
+}

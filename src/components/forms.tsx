@@ -13,8 +13,46 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
 export type ClientActionResult<T = unknown> =
-  | { ok: true; message?: string; data?: T }
+  | { ok: true; message?: string; /** Hinweis, den der Anwender beachten sollte */ warning?: string; data?: T }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+const OFFLINE = "Der Server ist gerade nicht erreichbar. Ihre Eingaben sind noch da – bitte in einem Moment erneut versuchen.";
+/**
+ * Führt eine Server Action aus und zeigt ihr Ergebnis als Meldung. Verbindungsfehler werden
+ * verständlich gemeldet; Weiterleitungen von Next.js laufen durch.
+ */
+export async function runClientAction<T>(action: () => Promise<ClientActionResult<T>>): Promise<ClientActionResult<T>> {
+  let res: ClientActionResult<T>;
+  try {
+    res = await action();
+  } catch (e) {
+    if (String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_")) throw e;
+    res = { ok: false, error: OFFLINE };
+  }
+  if (!res.ok) toast.error(res.error);
+  else {
+    if (res.message) toast.success(res.message);
+    if (res.warning) toast.warning(res.warning, { duration: 12_000 });
+  }
+  return res;
+}
+
+/** Server Action aus einer Schaltfläche oder einem Dialog heraus ausführen */
+export function useAction() {
+  const router = useRouter();
+  const [pending, startTransition] = React.useTransition();
+  const run = React.useCallback(<T,>(action: () => Promise<ClientActionResult<T>>, o: { onOk?: (data: T | undefined) => void; onError?: (res: { error: string; fieldErrors?: Record<string, string> }) => void; redirectTo?: string | ((data: T | undefined) => string | undefined) } = {}) => {
+    startTransition(async () => {
+      const res = await runClientAction(action);
+      if (!res.ok) { o.onError?.(res); return; }
+      o.onOk?.(res.data);
+      const target = typeof o.redirectTo === "function" ? o.redirectTo(res.data) : o.redirectTo;
+      if (target) router.push(target);
+      router.refresh();
+    });
+  }, [router]);
+  return { pending, run };
+}
 
 const FieldErrorsContext = React.createContext<Record<string, string>>({});
 const PendingContext = React.createContext(false);
@@ -57,10 +95,9 @@ export function ActionForm<T>({
     const form = e.currentTarget;
     const fd = new FormData(form);
     startTransition(async () => {
-      const res = await action(fd);
+      const res = await runClientAction(() => action(fd));
       setState(res);
       if (res.ok) {
-        if (res.message) toast.success(res.message);
         if (resetOnSuccess) form.reset();
         onSuccess?.(res.data);
         const dataId = (res.data as { id?: string } | undefined)?.id;
@@ -70,8 +107,6 @@ export function ActionForm<T>({
           if (target) router.push(target);
         }
         else if (refresh) router.refresh();
-      } else {
-        toast.error(res.error);
       }
     });
   }
@@ -210,8 +245,7 @@ export function ActionButton({
   className?: string;
   redirectTo?: string;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = React.useTransition();
+  const { pending, run } = useAction();
   return (
     <Button
       type="button"
@@ -221,14 +255,7 @@ export function ActionButton({
       disabled={pending}
       onClick={() => {
         if (confirmMessage && !window.confirm(confirmMessage)) return;
-        startTransition(async () => {
-          const res = await action();
-          if (res.ok) {
-            if (res.message) toast.success(res.message);
-            if (redirectTo) router.push(redirectTo);
-            else router.refresh();
-          } else toast.error(res.error);
-        });
+        run(action, { redirectTo });
       }}
     >
       {pending && <Loader2 className="animate-spin" />}

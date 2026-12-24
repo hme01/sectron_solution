@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered,
-  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet, ShieldCheck, Upload,
+  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet, ShieldCheck, Upload, Download, FolderOpen, HeartPulse, Trash2,
 } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import type { NavItem } from "./nav-items";
+import { NAV_GROUPS, type NavItem } from "./nav-items";
+import { SearchBox } from "./search-box";
 
-const ICONS = { Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered, ScrollText, Settings, UserCog, Users, Sheet, Upload } as const;
+const ICONS = { Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered, ScrollText, Settings, UserCog, Users, Sheet, Upload, Download, FolderOpen, HeartPulse, Trash2 } as const;
 
 /**
  * Navigation: ab 1024 px feste Seitenleiste, darunter Kopfleiste mit ausklappbarem Menü.
@@ -73,17 +74,18 @@ export function AppSidebar({
   return (
     <>
       {/* Kopfleiste für Smartphone und Tablet */}
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-sidebar px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-sidebar-foreground shadow-sm lg:hidden">
-        <Link href="/" className="flex min-h-11 items-center" aria-label="Zur Startseite">
+      <header className="sticky top-0 z-30 flex items-center gap-3 bg-sidebar px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-sidebar-foreground shadow-sm lg:hidden">
+        <Link href="/" className="flex min-h-11 shrink-0 items-center max-[420px]:w-9 max-[420px]:overflow-hidden" aria-label="Zur Startseite">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/sectron-logo-white.svg" alt="Sectron Solutions GmbH" className="h-8 w-auto" />
+          <img src="/brand/sectron-logo-white.svg" alt="Sectron Solutions GmbH" className="h-8 w-auto shrink-0" />
         </Link>
+        <SearchBox className="ml-auto min-w-0 flex-1 sm:max-w-sm" />
         <button
           onClick={() => setOpen(!open)}
           aria-label={open ? "Menü schließen" : "Menü öffnen"}
           aria-expanded={open}
           aria-controls="app-navigation"
-          className="flex size-11 cursor-pointer items-center justify-center rounded-md hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
         >
           {open ? <X className="size-6" /> : <Menu className="size-6" />}
         </button>
@@ -109,11 +111,12 @@ export function AppSidebar({
           </div>
         </div>
         <nav className="space-y-1 px-3 py-3" aria-label="Hauptnavigation">
-          {nav("main")}
-          {items.some((i) => i.group === "admin") && (
-            <div className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">Verwaltung</div>
-          )}
-          {nav("admin")}
+          {NAV_GROUPS.filter(([g]) => items.some((i) => i.group === g)).map(([g, title]) => (
+            <React.Fragment key={g}>
+              {title && <div className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">{title}</div>}
+              {nav(g)}
+            </React.Fragment>
+          ))}
         </nav>
         <div className="mt-auto border-t border-white/10 p-3">
           <div className="px-3 pb-2">

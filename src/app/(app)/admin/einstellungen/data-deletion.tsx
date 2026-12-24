@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { downloadPost } from "@/components/download";
 import type { ResetPreview } from "@/server/services/deletion";
 import { fullResetAction, purgeArchivedAction, type ResetSummary } from "./retention-actions";
 
@@ -45,20 +46,7 @@ export function ArchiveForm({ minLength, available }: { minLength: number; avail
     if (!valid) return;
     setPending(true);
     try {
-      const res = await fetch("/api/archive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
-      if (!res.ok) {
-        toast.error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Das Archiv konnte nicht erstellt werden.");
-        return;
-      }
-      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "Aufbewahrungsarchiv.zip";
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (!(await downloadPost("/api/archive", { password }, "Aufbewahrungsarchiv.zip"))) return;
       toast.success("Archiv erstellt. Bitte prüfen, dass die Datei gespeichert wurde und sich öffnen lässt.");
       setPassword("");
       setRepeat("");
