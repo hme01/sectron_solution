@@ -43,8 +43,8 @@ const ALL_DEVICES = [
 const DEVICES = ONLY ? ALL_DEVICES.filter(([n]) => n.includes(ONLY)) : ALL_DEVICES;
 
 const STATIC_ROUTES = [
-  "/", "/mitarbeiter", "/mitarbeiter/neu", "/abrechnungen/monat", "/abrechnungen/neu", "/abrechnungen", "/urlaub",
-  "/auswertungen", "/lohnarten", "/firma", "/admin/benutzer", "/admin/benutzer/neu", "/admin/rollen",
+  "/", "/mitarbeiter", "/mitarbeiter/neu", "/abrechnungen/monat", "/abrechnungen/neu", "/abrechnungen", "/urlaub", "/dokumente",
+  "/auswertungen", "/auswertungen/aenderungen", "/datenimport", "/datenexport", "/papierkorb", "/krankenkassen", "/krankenkassen/neu", "/lohnarten", "/firma", "/firma/vorlage", "/admin/benutzer", "/admin/benutzer/neu", "/admin/rollen",
   "/admin/einstellungen", "/admin/backups", "/admin/audit", "/zwei-faktor", "/passwort-aendern",
 ];
 
@@ -63,9 +63,11 @@ async function discoverDynamic(page) {
     const href = await page.locator(selector).first().getAttribute("href").catch(() => null);
     if (href) out.push(href);
   };
-  await first("/mitarbeiter", 'a[href^="/mitarbeiter/c"]');
+  await first("/mitarbeiter", 'main tbody a[href^="/mitarbeiter/"]');
   await first("/abrechnungen", 'a[href^="/abrechnungen/c"]');
-  await first("/urlaub", 'a[href^="/urlaub/c"]');
+  if (out[0]?.startsWith("/mitarbeiter/")) out.push(`${out[0]}?bearbeiten=fehlt`, `${out[0]}?tab=urlaub`, `${out[0]}?tab=abrechnungen`, `${out[0]}?tab=dokumente`, `${out[0]}?tab=verlauf`);
+  await first("/datenimport", 'main a[href^="/datenimport/"]');
+  await first("/krankenkassen", 'main tbody a[href^="/krankenkassen/"]');
   await first("/admin/benutzer", 'a[href^="/admin/benutzer/c"]');
   return out;
 }

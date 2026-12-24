@@ -53,7 +53,7 @@ export async function restoreTrash(actor: CurrentUser, ids: string[], ip: string
   assertCan(actor, "records.delete");
   return changeRecords(actor, (store, meta) => restoreRecords(store, [...new Set(ids)], meta), {
     trusted: true,
-    after: (tx) => audit({ userId: actor.id, username: actor.username, action: "TRASH_RESTORED", entityType: "TrashItem", summary: `${ids.length} Eintrag/Einträge aus dem Papierkorb wiederhergestellt`, ipAddress: ip }, tx),
+    after: (tx) => audit({ userId: actor.id, username: actor.username, action: "TRASH_RESTORED", entityType: "TrashItem", summary: `${ids.length === 1 ? "1 Eintrag" : `${ids.length} Einträge`} aus dem Papierkorb wiederhergestellt`, ipAddress: ip }, tx),
   });
 }
 
@@ -72,7 +72,7 @@ export async function purgeTrash(actor: CurrentUser, ids: string[] | null, ip: s
       for (const t of before.trash) {
         if (!left.has(t.id) && t.bundle.employee) await audit({ userId: actor.id, username: actor.username, action: "EMPLOYEE_DELETED", entityType: "Employee", entityId: t.bundle.employee.id, summary: "Personalakte endgültig gelöscht", ipAddress: ip }, tx);
       }
-      if (result) await audit({ userId: actor.id, username: actor.username, action: "TRASH_PURGED", entityType: "TrashItem", summary: `${result} Eintrag/Einträge endgültig gelöscht`, ipAddress: ip }, tx);
+      if (result) await audit({ userId: actor.id, username: actor.username, action: "TRASH_PURGED", entityType: "TrashItem", summary: `${result === 1 ? "1 Eintrag" : `${result} Einträge`} endgültig gelöscht`, ipAddress: ip }, tx);
     },
   });
 }

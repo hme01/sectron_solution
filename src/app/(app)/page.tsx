@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { TaskKind } from "@/lib/records/overview";
 import { MONTH_NAMES, formatDateTime, formatEuro, monthLabel } from "@/lib/utils";
+import { COMPANY_PLACEHOLDER } from "@/server/records/mapping";
 import { listTasks } from "@/server/services/overview";
 import { currentPayrollMonth } from "@/server/services/periods";
 
@@ -68,7 +69,7 @@ export default async function DashboardPage() {
       ? prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8 })
       : prisma.auditLog.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 8 }),
     listTasks(user),
-    prisma.company.count(),
+    prisma.company.count({ where: { name: { not: COMPANY_PLACEHOLDER } } }),
     prisma.healthInsurer.count(),
   ]);
 

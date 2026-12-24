@@ -22,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/admin/backups", label: "Datensicherung", icon: "DatabaseBackup", permission: "backups.manage", group: "data" },
   { href: "/papierkorb", label: "Papierkorb", icon: "Trash2", permission: "records.delete", group: "data" },
   { href: "/firma", label: "Firma", icon: "Building2", permission: "company.view", group: "admin" },
+  { href: "/firma/vorlage", label: "PDF-Vorlage", icon: "Palette", permission: "settings.manage", group: "admin" },
   { href: "/krankenkassen", label: "Krankenkassen", icon: "HeartPulse", permission: "settings.manage", group: "admin" },
   { href: "/lohnarten", label: "Lohnarten", icon: "ListOrdered", permission: "wagetypes.manage", group: "admin" },
   { href: "/admin/benutzer", label: "Benutzer", icon: "UserCog", permission: "users.manage", group: "admin" },

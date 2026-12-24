@@ -9,6 +9,7 @@ import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
 import { createBackup, listBackups } from "@/server/backup/backup";
 import { BUILTIN_PARAMETERS } from "@/lib/payroll/params";
+import { writePayslipTemplate } from "@/server/settings";
 import { COMPANY_PLACEHOLDER } from "@/server/records/mapping";
 import { eraseEmployees } from "./erase";
 import { retentionInfo } from "./retention";
@@ -128,6 +129,7 @@ export async function fullReset(actor: CurrentUser, opts: ResetOptions, ip: stri
     const blank = { name: COMPANY_PLACEHOLDER, legalForm: null, managingDirector: null, street: null, zip: null, city: null, federalState: "HE", taxNumber: null, betriebsnummer: null, taxOffice: null, phone: null, email: null, logoDocumentId: null, ibanEnc: null, bic: null, bankName: null, u1Participation: true };
     if (companies[0]) await tx.company.update({ where: { id: companies[0].id }, data: blank });
     else await tx.company.create({ data: { name: COMPANY_PLACEHOLDER } });
+    await writePayslipTemplate(tx, null, actor.id);
     // Alle Dokumente, die nicht zu aufbewahrten Unterlagen gehören (auch Logos)
     const documents = await tx.document.deleteMany({ where: { payslip: null, OR: [{ employeeId: null }, { employeeId: { notIn: keep } }, { trashId: { not: null } }], ...WITH_TRASH } });
 

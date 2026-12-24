@@ -16,6 +16,8 @@ import { companySnapshot } from "./company";
 import { storeDocument } from "./documents";
 import { effectiveRates } from "@/lib/import/insurer-csv";
 import { renderPayslipPdf } from "@/lib/pdf/payslip";
+import type { PayslipTemplateInput } from "@/lib/pdf/payslip-template";
+import { getPayslipTemplate } from "@/server/settings";
 import { monthAbsences } from "@/lib/records/absences";
 import { toInsurerRecord, type Employee } from "@/lib/records/model";
 import { changedInMonth, masterSnapshot, payrollGaps, referenceDate, vacationSummary, type MasterSnapshot } from "@/lib/records/snapshot";
@@ -82,7 +84,7 @@ export async function yearToDate(employeeId: string, year: number, beforeMonth: 
  */
 export async function renderPayslipFromSnapshots(
   p: { id: string; employeeId: string; year: number; month: number; version: number; correctionReason: string | null; result: unknown; masterDataSnapshot: unknown; companySnapshot: unknown },
-  opts: { finalizedAt: Date | null; draft?: boolean },
+  opts: { finalizedAt: Date | null; draft?: boolean; template?: PayslipTemplateInput | null },
 ): Promise<Buffer> {
   const result = p.result as PayrollResult;
   const previous = await prisma.payslip.findMany({
@@ -99,6 +101,7 @@ export async function renderPayslipFromSnapshots(
     vacation: slip ? vacationSummary(store, slip) : null,
     cumulative: payslipCumulative(previous.map((x) => x.result as unknown as PayrollResult).filter(Boolean), result),
     draft: opts.draft,
+    template: opts.template !== undefined ? opts.template : await getPayslipTemplate(),
   });
 }
 

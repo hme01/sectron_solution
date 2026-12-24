@@ -14,7 +14,7 @@ export default async function ExportPage({ searchParams }: { searchParams: Promi
   const sets = (sp.daten ?? "").split(",").filter((k) => datasets.some((d) => d.key === k)), year = /^\d{4}$/.test(sp.jahr ?? "") ? Number(sp.jahr) : currentPayrollMonth().year;
   return (
     <>
-      <PageHeader title="Datenexport" description="Die Dateien lassen sich ohne Nacharbeit wieder einlesen." />
+      <PageHeader title="Datenexport" description="Mitarbeiter und Krankenkassen lassen sich aus Excel- und CSV-Dateien ohne Nacharbeit wieder einlesen." />
       <ExportForm
         key={`${sp.daten ?? ""}|${sp.mitarbeiter ?? ""}|${year}`} datasets={datasets} people={people} year={year}
         initial={{ sets: sets.length ? sets : datasets.slice(0, 1).map((d) => d.key), employeeIds: people.some((p) => p.id === sp.mitarbeiter) ? [sp.mitarbeiter!] : [] }}

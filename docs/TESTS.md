@@ -17,8 +17,9 @@ Migrationen und Grunddaten ein und rufen die echten Services, Server-Logik und A
 | `tests/unit/payroll-engine.test.ts` | Referenzabrechnung März 2026, Steuerklassen/KV/PV/RV/AV, BBG, PV-Zuschlag/-Abschläge/Sachsen, Kirchensteuer, Teilmonat, Einmalzahlung, Märzklausel (Zuordnung zum Vorjahr, Vorjahresraum, Sperre ohne Vorjahreswerte), private KV/PV (Zuschuss, Höchstbeträge), kurzfristige Beschäftigung (Umlagen, Pauschsteuer 25 %, Befristung), SFN-Zuschläge, Sachbezug-Freigrenze, Pauschalierung, Netto-Be-/Abzüge, Midijob, blockierende Fälle, automatische Positionen |
 | `tests/unit/pdf.test.ts` | PDF: DIN A4, genau eine Seite (auch bei vielen Lohnarten/Netto-Positionen, Korrektur, Entwurf), stabile Erzeugung; **bearbeitbare Vorlage** (Texte, Mitteilung, Schrift, Hinterlegung, Bankblock aus, Rückfall auf Standard bei ungültigen Werten, Prüfung von Länge/Zeichensatz/Kontrast) |
 | `tests/unit/employee-import.test.ts` | CSV-Import der Stammdaten: UTF-8/BOM, Windows-1252, Semikolon/Komma/Tab, Anführungszeichen; deutsche Zahlen/Daten; Spaltenerkennung; mehrere Mitarbeiter anlegen (Vollzeit, Minijob, Teilzeit), Aktualisierung nur gefüllter Zellen, Zuordnung über Personalnummer/Steuer-ID/Name+Geburtsdatum, Dubletten in der Datei, neue Krankenkasse, Excel-Korrekturen (führende Null, wissenschaftliche Schreibweise), Beispielzeilen der Vorlage, Export → Re-Import unverändert, gemeinsame Prüfung mit dem Formular |
-| `tests/unit/artifact-data.test.ts` | Datenlogik der Desktop-App: Zeiträume und Gültigkeit, abgeschlossene Abrechnungen unverändert, Excel/CSV/PDF-Export, Papierkorb, Aufbewahrungsfrist, Sicherung und Wiederherstellung, Übernahme des alten Datenformats |
-| `tests/unit/artifact-import.test.ts` | Import der Desktop-App: Erkennung, Abgleich je Angabe, Dubletten, Widersprüche, Übernahme und Rücknahme, Historie, Dokumentenzuordnung |
+| `tests/unit/ruling.test.ts` | Entfernen von Feldrahmen vor der Texterkennung: Rahmen weg, Schrift, Balken und Ankreuzkästchen bleiben |
+| `tests/unit/artifact-data.test.ts` | Gemeinsame Datenlogik (`src/lib/records`): Zeiträume und Gültigkeit, abgeschlossene Abrechnungen unverändert, Excel/CSV/PDF-Export, Papierkorb, Aufbewahrungsfrist, Sicherung und Wiederherstellung, Übernahme des alten Datenformats |
+| `tests/unit/artifact-import.test.ts` | Gemeinsamer Import (`src/lib/records`, `src/lib/import`): Erkennung, Abgleich je Angabe, Dubletten, Widersprüche, Übernahme und Rücknahme, Historie, Dokumentenzuordnung |
 | `tests/unit/cumulative.test.ts` | SV-/Steuertage je Zweig, kumulierte Tage und AN-Beiträge für die Abrechnung |
 | `tests/unit/security.test.ts` | AES-256-GCM (Manipulationserkennung), Log-Schwärzung, Audit-Maskierung, Passwortrichtlinie, Standardrollen |
 | `tests/unit/validation.test.ts` | IBAN, BIC, Steuer-ID, SV-Nummer, deutsches Zahlenformat |
@@ -30,8 +31,11 @@ Migrationen und Grunddaten ein und rufen die echten Services, Server-Logik und A
 | `tests/integration/employees.test.ts` | Verschlüsselung in der DB, zentrale Validierung, **zwei Benutzer gleichzeitig (optimistische Sperre)**, Vergütungshistorie |
 | `tests/integration/payroll.test.ts` | Workflow Entwurf→Abgeschlossen mit PDF, Unveränderlichkeit, Korrekturversion, Sperre bei blockierenden Fällen, Neuberechnung nach Stammdatenänderung, gleichzeitige Bearbeitung derselben Abrechnung, Lohnarten/Zuschläge, Jahreswerte, Märzklausel mit 12 abgeschlossenen Vorjahresmonaten, Sammelabrechnung |
 | `tests/integration/backup.test.ts` | Verschlüsselte Backups, Wiederherstellungstest, Wiederherstellung in separate DB, falscher Schlüssel, Aufbewahrung, Pfadschutz |
-| `tests/integration/import.test.ts` | Datenimport Mitarbeiter und Krankenkassen aus CSV, PDF und Scan (OCR, nur wenn Tesseract installiert ist): Feldzuordnung, Freigabe, Historie, Dubletten, Änderungen, Konflikte, Rechte, fehlerhafte Dateien |
-| `tests/integration/deletion.test.ts` | Mitarbeiter/Krankenkasse löschen (Volltextsuche über alle Tabellen), Aufbewahrungssperre, Archiv (Entschlüsselung, nur wenn 7-Zip installiert ist), Bereinigung, komplettes Zurücksetzen und erneute Abrechnung danach |
+| `tests/integration/import.test.ts` | Datenimport aus CSV, Excel, JSON, PDF, Scan und Foto (Texterkennung nur, wenn Tesseract installiert ist): Feldzuordnung, Entscheidung je Angabe, Übernahme und Rücknahme, Historie, Dubletten, Dokumentenzuordnung, Rechte, fehlerhafte Dateien |
+| `tests/integration/deletion.test.ts` | Papierkorb, Wiederherstellen und endgültiges Löschen (Volltextsuche über alle Tabellen), abgeschlossene Abrechnungen bleiben, Aufbewahrungsarchiv (Entschlüsselung, nur wenn 7-Zip installiert ist), Bereinigung, komplettes Zurücksetzen |
+| `tests/integration/records.test.ts` | Zusammenspiel über die zentrale Akte: Aufgaben, Suche, künftige und abgeschlossene Abrechnungen, Sammelbearbeitung, Urlaub, Export und Wiedereinlesen, Sicherungspaket |
+| `tests/integration/payslip-template.test.ts` | PDF-Vorlage: Wirkung auf Entwürfe und neue Abschlüsse, abgeschlossene PDFs unverändert, Prüfung, gleichzeitige Änderung, Zurücksetzen, Rechte, Sicherungspaket |
+| `tests/e2e/ablaeufe.e2e.mjs` | Vollständige Abläufe im Browser gegen eine laufende Anwendung mit **leerer** Datenbank (nicht Teil von `npm test`; Aufruf steht in der Datei) |
 
 ## Protokoll der Testläufe bei der Erstellung (27.11.2026)
 
@@ -131,6 +135,23 @@ Alle Personen sind erfunden. Umgebung: Linux, Chromium (Playwright), Datei über
 | Dabei behoben | Ein Klick direkt nach dem Öffnen eines Imports konnte verloren gehen (gespeichert wurde erst nach dem Anzeigen); „Endgültig gelöscht“ erschien vor dem Entfernen der Dateien |
 | Microsoft Edge, Windows/Mac, der Speicherdialog der echten Artefaktseite | **nicht getestet** – in der Entwicklungsumgebung nicht verfügbar |
 
+## Testläufe 24.12.2026 (Server-Version: Personalakte, Import, Export, Papierkorb, PDF-Vorlage)
+
+Alle Personen sind erfunden. Umgebung: Linux, Node.js 22, Chromium (Playwright), PostgreSQL 16 lokal; Docker mit PostgreSQL 17
+für den Container-Test.
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` / `npm run lint` / `npm run build` / `npm run artifact:build` | ohne Fehler |
+| Unit- und Integrationstests (in drei Gruppen mit eigener Datenbank gestartet) | **251 Unit- und 72 Integrationstests bestanden** |
+| `tests/e2e/ablaeufe.e2e.mjs` gegen den Produktions-Build mit leerer Datenbank | **24 von 24 Abläufen** ohne Konsolenfehler: Einrichtung, Mitarbeiter von Hand, Fragebogen als PDF und Scan, CSV mit fehlerhafter Zeile, Ergänzung ohne Dublette, Export und Wiedereinlesen, fehlerhafter Import, Abrechnung mit Abschluss, PDF-Vorlage, Gehaltsänderung mit Stichtag, Urlaub, Dokumente zuordnen, Gehaltsschreiben, fremdes Dokument in einer Akte, Mehrfachauswahl, Löschen und Wiederherstellen, Suche, Rücknahme eines Imports, Auswertungen, Sicherungspaket mit Passwort, Aufgaben |
+| `scripts/responsive-check.mjs` | alle Seiten einschließlich der Reiter der Personalakte ohne seitliches Überlaufen, von 280 px (Faltgerät) bis 4K |
+| Docker: **Update einer Datenbank im vorherigen Stand** (Mitarbeiter, archivierte Person, Kassen, abgeschlossene Abrechnung mit PDF, Entwurf, Urlaub, übernommener und offener Import) | Migration angewendet; Prüfsummen aller Abrechnungen und Dateien vorher und nachher gleich; alle Bereiche danach im Browser auf Port 3000 bedient |
+| `update.ps1` und `start.ps1` mit PowerShell 7.4 unter Linux | `update.ps1` vollständig durchgelaufen (Backup, Prüfung, Austausch, Bau, Start). Ein vorheriger Lauf brach beim Paketdownload ab (falsche Proxy-Adresse der Testumgebung): Daten unverändert, `start.ps1` holte den Bau danach nach |
+| Texterkennung im Container | Dabei gefunden und behoben: Das Sprachpaket im Container las Feldrahmen als Zeichen mit, der eingescannte Fragebogen war kaum verwertbar. Seitdem werden Rahmenlinien vorher entfernt und nur das neuere Erkennungsverfahren verwendet; alle Felder des Test-Scans werden richtig gelesen. Schräglage bis etwa 0,5° ohne Verluste, bei 1° fehlte eine von 23 Angaben, bei 1,8° sechs |
+| `artifact/test/app.e2e.cjs` mit `LOHN_DATEI=1` | **24 von 24 Abläufen** der Einzelplatz-Version weiterhin erfolgreich |
+| Windows-PC mit dieser Fassung, echte eingescannte oder handschriftliche Fragebögen, Dateien echter Lohnprogramme | **nicht getestet** |
+
 ## Nicht automatisiert getestet / offen
 
 | Bereich | Status |
@@ -140,4 +161,4 @@ Alle Personen sind erfunden. Umgebung: Linux, Chromium (Playwright), Datei über
 | Server-Skripte (`generate-env.sh`, `deploy.sh`, `restore.sh`) | Syntax geprüft (`bash -n`); vollständiger Lauf auf einem VPS steht aus |
 | Midijob | rechnerisch getestet, aber nicht gegen amtliche Beispielrechnung validiert (siehe BERECHNUNG.md) |
 | Lohnsteuer 2025 | aus amtlichem XML generiert, keine BMF-Prüffälle verfügbar |
-| Browser-Tests | manuell per Playwright-Skript ausgeführt, nicht als Teil von `npm test` eingebunden |
+| Browser-Tests | `tests/e2e/ablaeufe.e2e.mjs` wird von Hand gestartet, nicht als Teil von `npm test` |

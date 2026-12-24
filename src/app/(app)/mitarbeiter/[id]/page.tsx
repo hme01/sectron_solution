@@ -142,7 +142,7 @@ function SideInfo({ user, p }: { user: CurrentUser; p: EmployeeProfile }) {
                 <p className="mt-1 text-muted-foreground">{days(vacation.account.taken - vacation.account.planned)} genommen, {days(vacation.account.planned)} geplant</p>
               </>
             )}
-            <Link href={`/mitarbeiter/${id}?tab=urlaub`} className="mt-2 inline-block text-primary hover:underline">Urlaubskonto</Link>
+            <Link href={`/mitarbeiter/${id}?tab=urlaub`} className="mt-2 inline-block text-primary underline underline-offset-4 pointer-coarse:py-3">Urlaubskonto</Link>
           </CardContent>
         </Card>
       )}
@@ -159,7 +159,7 @@ function SideInfo({ user, p }: { user: CurrentUser; p: EmployeeProfile }) {
           <CardHeader><CardTitle>Dokumente</CardTitle></CardHeader>
           <CardContent className="text-sm">
             {docs.length ? <ul className="grid gap-1.5">{docs.slice(0, 5).map((d) => <li key={d.id} className="min-w-0"><a href={`/api/dokumente/${d.id}`} target="_blank" rel="noopener" className="break-words text-primary hover:underline">{d.name}</a><span className="block text-xs text-muted-foreground">{DOCUMENT_KINDS[d.kind]}</span></li>)}</ul> : <p className="text-muted-foreground">Noch keine Dokumente.</p>}
-            <Link href={`/mitarbeiter/${id}?tab=dokumente`} className="mt-2 inline-block text-primary hover:underline">{docs.length > 5 ? `Alle ${docs.length} Dokumente` : "Dokument hinzufügen"}</Link>
+            <Link href={`/mitarbeiter/${id}?tab=dokumente`} className="mt-2 inline-block text-primary underline underline-offset-4 pointer-coarse:py-3">{docs.length > 5 ? `Alle ${docs.length} Dokumente` : "Dokument hinzufügen"}</Link>
           </CardContent>
         </Card>
       )}
@@ -167,7 +167,7 @@ function SideInfo({ user, p }: { user: CurrentUser; p: EmployeeProfile }) {
         <CardHeader><CardTitle>Letzte Änderungen</CardTitle></CardHeader>
         <CardContent className="text-sm">
           {history.length ? <ul className="grid gap-1.5">{history.map((h) => <li key={h.id} className="min-w-0 break-words">{h.header}{h.field !== "*" && h.to ? <>: <span className="font-medium">{h.to}</span></> : null}<span className="block text-xs text-muted-foreground">{formatDateTime(h.at)}, {h.source === "IMPORT" ? "Import" : h.user}</span></li>)}</ul> : <p className="text-muted-foreground">Noch keine Änderungen.</p>}
-          {history.length > 0 && <Link href={`/mitarbeiter/${id}?tab=verlauf`} className="mt-2 inline-block text-primary hover:underline">Alle Änderungen</Link>}
+          {history.length > 0 && <Link href={`/mitarbeiter/${id}?tab=verlauf`} className="mt-2 inline-block text-primary underline underline-offset-4 pointer-coarse:py-3">Alle Änderungen</Link>}
         </CardContent>
       </Card>
     </aside>

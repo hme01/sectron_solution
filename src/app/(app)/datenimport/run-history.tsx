@@ -46,7 +46,7 @@ export function RunHistory({ runs }: { runs: Run[] }) {
                   <TableCell className="stack-main max-w-72 whitespace-normal"><Link href={`/datenimport/${r.id}`} className="break-words font-medium text-primary hover:underline">{r.label}</Link></TableCell>
                   <TableCell className="text-muted-foreground">{formatDateTime(r.at)}</TableCell>
                   <TableCell>{FORMAT[r.format]}{r.ocr ? " (Scan)" : ""} · {r.kind === "EMPLOYEES" ? "Mitarbeiter" : "Krankenkassen"}</TableCell>
-                  {([["Erkannt", r.counts.recognized], ["Neu", r.counts.created], ["Aktualisiert", r.counts.updated], ["Übersprungen", r.counts.skipped], ["Fehlerhaft", r.counts.failed]] as const).map(([l, n]) => <TableCell key={l} data-label={l} className="text-right tabular">{n}</TableCell>)}
+                  {([["Erkannt", r.counts.recognized || (r.status === "IN_PRUEFUNG" ? "–" : 0)], ["Neu", r.counts.created], ["Aktualisiert", r.counts.updated], ["Übersprungen", r.counts.skipped], ["Fehlerhaft", r.counts.failed]] as const).map(([l, n]) => <TableCell key={l} data-label={l} className="text-right tabular">{n}</TableCell>)}
                   <TableCell><RunBadge status={r.status} /></TableCell>
                   <TableCell className="stack-end text-right"><ConfirmButton label={`Import ${r.label} löschen`} title="Importvorgang löschen?" text={text([r])} action={() => deleteRecordsAction("import", [r.id])} /></TableCell>
                 </TableRow>

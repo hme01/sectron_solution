@@ -7,13 +7,27 @@
 | Inhalt | vollständige PostgreSQL-Datenbank (`pg_dump`, Custom-Format) – inkl. archivierter PDFs, Logos, Audit-Protokoll |
 | Verschlüsselung | AES-256-GCM (authentifiziert) mit `BACKUP_ENCRYPTION_KEY`; Manipulation oder falscher Schlüssel werden erkannt |
 | Speicherort | Ordner `backups/` auf dem Host (Bind-Mount) – **getrennt** vom Datenbank-Volume; optional zusätzlich `BACKUP_COPY_DIR` (z. B. NAS) |
-| Häufigkeit | täglich automatisch (`BACKUP_TIME`, Standard 02:30) durch den Dienst `backup` – ist das letzte Backup beim Start des Dienstes älter als 24 Stunden (PC war aus), wird es nach 3 Minuten nachgeholt; zusätzlich manuell (Oberfläche *Backups*, `backup.bat`) und automatisch vor jeder Wiederherstellung (`pre-restore`) und jedem Server-Update (`pre-update`) |
+| Häufigkeit | täglich automatisch (`BACKUP_TIME`, Standard 02:30) durch den Dienst `backup` – ist das letzte Backup beim Start des Dienstes älter als 24 Stunden (PC war aus), wird es nach 3 Minuten nachgeholt; zusätzlich manuell (Oberfläche *Datensicherung*, `backup.bat`) und automatisch vor jeder Wiederherstellung (`pre-restore`) und jedem Server-Update (`pre-update`) |
 | Aufbewahrung | die neuesten `BACKUP_KEEP` Dateien (Standard 30); ältere werden entfernt. Für Monats-/Jahresstände Dateien zusätzlich extern archivieren |
 | Prüfung | Wiederherstellungstest in eine temporäre Datenbank mit Abgleich der Zeilenzahlen je Tabelle und der SHA-256-Prüfsumme – sonntags automatisch, jederzeit über Oberfläche/`backup.bat` |
 | Manifest | zu jeder Datei eine `.json` mit Zeitpunkt, Größe, SHA-256, Zeilenzahlen und Prüfergebnis |
 
 Dateiformat: `LOHNBAK1` | IV (12 Byte) | Chiffrat | GCM-Tag (16 Byte). Implementierung: `src/server/backup/backup.ts`
 (eine Implementierung für Oberfläche und Skripte).
+
+## Sicherungspaket (zusätzlich)
+
+*Datensicherung → Sicherungspaket herunterladen* erzeugt eine einzelne Datei mit Mitarbeitern, Abrechnungen samt PDFs,
+Dokumenten, Importen, Firmendaten und PDF-Vorlage. Sie braucht **keinen Schlüssel aus der `.env`** und eignet sich deshalb für den Umzug oder als
+Kopie außer Haus – dann unbedingt mit Passwort. Beim Einspielen wird nur ergänzt, was fehlt.
+
+| | Backup | Sicherungspaket |
+|---|---|---|
+| Zweck | kompletter Stand, auch Benutzer, Rechte, Protokoll | Daten übertragen oder einzelne Akten zurückholen |
+| Wiederherstellen | ersetzt die Datenbank | ergänzt die vorhandenen Daten |
+| Schlüssel | aus `.env` | eigenes Passwort |
+
+Das Paket ersetzt die täglichen Backups nicht.
 
 ## Die Schlüssel – das Wichtigste
 
@@ -40,7 +54,7 @@ Backup mit anderem Schlüssel (z. B. Serverumzug): Umgebungsvariable `RESTORE_BA
 
 ## Prüfen der Wiederherstellbarkeit (empfohlen monatlich zusätzlich manuell)
 
-1. Oberfläche *Backups* → „Testen“ beim neuesten Backup, oder `backup.bat` (erstellt und testet).
+1. Oberfläche *Datensicherung* → „Testen“ beim neuesten Backup, oder `backup.bat` (erstellt und testet).
 2. Ergebnis „erfolgreich“ mit Tabellen-/Datensatzzahl wird im Manifest und im Audit-Protokoll gespeichert.
 3. Halbjährlich: vollständige Wiederherstellung auf einem Testrechner (zweite lokale Installation) durchspielen.
 

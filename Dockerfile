@@ -20,7 +20,8 @@ RUN npm ci
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npx prisma generate && npm run build
+# Der Zwischenspeicher des Baus wird im fertigen Image nicht gebraucht
+RUN npx prisma generate && npm run build && rm -rf .next/cache
 
 # --- Nur Laufzeit-Abhängigkeiten ---------------------------------------------
 FROM base AS prod-deps
@@ -46,11 +47,11 @@ COPY src ./src
 # statische Dateien (Logo, Symbole)
 COPY public ./public
 COPY --from=build /app/src/generated ./src/generated
-COPY --from=build /app/.next ./.next
+COPY --from=build --chown=node:node /app/.next ./.next
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh \
  && mkdir -p /app/backups \
- && chown -R node:node /app/backups /app/.next
+ && chown -R node:node /app/backups
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \

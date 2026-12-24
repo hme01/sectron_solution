@@ -40,7 +40,7 @@ export default async function InsurerPage({ params }: { params: Promise<{ id: st
                 <Field name="u2Rate" label="Umlage U2, %" inputMode="decimal" defaultValue={blank ? "" : text(now!.u2Rate)} />
                 {i && !i.incomplete && <Field name="validFrom" label="Sätze gelten ab" type="date" hint="nur ausfüllen, wenn sich die Sätze ändern; leer = heutige Sätze berichtigen" className="sm:col-span-2" />}
                 <details className="sm:col-span-2 lg:col-span-3">
-                  <summary className="cursor-pointer text-sm text-muted-foreground">Weitere Angaben</summary>
+                  <summary className="cursor-pointer pointer-coarse:py-3 text-sm text-muted-foreground">Weitere Angaben</summary>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <Field name="generalRate" label="Allgemeiner Beitragssatz, %" inputMode="decimal" defaultValue={text(now?.generalRate)} hint="leer = gesetzlicher Satz" />
                     <Field name="insolvencyRate" label="Insolvenzgeldumlage, %" inputMode="decimal" defaultValue={text(now?.insolvencyRate)} hint="leer = gesetzlicher Satz" />
@@ -78,7 +78,7 @@ export default async function InsurerPage({ params }: { params: Promise<{ id: st
                 {data.members.length ? <ul className="grid gap-1.5">{data.members.map((e) => <li key={e.id}><Link href={`/mitarbeiter/${e.id}`} className="text-primary hover:underline">{e.name}</Link></li>)}</ul> : <p className="text-muted-foreground">Niemand zugeordnet.</p>}
                 {data.members.length > 0 && data.others.length > 0 && can(user, "employees.sv.edit") && (
                   <details>
-                    <summary className="cursor-pointer text-muted-foreground">Alle auf eine andere Kasse umstellen</summary>
+                    <summary className="cursor-pointer pointer-coarse:py-3 text-muted-foreground">Alle auf eine andere Kasse umstellen</summary>
                     <ActionForm action={moveInsuredAction.bind(null, i!.id)} className="mt-3 grid gap-3"><SelectField name="to" label="Neue Krankenkasse" placeholder="– bitte wählen –" options={data.others.map((o) => ({ value: o.id, label: o.name }))} /><div><SubmitButton size="sm">Umstellen</SubmitButton></div></ActionForm>
                   </details>
                 )}

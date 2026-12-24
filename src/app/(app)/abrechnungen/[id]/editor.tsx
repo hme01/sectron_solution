@@ -46,7 +46,7 @@ function NumField({ label, value, onChange, hint, disabled, suffix }: { label: s
   const [text, setText] = React.useState(fmt(value));
   const id = React.useId();
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <div className="relative">
         <Input id={id} inputMode="decimal" value={text} disabled={disabled} onChange={(e) => { setText(e.target.value); onChange(parse(e.target.value)); }} placeholder="0" className={suffix ? "pr-10" : undefined} />
@@ -206,7 +206,7 @@ export function PayslipEditor({
       </Card>
 
       {!disabled && (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
           <Button size="lg" onClick={submit} disabled={pending}>
             {pending ? <Loader2 className="animate-spin" /> : <Calculator />} 6. Speichern & berechnen
           </Button>

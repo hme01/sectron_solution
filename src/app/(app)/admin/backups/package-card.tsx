@@ -62,7 +62,7 @@ export function RestorePackage() {
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <input ref={input} type="file" accept=".zip,.lohnpaket,.json" className="sr-only" tabIndex={-1} aria-label="Sicherungspaket auswählen" onChange={(e) => void choose(e.target.files?.[0])} />
+          <input ref={input} type="file" accept=".zip,.lohnpaket,.json" hidden onChange={(e) => void choose(e.target.files?.[0])} />
           <Button variant="outline" disabled={busy} onClick={() => input.current?.click()}>{busy && !preview ? <Loader2 className="animate-spin" /> : <FileUp />} Sicherungspaket auswählen</Button>
           {file && <span className="min-w-0 break-all text-sm text-muted-foreground">{file.name}</span>}
         </div>

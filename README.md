@@ -52,15 +52,18 @@ Unterschiede: [artifact/README.md](artifact/README.md)
 - **Mehrbenutzer & Rechte:** eigene Konten, Rollen *Administrator, Lohnbuchhaltung, Personalverwaltung,
   Lesender Zugriff*, individuelle Rechte, Einladungs-/Passwort-Links, Sperren, aktive Sitzungen verwalten.
   Alle Rechte werden **serverseitig** geprüft (auch für PDF-/Export-URLs).
-- **Dashboard:** Mitarbeiterzahlen, offene/abgeschlossene Abrechnungen, Brutto- und Auszahlungssummen,
-  letzte Aktivitäten, Schnellzugriffe.
+- **Übersicht:** offene Daten und Aufgaben (Fehler, Warnungen, Hinweise) mit direktem Sprung zum Datensatz, Kennzahlen
+  des Monats, letzte Aktivitäten. **Zentrale Suche** über Personen, Kassen, Dokumente und Abrechnungen.
 - **Firma:** Stammdaten, Logo, Bankverbindung, U1-Teilnahme. Abgeschlossene Abrechnungen behalten die damaligen Firmendaten.
-- **Datenimport:** Mitarbeiter-Stammdaten und Krankenkassen aus CSV oder PDF (auch eingescannt, mit lokaler
-  Texterkennung), Vorschau mit Kennzeichnung fehlender/unklarer Angaben, Dublettenerkennung, Freigabe, Historie.
-- **Löschen & Aufbewahrung:** einzelne Mitarbeiter und Krankenkassen löschen, komplettes Zurücksetzen mit
-  Bestätigung, verschlüsseltes Aufbewahrungsarchiv vor der Bereinigung aufbewahrungspflichtiger Unterlagen.
-- **Personalakte:** persönliche Daten, Steuer, Sozialversicherung (Beitragsgruppen, Personengruppe, Kinder, Midijob),
-  Beschäftigung & Vergütung mit Historie („gültig ab“), Bankverbindung. Felder werden je Beschäftigungsart ein-/ausgeblendet.
+- **Digitale Personalakte:** Stammdaten, Vertrag, Vergütung, Steuer, Sozialversicherung, Krankenkasse, Bank, Dokumente,
+  Urlaub, Abrechnungen und Änderungsverlauf an einer Stelle; Änderungen mit „gültig ab“; Anzeige fehlender Angaben;
+  mehrere Mitarbeiter gemeinsam ändern.
+- **Datenimport:** Mitarbeiter und Krankenkassen aus CSV, Excel, JSON, PDF, Scan oder Foto (lokale Texterkennung), Vorschau mit
+  Entscheidung je Angabe, Erkennung vorhandener Personen, Historie mit Rücknahme.
+- **Dokumente:** automatische Zuordnung zur Personalakte, Ablage „Noch nicht zugeordnet“.
+- **Datenexport:** Excel, CSV und PDF mit Auswahl von Daten, Mitarbeitern, Zeitraum und Spalten; vollständiger Systemexport.
+- **Löschen & Papierkorb:** mit zwei Klicks löschen, vollständig wiederherstellen oder endgültig entfernen; abgeschlossene
+  Abrechnungen bleiben. Zurücksetzen und verschlüsseltes Aufbewahrungsarchiv für Administratoren.
 - **Monatsabrechnung:** alle Mitarbeiter eines Monats in einer Tabelle – Stunden eintragen, gemeinsam berechnen,
   prüfen und abschließen; wiederkehrende Lohnarten aus dem Vormonat übernehmen; **SEPA-Überweisungsdatei**
   (pain.001, Kategorie Lohn/Gehalt) für das Online-Banking.
@@ -75,7 +78,8 @@ Unterschiede: [artifact/README.md](artifact/README.md)
   PV-Zuschlag, Übergangsbereich, MFB, Freibetrag/Hinzurechnung), SV-/Steuertage monatlich/kumuliert mit
   Beitragsgruppen, Urlaub, Anschrift für Fensterkuvert (DIN 5008), Lohnarten mit St/SV/GB-Kennzeichen,
   Steuer/SV mit Jahressummen (Σ), Nettoentgelt, aufgelaufene Jahreswerte, Netto-Be-/Abzüge, Bankverbindung,
-  Auszahlungsbetrag, Entgeltbescheinigung nach § 108 GewO.
+  Auszahlungsbetrag, Entgeltbescheinigung nach § 108 GewO. **Texte, Schrift, Farben und Bereiche sind anpassbar**
+  (PDF-Vorlage mit Live-Vorschau).
 - **Oberfläche:** Sectron-Logo und Markenfarben (Navy/Orange), bedienbar auf Smartphone (iOS/Android), Tablet,
   Laptop, PC, großen Monitoren und Fernsehern; als Web-App auf dem Startbildschirm installierbar.
 - **Archiv:** Suche nach Mitarbeiter, Personalnummer, Monat, Jahr, Status. Status *Entwurf, Berechnet, Geprüft,
@@ -87,7 +91,7 @@ Unterschiede: [artifact/README.md](artifact/README.md)
   serverseitige Sitzungen, Sperre nach Fehlversuchen, Inaktivitäts-Abmeldung,
   AES-256-GCM-Verschlüsselung von IBAN/Steuer-ID/SV-Nummer/Dokumenten, Audit-Protokoll, Sicherheits-Header.
 - **Backups:** täglich automatisch, verschlüsselt, getrennt gespeichert, wöchentlicher Wiederherstellungstest,
-  Wiederherstellung per Skript.
+  Wiederherstellung per Skript. Zusätzlich **Sicherungspaket** als eine Datei zum Aufbewahren oder Umziehen.
 
 ## Dokumentation
 
@@ -139,10 +143,13 @@ scripts/              Backup/Restore/Verify, PAP-Generator, Windows- und Server-
 src/app/              Next.js App Router: Seiten, Server Actions, API-Routen
 src/components/       UI-Komponenten (shadcn/ui-Stil)
 src/lib/payroll/      Berechnungsengine (rein funktional, ohne DB): PAP, Parameter, SV, Engine
-src/lib/pdf/          PDF-Lohnabrechnung
+src/lib/records/      Personalakte, Import, Export, Papierkorb, Urlaub (rein funktional, auch für die Einzelplatz-Version)
+src/lib/import/       Erkennung von Mitarbeiter- und Krankenkassendaten in Tabellen und Dokumenten
+src/lib/pdf/          PDF-Lohnabrechnung und -Vorlage, PDF-Auslesen und Texterkennung
 src/lib/auth/         Rechte, Sitzungen, Passwörter, Rate Limiting
+src/server/records/   Laden und Speichern der Akten, Rechte je Bereich
 src/server/services/  Geschäftslogik mit Datenbankzugriff (Mitarbeiter, Abrechnung, Urlaub …)
 src/server/backup/    Verschlüsselte Backups
-tests/                Unit- und Integrationstests, amtliche BMF-Prüffälle
+tests/                Unit- und Integrationstests, Browser-Abläufe (e2e), amtliche BMF-Prüffälle
 docker/, Dockerfile, docker-compose*.yml   Deployment
 ```

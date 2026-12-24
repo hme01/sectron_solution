@@ -69,7 +69,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     </ul>
                   )}
                   <details>
-                    <summary className="cursor-pointer text-sm font-medium text-primary">Parameter anzeigen / neue Version anlegen</summary>
+                    <summary className="cursor-pointer pointer-coarse:py-3 text-sm font-medium text-primary">Parameter anzeigen / neue Version anlegen</summary>
                     <ActionForm action={createParameterVersionAction.bind(null, p.year)} className="mt-3 grid gap-3">
                       <TextareaField name="json" defaultValue={JSON.stringify(p.data, null, 2)} className="font-mono" rows={24} />
                       <Field name="note" label="Änderungsgrund / Quelle" required />

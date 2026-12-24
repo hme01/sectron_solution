@@ -7,7 +7,9 @@ import { assertCan, type CurrentUser } from "@/lib/auth/guard";
 import type { PayrollResult } from "@/lib/payroll/engine/types";
 import { createPackage, mergeBackup, previewRestore, readPackage, referencedFiles, type BackupPackage } from "@/lib/records/package";
 import type { Payslip } from "@/lib/records/model";
+import { validatePayslipTemplate } from "@/lib/pdf/payslip-template";
 import { audit } from "@/server/audit";
+import { getPayslipTemplate, writePayslipTemplate } from "@/server/settings";
 import { UserError } from "@/server/action";
 import { documentIdOf, documentPath, released, sealCompany, sealMaster } from "@/server/records/mapping";
 import { changeRecords, readStore } from "@/server/records/store";
@@ -75,6 +77,7 @@ export async function createSystemPackage(actor: CurrentUser, password: string, 
     const file = await content(d.id);
     if (file) store.logos[d.id] = `data:${d.mimeType};base64,${file.data.toString("base64")}`;
   }
+  store.template = await getPayslipTemplate();
   store.savedAt = new Date().toISOString();
   const zip = createPackage(store, files), data = password ? seal(zip, password) : Buffer.from(zip);
   await audit({ userId: actor.id, username: actor.username, action: "PACKAGE_CREATED", entityType: "Backup", summary: `Sicherungspaket erstellt (${store.employees.length} Mitarbeiter, ${store.payslips.length} Abrechnungen${password ? ", mit Passwort" : ""})`, details: { sha256: sha256Hex(data) }, ipAddress: ip });
@@ -132,6 +135,7 @@ export async function restorePackage(actor: CurrentUser, data: Buffer, password:
       await restorePayslips(tx, actor, pkg, list);
       const logo = !before.company && pkg.store.company?.logoId;
       if (logo && await restoreLogo(tx, pkg, logo)) await tx.company.updateMany({ data: { logoDocumentId: logo } });
+      if (!before.company && pkg.store.template && !await getPayslipTemplate(tx)) await writePayslipTemplate(tx, validatePayslipTemplate(pkg.store.template).template, actor.id);
       await audit({ userId: actor.id, username: actor.username, action: "PACKAGE_RESTORED", entityType: "Backup", summary: `Sicherungspaket eingelesen: ${Object.entries(result.added).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(", ") || "nichts zu ergänzen"}`, ipAddress: ip }, tx);
     },
   });

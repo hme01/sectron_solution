@@ -143,7 +143,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
               <dl>
                 <DataRow label="Steuerklasse" value={e.taxData ? (e.taxData.minijobFlatTax && emp?.employmentType === "MINIJOB" ? "Pauschsteuer 2 %" : ROMAN[e.taxData.taxClass]) : "–"} />
                 <DataRow label="Kinderfreibeträge" value={e.taxData ? formatNumber(Number(e.taxData.childAllowances), 1) : "–"} />
-                <DataRow label="Konfession / Land" value={e.taxData ? `${e.taxData.denomination} / ${e.taxData.federalState}` : "–"} />
+                <DataRow label="Konfession / Land" value={e.taxData ? `${e.taxData.denomination === "--" ? "keine" : e.taxData.denomination} / ${e.taxData.federalState}` : "–"} />
               </dl>
               <dl>
                 <DataRow label="Krankenkasse" value={e.socialInsurance?.healthInsurer?.name ?? "–"} />
@@ -260,7 +260,7 @@ function SnapshotSummary({ snapshot, canSalary }: { snapshot: Record<string, Rec
       </dl>
       <dl>
         <DataRow label="Steuerklasse" value={ROMAN[Number(tax.taxClass)] ?? "–"} />
-        <DataRow label="Konfession / Land" value={`${tax.denomination} / ${tax.federalState}`} />
+        <DataRow label="Konfession / Land" value={`${tax.denomination === "--" ? "keine" : tax.denomination} / ${tax.federalState}`} />
       </dl>
       <dl>
         <DataRow label="Krankenkasse" value={String(sv.healthInsurerName ?? "–")} />

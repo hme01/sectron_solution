@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { prisma, type Tx } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import type { PayslipTemplateInput } from "@/lib/pdf/payslip-template";
 
 /** Sicherheitseinstellungen (in der DB änderbar, Admin → Einstellungen). */
 export const securitySettingsSchema = z.object({
@@ -36,4 +38,19 @@ export async function saveSecuritySettings(value: SecuritySettings, userId: stri
     update: { value: parsed, updatedById: userId },
   });
   cache = null;
+}
+
+/** Vorlage der PDF-Abrechnung (nur Abweichungen vom Standard); `null` = Standardvorlage. */
+export const TEMPLATE_KEY = "payslipTemplate";
+
+export async function getPayslipTemplate(db: Tx | typeof prisma = prisma): Promise<PayslipTemplateInput | null> {
+  const row = await db.appSetting.findUnique({ where: { key: TEMPLATE_KEY } }), value = row?.value as PayslipTemplateInput | null | undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return { ...value, updatedAt: row!.updatedAt.toISOString() };
+}
+
+export async function writePayslipTemplate(db: Tx, template: PayslipTemplateInput | null, userId: string): Promise<void> {
+  if (!template) { await db.appSetting.deleteMany({ where: { key: TEMPLATE_KEY } }); return; }
+  const value = { texts: template.texts ?? {}, message: template.message ?? "", design: template.design ?? {} } as Prisma.InputJsonObject;
+  await db.appSetting.upsert({ where: { key: TEMPLATE_KEY }, create: { key: TEMPLATE_KEY, value, updatedById: userId }, update: { value, updatedById: userId } });
 }

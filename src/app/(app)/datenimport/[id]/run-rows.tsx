@@ -111,7 +111,7 @@ function Row({ id, kind, r, done, open, onToggle, edit, people, insurers, single
             </table>
           ) : <p className="text-sm text-muted-foreground">Keine Abweichungen zum gespeicherten Stand.</p>}
           {same.length > 0 && (
-            <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">{same.length === 1 ? "1 übereinstimmende Angabe" : `${same.length} übereinstimmende Angaben`}</summary>
+            <details className="text-sm"><summary className="cursor-pointer pointer-coarse:py-3 text-muted-foreground">{same.length === 1 ? "1 übereinstimmende Angabe" : `${same.length} übereinstimmende Angaben`}</summary>
               <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">{same.map((f) => <div key={f.id} className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">{f.header}:</dt><dd className="break-words">{f.value}</dd></div>)}</dl>
             </details>
           )}

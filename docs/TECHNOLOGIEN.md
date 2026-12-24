@@ -21,13 +21,15 @@ reproduzierbare Builds). Es wurden jeweils die aktuellen stabilen Hauptversionen
 | Dezimalarithmetik | decimal.js | 10.6.0 | exakte Geld- und PAP-Berechnung |
 | PDF | pdfkit | 0.21.0 | DIN-A4-Lohnabrechnung |
 | PDF auslesen | pdfjs-dist | 6.5.438 | Fragebögen, Verträge und Schreiben lesen (Server und Einzelplatz-Version) |
+| Texterkennung | Tesseract mit deutschem Sprachpaket, poppler (`pdftoppm`) | aus Alpine, zuletzt geprüft 5.5.5 | Scans und Fotos lesen, Vorschau der PDF-Vorlage – lokal im Container |
+| Excel und ZIP | fflate | 0.8.3 | Excel-Dateien, Sicherungspakete, Archive |
 | PAP-Generator | fast-xml-parser | 5.12.1 | Übersetzung BMF-XML → TypeScript |
 | Tests | Vitest | 5.1.2 | Unit- und Integrationstests |
 | Linting | ESLint + eslint-config-next | 9.39.5 / 16.4.6 | Codequalität |
 | Skripte | tsx | 4.23.15 | TypeScript-Skripte (Seed, Backup) |
 | Container | Docker, Docker Compose | Compose v2.24+ (wegen `!reset`) | lokaler Betrieb und Server |
 | Reverse Proxy | Caddy | 2 (Image `caddy:2-alpine`) | HTTPS (Let's Encrypt), HSTS |
-| Einzelplatz-Version (Artefakt) | esbuild, fflate, tesseract.js mit deutschem Modell | 0.28.2 / 0.8.3 / 7.0.0 | Bündelung, Excel/ZIP, Texterkennung im Browser ohne Netz – nur Entwicklungsabhängigkeiten, nicht im Docker-Image der Server-Version |
+| Einzelplatz-Version (Artefakt) | esbuild, tesseract.js mit deutschem Modell | 0.28.2 / 7.0.0 | Bündelung, Texterkennung im Browser ohne Netz – nur Entwicklungsabhängigkeiten, nicht im Docker-Image der Server-Version |
 | Backup-Werkzeuge | pg_dump/pg_restore (postgresql17-client) | 17 | Datenbanksicherung |
 
 Externe Datenquelle (nur Entwicklung): BMF-Programmablaufplan als XML und BMF-Prüfschnittstelle für Testfälle.

@@ -84,7 +84,7 @@ export function UploadArea({ employeeId, title = "Dateien hierher ziehen oder au
         <p className="font-medium">{title}</p>
         <p className="mx-auto mt-1 max-w-2xl text-sm text-muted-foreground">{text}</p>
       </div>
-      <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-label="Dateien auswählen" onChange={(e) => void upload([...(e.target.files ?? [])])} />
+      <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => void upload([...(e.target.files ?? [])])} />
       <Button type="button" onClick={() => input.current?.click()} disabled={!!status}>{status ? <Loader2 className="animate-spin" /> : <FileUp />} Dateien auswählen</Button>
       <p role="status" aria-live="polite" className={cn("text-sm text-muted-foreground", !status && "sr-only")}>{status}</p>
       {question && (

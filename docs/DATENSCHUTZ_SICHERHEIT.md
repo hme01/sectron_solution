@@ -92,7 +92,11 @@ letzten Abrechnung aufbewahrt (`RETENTION_YEARS`). Danach listet *Einstellungen 
 die Akten; ein Administrator kann sie endgültig löschen (inkl. Abrechnungen und PDFs; protokolliert).
 Vorher: Archivieren (Status „Archiviert“) – die Daten bleiben vollständig erhalten.
 
-- Mitarbeiter **ohne** abgeschlossene Abrechnungen kann ein Administrator sofort vollständig löschen.
+- **Löschen in zwei Stufen:** Gelöschtes kommt in den Papierkorb (Recht „Datensätze löschen …“) und ist wiederherstellbar.
+  Erst „Endgültig löschen“ (Recht „Papierkorb endgültig leeren“) entfernt Zeilen, Dateien, Verlauf und Importzeilen aus der
+  Datenbank. Der Papierkorb wird nicht automatisch geleert – für Löschersuchen daher auch dort löschen.
+- **Abgeschlossene Abrechnungen** bleiben beim Löschen einer Person immer im Archiv, mit Momentaufnahme und PDF; von der
+  Person bleibt nur, was dafür nötig ist. Entfernen lassen sie sich ausschließlich über die Bereinigung unten.
 - **Vorzeitige Bereinigung** aufbewahrungspflichtiger Akten nur nach Export eines Aufbewahrungsarchivs (höchstens
   24 Stunden alt, danach keine Änderung), ausdrücklicher Erklärung, Bestätigungstext und Passwort. Die
   Aufbewahrungspflicht geht damit auf das Archiv über; ob das im Einzelfall genügt (z. B. Lesbarkeit und
@@ -104,6 +108,8 @@ Vorher: Archivieren (Status „Archiviert“) – die Daten bleiben vollständig
 - **Komplett zurücksetzen:** siehe [BEDIENUNG.md](BEDIENUNG.md#daten-löschen); danach verbleibt ein einziger
   Protokolleintrag über den Vorgang.
 - Benutzerkonten mit Beteiligung an Abrechnungen werden **gesperrt statt gelöscht** (Nachvollziehbarkeit).
+- **Heruntergeladene Dateien** (Exporte, Sicherungspakete, PDFs) unterliegen nicht der Löschung im Programm. Sicherungspakete
+  mit Passwort speichern (AES-256); ohne Passwort enthalten sie alle Personaldaten im Klartext.
 - Backups enthalten gelöschte Daten bis zu ihrer Rotation (max. `BACKUP_KEEP` Tage) – im Verzeichnis von
   Verarbeitungstätigkeiten dokumentieren.
 - Anmeldeversuche werden nach 30 Tagen, abgelaufene Sitzungen nach 7 Tagen entfernt.

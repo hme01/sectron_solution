@@ -4,81 +4,114 @@
 
 1. **Firma** pflegen: Name, Rechtsform, Anschrift, Bundesland der Betriebsstätte, Steuernummer, Finanzamt,
    Betriebsnummer, Bankverbindung, Logo, „Teilnahme am Umlageverfahren U1“ (nur bis 30 Beschäftigte).
-2. **Einstellungen → Krankenkassen**: alle genutzten Kassen mit kassenindividuellem Zusatzbeitrag sowie
-   U1/U2-Sätzen – von Hand oder per [Datenimport](#datenimport-csv-und-pdf). (Für Minijobs gelten automatisch die
-   Sätze der Minijob-Zentrale.)
+2. **Krankenkassen** (eigener Punkt in der Seitenleiste): alle genutzten Kassen mit Zusatzbeitrag sowie U1/U2-Sätzen,
+   von Hand oder per [Datenimport](#datenimport). Beim Einlesen von Mitarbeitern werden fehlende Kassen automatisch
+   angelegt. (Für Minijobs gelten automatisch die Sätze der Minijob-Zentrale.)
 3. **Einstellungen → Sicherheit**: Abmeldezeit bei Inaktivität, Sperre nach Fehlversuchen.
 4. **Benutzer** anlegen (jede Person einen eigenen Zugang). Einladung per Link oder Startpasswort.
 5. **Lohnarten** prüfen und bei Bedarf eigene ergänzen (z. B. „Erschwerniszulage“ – laufend, steuer- und SV-pflichtig).
+6. **PDF-Vorlage** (freiwillig): [Texte und Gestaltung](#pdf-vorlage-anpassen) der Lohnabrechnung anpassen.
 
-## Mitarbeiter anlegen (einmalig je Person)
+## Übersicht und Suche
 
-*Mitarbeiter → Mitarbeiter hinzufügen*
+Die **Übersicht** zeigt unter „Offene Daten und Aufgaben“, was fehlt oder zu erledigen ist: unvollständige
+Mitarbeiterdaten, offene Importe, nicht zugeordnete Dokumente, offene Abrechnungen. Ein Klick führt direkt an die
+richtige Stelle. **Fehler** müssen vor der Abrechnung behoben werden, **Warnungen** sollten geprüft werden,
+**Hinweise** sind zur Kenntnis.
 
-- **Persönliche Daten**: Personalnummer (Vorschlag), Name, Geburtsdatum, Anschrift, Eintritt.
-- **Beschäftigung & Vergütung**: Beschäftigungsart (Vollzeit, Teilzeit, Minijob, Midijob, …), Stundenlohn
-  *oder* Monatsgehalt, Wochenstunden, Urlaubstage. Felder werden passend zur Beschäftigungsart eingeblendet.
-- **Steuer**: Steuer-ID, Steuerklasse, Kinderfreibeträge, Konfession, Freibetrag (laut ELStAM).
-  Bei Minijobs: „Pauschsteuer 2 %“.
-- **Sozialversicherung**: SV-Nummer, Krankenkasse, Beitragsgruppen (Vorschlag je Beschäftigungsart),
-  Personengruppe, Kinderanzahl (Pflegeversicherung), Midijob.
-- **Bank**: IBAN, BIC, Bank.
+Die **Suche** oben findet Personen (Name, Personalnummer, Steuer-ID, SV-Nummer), Krankenkassen, Dokumente und
+Abrechnungsmonate. Angezeigt wird nur, wofür Sie berechtigt sind.
 
-Personalverwaltung (ohne Gehaltsrecht) legt persönliche Daten an; Vergütung, Steuer, SV und Bank ergänzt
-die Lohnbuchhaltung. **Lohnerhöhung:** Tab *Beschäftigung* → neues „Gültig ab“-Datum → Speichern (Historie bleibt).
+## Mitarbeiter anlegen
 
-## Datenimport (CSV und PDF)
+*Mitarbeiter → Mitarbeiter hinzufügen*. Zum Speichern genügen Vor- und Nachname; alles Weitere kann später folgen, von
+Hand oder durch ein eingelesenes Dokument. Was für eine Abrechnung noch fehlt, steht in der Personalakte und in der
+Übersicht. Wer viele Personen hat, liest sie über den [Datenimport](#datenimport) ein.
 
-*Datenimport* in der Seitenleiste (Recht „Datenimport“, standardmäßig nur Administratoren; zusätzlich sind die
-Rechte für die betroffenen Daten nötig).
+Personalverwaltung (ohne Gehaltsrecht) legt persönliche Daten an; Vergütung, Steuer, SV und Bank ergänzt die
+Lohnbuchhaltung.
 
-1. **Datei wählen** und *Datei einlesen*. Dabei wird noch nichts an den Stammdaten geändert.
-2. **Vorschau prüfen.** Jedes Feld ist gekennzeichnet: *erkannt* (mit Fundstelle), *unklar – prüfen* (der gelesene
-   Wert steht darunter und wird erst durch **Übernehmen** eingetragen), *ungültig* oder *fehlt*. Werte lassen sich
-   direkt korrigieren; danach *Änderungen prüfen*.
-3. Bei vorhandenen Datensätzen werden alter und neuer Wert gegenübergestellt. Datensätze mit Fehlern werden
-   nicht gespeichert, einzelne lassen sich abwählen.
-4. **Freigeben und speichern** – oder *Verwerfen* (die hochgeladene Datei wird dann gelöscht).
+**Mehrere auf einmal:** In der Mitarbeiterliste Personen ankreuzen. Dann erscheinen *Daten ändern* (z. B. Krankenkasse
+oder Wochenstunden, mit Vorschau vor dem Speichern), *Archivieren*, *Reaktivieren*, *Exportieren* und *Löschen*.
 
-Die **Importhistorie** zeigt Zeitpunkt, Datei, Ergebnis (angelegt, geändert, übersprungen, Fehler) und wer
-freigegeben hat.
+## Personalakte
 
-**Mitarbeiter:** Unter *Datenimport* gibt es einen ausfüllbaren **Fragebogen (PDF)** und eine **CSV-Vorlage**.
-Andere Fragebögen werden anhand ihrer Beschriftungen gelesen, eingescannte Seiten per Texterkennung (OCR).
-Doppelte werden über Personalnummer, Steuer-ID, SV-Nummer oder Name + Geburtsdatum erkannt. Nicht ausgefüllte
-Angaben bleiben leer; Vorgaben des Programms (z. B. Personalnummer) sind gesondert ausgewiesen.
+Alles zu einer Person an einer Stelle: persönliche Stammdaten, Beschäftigung und Vertrag, Gehalt und Vergütung,
+Steuerdaten, Sozialversicherung, Krankenkasse, Bankverbindung, dazu die Reiter **Abrechnungen**, **Urlaub**,
+**Dokumente** und **Verlauf**.
 
-**Krankenkassen:** Name, Betriebsnummer, IK, Beitragssätze, Zusatzbeitrag, U1, U2, Insolvenzgeldumlage, gültig
-ab/bis. Jeder Stand wird als Beitragssatz-Zeitraum gespeichert; die Abrechnung nimmt die am Monatsende geltenden
-U1/U2-Sätze. Weicht der Zusatzbeitrag in einer Personalakte von der Kasse ab oder ist deren Zeitraum abgelaufen,
-erscheint in der Abrechnung ein Hinweis. Beim Import kann der Zusatzbeitrag der Versicherten mit angepasst werden
-(nur nach ausdrücklicher Auswahl).
+- **Bearbeiten** steht an jedem Abschnitt. *Herkunft der Angaben anzeigen* blendet ein, woher ein Wert
+  stammt (von Hand oder aus welcher Datei).
+- **Gehaltsänderungen** und andere Änderungen mit Stichtag: Datum bei „Gültig ab“ eintragen. Der bisherige Stand bleibt
+  erhalten und steht unter „Vergütungshistorie“ bzw. „Frühere und künftige Stände“.
+- Änderungen gelten für künftige und noch offene Abrechnungen. **Abgeschlossene Abrechnungen ändern sich nie.**
+- **Mitarbeiterdaten vervollständigen** zeigt nur die Felder, die noch fehlen.
+- Unter **Dokumente** lassen sich Unterlagen direkt in dieser Akte ablegen. Enthält ein Dokument Angaben, die der
+  Akte fehlen oder widersprechen, zeigt das Programm sie zur Entscheidung an.
 
-**Grenzen:** PDF bis 10 MB und 10 Seiten; höchstens 500 Zeilen je Import. Die Texterkennung kann sich irren –
-**vergleichen Sie Werte aus Scans immer mit dem Original**, besonders Handschrift und Ankreuzfelder.
+## Datenimport
 
-## Daten löschen
+*Datenimport* in der Seitenleiste: Dateien hineinziehen oder auswählen, auch mehrere gleichzeitig.
 
-Nur Administratoren. Vor jedem Löschen wird aufgelistet, was entfernt wird.
-
-| Was | Wo |
+| Datei | Was passiert |
 |---|---|
-| Einzelner Mitarbeiter | Personalakte → **Löschen** |
-| Einzelne Krankenkasse | *Einstellungen → Krankenkassen* → **Krankenkasse löschen** (Versicherte vorher umstellen oder ohne Kasse weiterführen) |
-| Importierte Datei | Datenimport → *Details* → **Datei löschen** |
-| Aufbewahrungspflichtige Unterlagen | *Einstellungen → Datenlöschung & Aufbewahrung*: erst Archiv exportieren, dann bereinigen |
-| **Alles** | ebenda, *Gefahrenbereich* → **Alle Daten löschen**: Eingabe von `ALLE DATEN LÖSCHEN` und Ihr Passwort |
+| CSV, Excel (`.xlsx`) | Mitarbeiter oder Krankenkassen, eine Zeile je Datensatz. Vorlagen gibt es auf der Seite |
+| PDF, auch eingescannt, und Fotos (JPG, PNG, WebP) | Fragebögen, Arbeitsverträge, Gehaltsschreiben, Bescheinigungen. Text aus Scans wird per Texterkennung gelesen |
+| JSON | Daten aus anderen Programmen |
 
-**Aufbewahrungspflicht:** Mitarbeiter mit abgeschlossenen Abrechnungen lassen sich nicht einfach löschen. Das
-Zurücksetzen behält solche Akten standardmäßig (archiviert). Sollen auch sie weg, sind nötig: ein höchstens
-24 Stunden altes **Aufbewahrungsarchiv** (ZIP mit AES-256-Passwort; unter Windows mit
-[7-Zip](https://www.7-zip.org) öffnen), Ihre Erklärung, dass Sie es geprüft haben, und die Bestätigung. Die
-gesetzliche Aufbewahrungspflicht erfüllen Sie dann mit diesem Archiv – Datei und Passwort sicher aufbewahren.
+**Ablauf:** Datei wählen → **prüfen** → **übernehmen**. Bis zum Übernehmen wird nichts an den Stammdaten geändert.
 
-**Was nach dem Zurücksetzen bleibt:** Ihr Zugang (andere Benutzer nur, wenn Sie sie nicht mitlöschen), Rollen,
+- **Bekannte Personen** werden über Personalnummer, Steuer-ID, SV-Nummer oder Name und Geburtsdatum erkannt und ergänzt,
+  nicht doppelt angelegt. Leere Felder in der Datei löschen nichts.
+- **Weicht ein Wert ab**, stehen alter und neuer Wert nebeneinander, und Sie wählen. Bei Angaben mit Stichtag fragt das
+  Programm nach „Gültig ab“.
+- **Unklare Werte** (etwa schlecht lesbare Stellen im Scan) werden nicht eingetragen, sondern zur Prüfung angezeigt.
+- **Fehlerhafte Zeilen** halten den Rest nicht auf. Sie bleiben im Vorgang stehen und lassen sich dort ergänzen.
+- Dieselbe Datei ein zweites Mal: Das Programm weist darauf hin und fragt nach.
+
+Die **Importhistorie** zeigt Datei, Zeitpunkt, Ergebnis und Status. Ein Vorgang lässt sich wieder öffnen, **rückgängig
+machen** oder löschen. Beim Löschen eines Vorgangs bleiben bereits übernommene Mitarbeiter erhalten.
+
+**Grenzen:** 25 MB je Datei (Excel 10 MB), 15 Seiten je PDF. Die Texterkennung kann sich irren –
+**vergleichen Sie Werte aus Scans immer mit dem Original**, besonders Handschrift und Ankreuzfelder. Alles wird auf Ihrem
+Rechner verarbeitet; nichts geht an fremde Dienste.
+
+## Dokumente
+
+*Dokumente* zeigt alle Unterlagen. Gehört ein Dokument erkennbar zu einer Person, liegt es bereits in deren Akte. Alles
+andere steht unter **„Noch nicht zugeordnet“**: Person wählen, fertig. Das Original bleibt erhalten, bis Sie es löschen.
+
+## Datenexport
+
+*Datenexport*: Daten wählen (z. B. Stammdaten, Brutto-Netto-Übersicht, Urlaub, Krankenkassen), dazu Mitarbeiter,
+Zeitraum und Spalten, Vorschau ansehen, als **Excel, CSV oder PDF** herunterladen. Mitarbeiter- und Krankenkassendateien lassen sich ohne Nacharbeit wieder einlesen – praktisch,
+um viele Angaben in Excel zu ändern.
+
+Unter „Alles auf einmal“ gibt es den **vollständigen Systemexport** (eine Excel-Datei mit allen Bereichen) und alle
+abgeschlossenen Lohnabrechnungen als PDF in einer ZIP-Datei. Für Umzug und Sicherung ist das
+[Sicherungspaket](#datensicherung) gedacht.
+
+## Löschen und Papierkorb
+
+Papierkorb-Symbol anklicken, **Löschen** bestätigen, fertig. Das geht bei Mitarbeitern, Krankenkassen, Dokumenten,
+Importvorgängen, Abwesenheiten und Abrechnungsentwürfen, in Listen auch für mehrere auf einmal.
+
+- Gelöschtes liegt im **Papierkorb** und lässt sich dort vollständig wiederherstellen.
+- **Endgültig löschen** (Recht „Papierkorb endgültig leeren“) entfernt die Daten aus der Datenbank.
+- **Abgeschlossene Lohnabrechnungen bleiben immer im Archiv**, auch wenn die Person gelöscht wird. Sie sind
+  aufbewahrungspflichtig und enthalten die damaligen Stammdaten.
+
+Unter *Einstellungen → Datenlöschung & Aufbewahrung* (nur Administratoren) gibt es zusätzlich:
+
+| Was | Voraussetzung |
+|---|---|
+| Aufbewahrungspflichtige Unterlagen entfernen | Aufbewahrungsarchiv exportiert (höchstens 24 Stunden alt; ZIP mit AES-256-Passwort, unter Windows mit [7-Zip](https://www.7-zip.org) öffnen), Erklärung, Bestätigungstext und Passwort |
+| **Alle Daten löschen** | Eingabe von `ALLE DATEN LÖSCHEN` und Ihr Passwort. Akten mit Aufbewahrungspflicht bleiben, solange Sie nichts anderes wählen |
+
+Die gesetzliche Aufbewahrungspflicht erfüllen Sie nach dem Entfernen mit dem Archiv – Datei und Passwort sicher
+aufbewahren. **Nach dem Zurücksetzen bleiben:** Ihr Zugang (andere Benutzer nur, wenn Sie sie nicht mitlöschen), Rollen,
 Sicherheitseinstellungen, mitgelieferte Lohnarten und Jahresparameter. **Backups** enthalten die gelöschten Daten
-weiterhin, außer Sie wählen beim Zurücksetzen „Backup-Dateien löschen“. Bereits heruntergeladene Dateien
-(PDF, SEPA, Archive) und Kopien auf anderen Datenträgern müssen Sie selbst entfernen.
+weiterhin, außer Sie wählen „Backup-Dateien löschen“. Heruntergeladene Dateien müssen Sie selbst entfernen.
 
 ## Monatsabrechnung (empfohlen für den monatlichen Lauf)
 
@@ -115,7 +148,7 @@ Abrechnungen mit blockierenden Hinweisen bleiben „Berechnet“ und müssen ein
 
 ### Aufbau der PDF-Abrechnung
 
-Die Abrechnung („Abrechnung der Brutto-Netto-Bezüge“) ist bewusst neutral schwarz/weiß gehalten:
+Die Abrechnung („Abrechnung der Brutto-Netto-Bezüge“) ist in der Standardvorlage neutral schwarz/weiß gehalten:
 
 | Bereich | Inhalt / Herkunft |
 |---|---|
@@ -133,6 +166,16 @@ betriebliche Altersversorgung sind als Lohnarten nicht vorgesehen und erscheinen
 
 Ändert sich nach der Berechnung eine Stammdate, verlangt das Programm eine Neuberechnung.
 
+### PDF-Vorlage anpassen
+
+*PDF-Vorlage* in der Seitenleiste (Recht „Einstellungen …“): Schrift, Farben, Linien, Logo, einzelne Bereiche, eine
+Mitteilung an alle und alle Beschriftungen. Die **Vorschau** daneben zeigt Änderungen sofort, wahlweise mit einer erfundenen
+Person oder mit einer vorhandenen Abrechnung. Erst **Als Vorlage übernehmen** speichert. Danach gilt die Vorlage für
+Entwürfe und alle neu abgeschlossenen Abrechnungen; bereits abgeschlossene PDFs bleiben unverändert.
+
+Ein leeres Textfeld bedeutet Standardtext. Zu helle Farben und zu lange Texte weist das Programm ab, weil die Abrechnung
+lesbar bleiben muss. *Standardvorlage laden* führt jederzeit zurück.
+
 ## Korrekturen
 
 Abgeschlossene Abrechnung öffnen → „Korrektur erstellen“ mit Begründung → neue Version durchläuft die Schritte
@@ -144,6 +187,8 @@ Abgeschlossene Abrechnung öffnen → „Korrektur erstellen“ mit Begründung 
 - **Abrechnungsarchiv**: Suche nach Name/Personalnummer, Jahr, Monat, Status; Summen gültiger Versionen; PDF-Download.
 - **Auswertungen**: Lohnjournal je Monat (Kontrollwerte für Lohnsteuer-Anmeldung), Beiträge je Krankenkasse
   (Hilfe für Beitragsnachweise), Jahreswerte je Mitarbeiter, CSV-Export (Excel).
+- **Auswertungen → Änderungsverlauf**: was wann von wem geändert wurde, von Hand oder durch einen Import, mit altem und
+  neuem Wert (Angaben, für die Ihnen das Recht fehlt, werden nicht gezeigt).
 
 ## Lohnkonto und Datenauskunft
 
@@ -158,13 +203,20 @@ Code eingeben → **Wiederherstellungscodes sicher notieren**. Danach wird bei j
 6-stellige Code abgefragt. Administratoren können die Einrichtung unter *Einstellungen → Sicherheit* je Rolle
 verpflichtend machen und bei verlorenem Smartphone in der Benutzerverwaltung zurücksetzen.
 
-## Urlaub
+## Urlaub und Fehlzeiten
 
-*Urlaub* zeigt für alle Mitarbeiter Jahresurlaub, Rest Vorjahr, genommen, verbleibend. In der Detailansicht
-Urlaub eintragen (Arbeitstage), Anspruch und Resturlaub speichern. Erfasster Urlaub wird im Abrechnungsassistenten
-als Urlaubstage vorbelegt.
+*Urlaub* zeigt für alle Mitarbeiter Anspruch, Rest aus dem Vorjahr, genommene, geplante und verbleibende Tage. Über
+*Abwesenheit eintragen* genügen Person, Art und Zeitraum; die Arbeitstage schlägt das Programm vor (Feiertage bitte
+selbst abziehen). Die Tage werden im Abrechnungsentwurf des Monats vorbelegt. Als genommen gelten sie, sobald die
+Abrechnung des Monats abgeschlossen ist.
 
-## Backups
+## Datensicherung
 
-Automatisch täglich. Zusätzlich: *Backups → Backup jetzt erstellen* bzw. „Testen“ (Wiederherstellungstest).
-Wiederherstellung über `restore.bat`. Siehe [BACKUP.md](BACKUP.md).
+- **Automatisch:** Die Datenbank wird täglich verschlüsselt gesichert. Zusätzlich *Backup jetzt erstellen* und *Testen*.
+  Wiederherstellung über `restore.bat`.
+- **Sicherungspaket:** eine einzelne Datei mit Mitarbeitern, Abrechnungen samt PDFs, Dokumenten und Importen, auf Wunsch mit
+  Passwort. Beim Einspielen sehen Sie zuerst, was das Paket enthält. Ergänzt wird nur, was fehlt; Vorhandenes und
+  abgeschlossene Abrechnungen bleiben unverändert. Damit lassen sich auch einzelne endgültig gelöschte Personen zurückholen
+  oder die Daten auf einen anderen Rechner übertragen.
+
+Siehe [BACKUP.md](BACKUP.md).

@@ -122,7 +122,7 @@ Git-Stand auschecken.
 | Health-Check | `GET /api/health` (prüft DB-Verbindung, keine sensiblen Daten); Docker-Healthcheck im Image |
 | Externe Überwachung | z. B. Uptime Kuma (selbst gehostet) oder UptimeRobot auf `https://<domain>/api/health` mit E-Mail-Alarm |
 | Fehlerprotokolle | strukturierte JSON-Logs (sensible Felder geschwärzt): `lohn logs --tail 200 app`; Rotation 5 × 10 MB je Dienst |
-| Backup-Überwachung | Seite *Backups* warnt, wenn das letzte Backup älter als 36 h ist; Logs des Containers `backup` |
+| Backup-Überwachung | Seite *Datensicherung* warnt, wenn das letzte Backup älter als 36 h ist; Logs des Containers `backup` |
 | Speicherplatz | `df -h` regelmäßig prüfen; Docker-Altlasten: `docker image prune` |
 | Zertifikate | Caddy erneuert automatisch; Logs: `lohn logs caddy` |
 

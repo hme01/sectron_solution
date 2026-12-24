@@ -165,12 +165,12 @@ export function absenceFromRow(a: { id: string; employeeId: string; type: string
 
 export type RunRowDb = Prisma.ImportRunGetPayload<{ include: { items: true } }>;
 export function runFromRow(r: RunRowDb, file: { id: string; kind: string; filename: string } | null, withRows: boolean): ImportRun {
-  const own = file?.kind === "IMPORT_FILE";
+  const own = file?.kind === "IMPORT_FILE", rows = withRows ? runRows(r) : [];
   return {
     id: r.id, fileName: r.filename, sheet: r.sheet ?? undefined, file: file && own ? documentPath("Importe", file.id, file.filename) : null, documentId: file && !own ? file.id : null,
     sha256: r.sha256, size: r.sizeBytes, at: r.createdAt.toISOString(), user: r.createdByName ?? "", kind: r.kind === "INSURERS" ? "INSURERS" : "EMPLOYEES", format: r.format as ImportRun["format"], status: r.status as RunStatus,
-    ocr: r.ocrUsed, notes: Array.isArray(r.notes) ? (r.notes as string[]) : [], ignoredColumns: r.ignoredColumns, error: r.error, validFrom: r.validFrom, rows: withRows ? runRows(r) : [],
-    counts: { recognized: r.recognizedCount, created: r.createdCount, updated: r.updatedCount, skipped: r.skippedCount, failed: r.errorCount }, appliedAt: r.approvedAt?.toISOString() ?? null,
+    ocr: r.ocrUsed, notes: Array.isArray(r.notes) ? (r.notes as string[]) : [], ignoredColumns: r.ignoredColumns, error: r.error, validFrom: r.validFrom, rows,
+    counts: { recognized: r.recognizedCount || rows.length, created: r.createdCount, updated: r.updatedCount, skipped: r.skippedCount, failed: r.errorCount }, appliedAt: r.approvedAt?.toISOString() ?? null,
   };
 }
 

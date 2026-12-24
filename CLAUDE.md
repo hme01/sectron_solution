@@ -31,10 +31,15 @@ docker compose up -d --build          # kompletter Stack (lokal)
 - Sensible Felder (`*Enc`) mit `encryptString`/`decryptString` (`src/lib/crypto.ts`); nur entschlüsseln, wenn
   der Benutzer das Recht hat. Dokumente über `storeDocument`/`readDocument`.
 - Mutationen mit optimistischer Sperre (`version`/`lockVersion`) und `audit(...)` (sensible Werte werden maskiert).
-- Datenimport: Erkennung in `src/lib/import/*` und `src/lib/pdf/extract.ts`, Speichern nur über Vorschau +
-  Freigabe (`src/server/services/imports.ts`). Unklare Werte nie vorbelegen.
-- Löschen nur über `src/server/services/deletion.ts` / `erase.ts`. Neue Tabellen oder Felder mit Personenbezug
-  dort berücksichtigen und in `tests/integration/deletion.test.ts` absichern.
+- **Akten, Import, Export, Papierkorb:** reine Logik in `src/lib/records/*` (gemeinsam mit der Einzelplatz-Version in `artifact/`),
+  Laden/Speichern nur über `src/server/records/store.ts` (`readStore`/`changeRecords`: Unterschiede in einer Transaktion, Verlauf,
+  Audit), Rechte je Bereich in `src/server/records/access.ts`. Neue Felder: `fields.ts` + `mapping.ts`.
+- Datenimport: Erkennung in `src/lib/import/*` und `src/lib/pdf/extract.ts`, Speichern nur über Vorschau + Übernahme
+  (`src/server/services/imports.ts`). Unklare Werte nie vorbelegen. Texterkennung immer auch **im Container** prüfen (anderes Sprachpaket).
+- Löschen = Papierkorb (`services/trash.ts`, Spalte `trashId`); `src/lib/db.ts` blendet Gelöschtes überall aus (`WITH_TRASH` zum
+  Einschließen). Endgültig nur über `deletion.ts` / `erase.ts`. Neue Tabellen oder Felder mit Personenbezug dort berücksichtigen und
+  in `tests/integration/deletion.test.ts` absichern.
+- PDF-Vorlage: `services/payslip-template.ts`; archivierte PDFs nie neu erzeugen.
 - Validierung zentral mit zod (`src/lib/validation/*`, Schemas in den Services). Deutsche Fehlermeldungen.
 - Abgeschlossene Abrechnungen (`FINALIZED`) niemals ändern – Korrektur = neue Version.
 - Funktionen, die in Client Components übergeben werden, müssen Server Actions sein (keine Callbacks aus Server Components).
@@ -44,6 +49,7 @@ docker compose up -d --build          # kompletter Stack (lokal)
 - Engine-Änderungen: `tests/unit/payroll-engine.test.ts` erweitern; Referenzabrechnung März 2026 muss grün bleiben.
 - PAP-Änderungen: `tests/unit/lohnsteuer-bmf.test.ts` (amtliche BMF-Prüffälle).
 - DB-/Rechte-/Workflow-Änderungen: `tests/integration/*` (Hilfen in `tests/helpers/fixtures.ts`).
+- Oberfläche: `tests/e2e/ablaeufe.e2e.mjs` (laufende Anwendung mit leerer Datenbank) und `scripts/responsive-check.mjs`.
 - Keine Testläufe erfinden – Ergebnisse in `docs/TESTS.md` nur nach tatsächlicher Ausführung aktualisieren.
 
 ## Konventionen

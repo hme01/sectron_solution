@@ -4,14 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered,
-  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet, ShieldCheck, Upload, Download, FolderOpen, HeartPulse, Trash2,
+  LogOut, ScrollText, Settings, UserCog, Users, KeyRound, Menu, X, Sheet, ShieldCheck, Upload, Download, FolderOpen, HeartPulse, Trash2, Palette,
 } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { NAV_GROUPS, type NavItem } from "./nav-items";
 import { SearchBox } from "./search-box";
 
-const ICONS = { Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered, ScrollText, Settings, UserCog, Users, Sheet, Upload, Download, FolderOpen, HeartPulse, Trash2 } as const;
+const ICONS = { Archive, BarChart3, Building2, Calculator, CalendarDays, DatabaseBackup, LayoutDashboard, ListOrdered, ScrollText, Settings, UserCog, Users, Sheet, Upload, Download, FolderOpen, HeartPulse, Trash2, Palette } as const;
 
 /**
  * Navigation: ab 1024 px feste Seitenleiste, darunter Kopfleiste mit ausklappbarem Menü.
@@ -48,7 +48,7 @@ export function AppSidebar({
   }, [open, setOpen]);
 
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : href === "/abrechnungen" ? pathname === "/abrechnungen" || /^\/abrechnungen\/(?!neu|monat)/.test(pathname) : pathname.startsWith(href);
+    href === "/" || href === "/firma" ? pathname === href : href === "/abrechnungen" ? pathname === "/abrechnungen" || /^\/abrechnungen\/(?!neu|monat)/.test(pathname) : pathname.startsWith(href);
 
   const link = (href: string, label: string, Icon: React.ComponentType<{ className?: string }>, active = false) => (
     <Link
@@ -75,9 +75,9 @@ export function AppSidebar({
     <>
       {/* Kopfleiste für Smartphone und Tablet */}
       <header className="sticky top-0 z-30 flex items-center gap-3 bg-sidebar px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-sidebar-foreground shadow-sm lg:hidden">
-        <Link href="/" className="flex min-h-11 shrink-0 items-center max-[420px]:w-9 max-[420px]:overflow-hidden" aria-label="Zur Startseite">
+        <Link href="/" className="flex min-h-11 shrink-0 items-center max-[420px]:w-11 max-[420px]:overflow-hidden" aria-label="Zur Startseite">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/sectron-logo-white.svg" alt="Sectron Solutions GmbH" className="h-8 w-auto shrink-0" />
+          <img src="/brand/sectron-logo-white.svg" alt="Sectron Solutions GmbH" className="h-8 w-auto shrink-0 max-[420px]:[clip-path:inset(0_calc(100%-36px)_0_0)]" />
         </Link>
         <SearchBox className="ml-auto min-w-0 flex-1 sm:max-w-sm" />
         <button

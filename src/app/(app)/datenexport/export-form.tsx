@@ -47,7 +47,8 @@ export function ExportForm({ datasets, people, year, initial, payslips }: { data
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `previewKey` fasst alles zusammen, was die Vorschau ändert
   }, [previewKey]);
 
-  const view = preview?.key === show ? preview : null, picked = new Set(view?.picked ?? []);
+  const view = preview?.key === show ? preview : null, picked = new Set(columns[show] ?? view?.picked ?? []);
+  const shownColumns = view?.columns.filter((c) => view.picked.includes(c.id)) ?? [];
   const toggleColumn = (id: string, on: boolean) => { if (view) setColumns((c) => ({ ...c, [show]: view.columns.map((x) => x.id).filter((x) => (x === id ? on : picked.has(x))) })); };
   const empty = chosen.find((d) => columns[d.key]?.length === 0);
   return (
@@ -95,9 +96,9 @@ export function ExportForm({ datasets, people, year, initial, payslips }: { data
               <>
                 <CardContent className="grid gap-3">
                   <details>
-                    <summary className="cursor-pointer text-sm font-medium">Spalten auswählen ({view.picked.length} von {view.columns.length})</summary>
+                    <summary className="cursor-pointer text-sm pointer-coarse:py-3 font-medium">Spalten auswählen ({picked.size} von {view.columns.length})</summary>
                     <div className="mt-3 grid gap-3">
-                      <div><Button size="sm" variant="outline" onClick={() => setColumns((c) => ({ ...c, [show]: view.picked.length === view.columns.length ? [] : view.columns.map((x) => x.id) }))}>{view.picked.length === view.columns.length ? "Alle abwählen" : "Alle auswählen"}</Button></div>
+                      <div><Button size="sm" variant="outline" onClick={() => setColumns((c) => ({ ...c, [show]: picked.size === view.columns.length ? [] : view.columns.map((x) => x.id) }))}>{picked.size === view.columns.length ? "Alle abwählen" : "Alle auswählen"}</Button></div>
                       {[...new Set(view.columns.map((c) => c.group))].map((g) => (
                         <fieldset key={g}>{g && <legend className="mb-1 text-xs font-medium text-muted-foreground">{g}</legend>}
                           <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-3">{view.columns.filter((c) => c.group === g).map((c) => <label key={c.id} className={line}><input type="checkbox" className={check} checked={picked.has(c.id)} onChange={(e) => toggleColumn(c.id, e.target.checked)} /> {c.header}</label>)}</div>
@@ -109,8 +110,8 @@ export function ExportForm({ datasets, people, year, initial, payslips }: { data
                 </CardContent>
                 {view.rows.length > 0 && view.picked.length > 0 && (
                   <Table>
-                    <TableHeader><TableRow>{view.columns.filter((c) => picked.has(c.id)).map((c) => <TableHead key={c.id} className={c.numeric ? "text-right" : undefined}>{c.header}</TableHead>)}</TableRow></TableHeader>
-                    <TableBody>{view.rows.map((r, i) => <TableRow key={i}>{view.columns.filter((c) => picked.has(c.id)).map((c, k) => <TableCell key={c.id} className={c.numeric ? "text-right tabular" : "max-w-72 truncate"} title={r[k]}>{r[k]}</TableCell>)}</TableRow>)}</TableBody>
+                    <TableHeader><TableRow>{shownColumns.map((c) => <TableHead key={c.id} className={c.numeric ? "text-right" : undefined}>{c.header}</TableHead>)}</TableRow></TableHeader>
+                    <TableBody>{view.rows.map((r, i) => <TableRow key={i}>{shownColumns.map((c, k) => <TableCell key={c.id} className={c.numeric ? "text-right tabular" : "max-w-72 truncate"} title={r[k]}>{r[k]}</TableCell>)}</TableRow>)}</TableBody>
                   </Table>
                 )}
               </>
@@ -120,8 +121,8 @@ export function ExportForm({ datasets, people, year, initial, payslips }: { data
         <Card>
           <CardHeader><CardTitle>Alles auf einmal</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild><a href="/api/export/vollstaendig"><FileSpreadsheet /> Vollständiger Systemexport (Excel)</a></Button>
-            {payslips && <Button variant="outline" asChild><a href="/api/export/lohnabrechnungen"><FileArchive /> Alle Lohnabrechnungen (PDF)</a></Button>}
+            <Button variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2" asChild><a href="/api/export/vollstaendig"><FileSpreadsheet /> Vollständiger Systemexport (Excel)</a></Button>
+            {payslips && <Button variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal py-2" asChild><a href="/api/export/lohnabrechnungen"><FileArchive /> Alle Lohnabrechnungen (PDF)</a></Button>}
           </CardContent>
         </Card>
       </div>

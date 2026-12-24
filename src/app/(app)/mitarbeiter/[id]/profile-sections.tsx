@@ -36,10 +36,10 @@ export function ProfileSections({ sections, missing, note, noteEditable, initial
           <CardContent><SectionForm key={`fehlt-${shared.version}`} {...shared} fields={open.map((f) => ({ ...f, wide: false, rare: false }))} validity={false} onClose={() => setEdit("")} /></CardContent>
         </Card>
       )}
-      {edit !== "fehlt" && open.length > 0 && <div><Button onClick={() => { setEdit("fehlt"); window.scrollTo({ top: 0, behavior: "smooth" }); }}><PencilLine /> Mitarbeiterdaten vervollständigen</Button></div>}
+      {edit !== "fehlt" && open.length > 0 && <div><Button onClick={() => { setEdit("fehlt"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="h-auto min-h-10 max-w-full whitespace-normal py-2"><PencilLine /> Mitarbeiterdaten vervollständigen</Button></div>}
       {sections.map((s) => (
         <Card key={s.key} id={s.key}>
-          <CardHeader className="flex-row items-center justify-between gap-2">
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle>{s.title}</CardTitle>
             {s.editable && edit !== s.key && <Button size="sm" variant="outline" onClick={() => setEdit(s.key)} aria-label={`${s.title} bearbeiten`}><PencilLine /> Bearbeiten</Button>}
           </CardHeader>
@@ -138,7 +138,7 @@ function NoteCard({ id, version, note, editable }: { id: string; version: number
   if (!note && !editable) return null;
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between gap-2">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>Notiz</CardTitle>
         {editable && !edit && <Button size="sm" variant="outline" onClick={() => { setValue(note); setEdit(true); }} aria-label="Notiz bearbeiten"><PencilLine /> Bearbeiten</Button>}
       </CardHeader>
