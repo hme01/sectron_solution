@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
  * Feldverschlüsselung für besonders schützenswerte Daten (IBAN, Steuer-ID,
@@ -56,6 +56,11 @@ export function decryptBuffer(data: Buffer): Buffer {
 
 export function sha256Hex(data: string | Buffer): string {
   return createHash("sha256").update(data).digest("hex");
+}
+
+/** Fingerabdruck mit geheimem Schlüssel – verrät nichts über enthaltene schützenswerte Werte. */
+export function keyedHash(data: string): string {
+  return createHmac("sha256", key()).update(data).digest("hex");
 }
 
 /** Kryptografisch sicheres Zufallstoken (Base64url). */

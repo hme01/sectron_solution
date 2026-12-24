@@ -36,6 +36,8 @@ export interface Insurer extends InsurerData {
   u1Reimbursement?: number | null;
   /** Beitragssätze mit Gültigkeitszeitraum; ohne passenden Zeitraum gelten die Grundwerte */
   rates?: InsurerRatePeriod[];
+  /** Wird nicht mehr zur Auswahl angeboten (Server-Version) */
+  inactive?: boolean;
 }
 
 /** Form, mit der der gemeinsame Krankenkassen-Import arbeitet. */
@@ -66,6 +68,8 @@ export interface Employee extends StoredEmployee {
   createdAt?: string;
   /** Interne Notiz */
   note?: string;
+  /** Abweichender Urlaubsanspruch je Kalenderjahr (Server-Version: festgelegt oder anteilig bei Ein-/Austritt) */
+  vacationEntitlement?: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -83,6 +87,8 @@ export interface Payslip {
   template?: PayslipTemplateInput | null;
   /** Beim Abschließen eingefrorener Urlaubsstand (gilt auch, wenn die Personalakte später gelöscht wird) */
   vacation?: VacationSummary | null;
+  /** Verwendete Jahresparameter (nur Server; reist im Sicherungspaket mit) */
+  parameters?: unknown;
 }
 export interface VacationSummary { carryOver: number; entitlement: number; takenInMonth: number; taken: number; remaining: number }
 
@@ -121,7 +127,7 @@ export interface DocumentEntry {
   ocr?: boolean;
 }
 
-export const ABSENCE_TYPES = { URLAUB: "Urlaub", KRANK: "Krankheit", SONSTIGES: "Sonstige Fehlzeit" } as const;
+export const ABSENCE_TYPES = { URLAUB: "Urlaub", SONDERURLAUB: "Sonderurlaub", KRANK: "Krankheit", SONSTIGES: "Sonstige Fehlzeit" } as const;
 export type AbsenceType = keyof typeof ABSENCE_TYPES;
 export interface Absence { id: string; employeeId: string; type: AbsenceType; from: string; to: string; days: number; note?: string }
 

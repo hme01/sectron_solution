@@ -1,7 +1,7 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import { join } from "node:path";
-import { prisma } from "@/lib/db";
+import { WITH_TRASH, prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { verifyPassword } from "@/lib/auth/password";
 import type { CurrentUser } from "@/lib/auth/guard";
@@ -9,13 +9,13 @@ import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
 import { createBackup, listBackups } from "@/server/backup/backup";
 import { BUILTIN_PARAMETERS } from "@/lib/payroll/params";
+import { COMPANY_PLACEHOLDER } from "@/server/records/mapping";
 import { eraseEmployees } from "./erase";
 import { retentionInfo } from "./retention";
 import { archivedIds } from "./archive";
 
 export const RESET_PHRASE = "ALLE DATEN LÖSCHEN";
 export const PURGE_PHRASE = "AUFBEWAHRUNGSDATEN LÖSCHEN";
-const COMPANY_PLACEHOLDER = "Meine Firma (bitte Firmendaten erfassen)";
 
 function assertAdmin(actor: CurrentUser) {
   if (actor.roleKey !== "ADMIN") throw new UserError("Nur Administratoren dürfen Daten endgültig löschen.");
@@ -28,47 +28,6 @@ export async function confirmPassword(actor: CurrentUser, password: string, ip: 
     await audit({ userId: actor.id, username: actor.username, action: "DELETE_CONFIRM_FAILED", entityType: "User", entityId: actor.id, summary: "Passwortbestätigung für eine Löschung fehlgeschlagen", ipAddress: ip });
     throw new UserError("Das Passwort ist falsch.", { password: "Falsches Passwort." });
   }
-}
-
-// ---------------------------------------------------------------------------
-// Einzelner Mitarbeiter
-// ---------------------------------------------------------------------------
-
-export async function employeeDeletionPreview(actor: CurrentUser, id: string) {
-  assertAdmin(actor);
-  const e = await prisma.employee.findUnique({
-    where: { id },
-    select: {
-      personnelNumber: true, firstName: true, lastName: true,
-      payslips: { select: { status: true } },
-      _count: { select: { documents: true, vacationEntries: true, employments: true } },
-    },
-  });
-  if (!e) throw new UserError("Mitarbeiter nicht gefunden.");
-  const retention = (await retentionInfo([id])).get(id);
-  const importFiles = await prisma.importRun.count({ where: { employeeIds: { has: id }, documentId: { not: null } } });
-  return {
-    label: `${e.firstName} ${e.lastName} (${e.personnelNumber})`,
-    drafts: e.payslips.filter((p) => p.status !== "FINALIZED" && p.status !== "CORRECTED").length,
-    finalized: e.payslips.filter((p) => p.status === "FINALIZED" || p.status === "CORRECTED").length,
-    documents: e._count.documents, vacationEntries: e._count.vacationEntries, employments: e._count.employments, importFiles,
-    bound: !!retention?.bound, deletableFrom: retention?.bound ? retention.deletableFrom : null,
-  };
-}
-export type EmployeeDeletionPreview = Awaited<ReturnType<typeof employeeDeletionPreview>>;
-
-/** Vollständiges Löschen eines Mitarbeiters – nicht für aufbewahrungspflichtige Unterlagen. */
-export async function deleteEmployeeCompletely(actor: CurrentUser, id: string, ip: string | null) {
-  assertAdmin(actor);
-  if (!(await prisma.employee.findUnique({ where: { id }, select: { id: true } }))) throw new UserError("Mitarbeiter nicht gefunden.");
-  const retention = (await retentionInfo([id])).get(id);
-  if (retention?.bound) {
-    throw new UserError(`Es gibt ${retention.payslips} abgeschlossene Abrechnung(en) mit Aufbewahrungspflicht (normal löschbar ab ${retention.deletableFrom}). Bitte archivieren – oder unter Einstellungen → Datenlöschung & Aufbewahrung zuerst das Aufbewahrungsarchiv exportieren und dann bereinigen.`);
-  }
-  await prisma.$transaction(async (tx) => {
-    const erased = await eraseEmployees(tx, [id]);
-    await audit({ userId: actor.id, username: actor.username, action: "EMPLOYEE_DELETED", entityType: "Employee", entityId: id, summary: `Ein Mitarbeiter wurde vollständig gelöscht (${erased.payslips} Abrechnungen, ${erased.documents} Dokumente)`, ipAddress: ip }, tx);
-  }, { timeout: 60_000 });
 }
 
 /** Gesonderte Bereinigung aufbewahrungspflichtiger Unterlagen nach Archiv-Export. */
@@ -88,58 +47,6 @@ export async function purgeArchivedEmployees(actor: CurrentUser, opts: { employe
 }
 
 // ---------------------------------------------------------------------------
-// Krankenkasse
-// ---------------------------------------------------------------------------
-
-export async function insurerDeletionPreview(actor: CurrentUser, id: string) {
-  assertAdmin(actor);
-  const insurer = await prisma.healthInsurer.findUnique({
-    where: { id },
-    include: { rates: { select: { id: true } }, insured: { select: { employee: { select: { firstName: true, lastName: true, personnelNumber: true } } } } },
-  });
-  if (!insurer) throw new UserError("Krankenkasse nicht gefunden.");
-  return {
-    name: insurer.name,
-    ratePeriods: insurer.rates.length,
-    insured: insurer.insured.map((i) => `${i.employee.lastName}, ${i.employee.firstName} (${i.employee.personnelNumber})`),
-  };
-}
-
-/**
- * Löscht eine Kasse samt Beitragssatz-Zeiträumen. Versicherte werden auf eine andere
- * Kasse umgestellt oder ohne Kasse weitergeführt. Abgeschlossene Abrechnungen behalten
- * ihre Momentaufnahme (Aufbewahrungspflicht).
- */
-export async function deleteInsurer(actor: CurrentUser, id: string, opts: { reassignToId: string | null }, ip: string | null) {
-  assertAdmin(actor);
-  const insurer = await prisma.healthInsurer.findUnique({ where: { id } });
-  if (!insurer) throw new UserError("Krankenkasse nicht gefunden.");
-  const target = opts.reassignToId ? await prisma.healthInsurer.findUnique({ where: { id: opts.reassignToId } }) : null;
-  if (opts.reassignToId && (!target || target.id === id)) throw new UserError("Bitte eine andere Krankenkasse wählen.");
-  await prisma.$transaction(async (tx) => {
-    const insured = await tx.employeeSocialInsurance.findMany({ where: { healthInsurerId: id }, select: { employeeId: true } });
-    if (insured.length) {
-      await tx.employeeSocialInsurance.updateMany({ where: { healthInsurerId: id }, data: target ? { healthInsurerId: target.id, kvAdditionalRate: target.additionalRate } : { healthInsurerId: null } });
-      await tx.employee.updateMany({ where: { id: { in: insured.map((i) => i.employeeId) } }, data: { version: { increment: 1 } } });
-    }
-    // Importdateien, die ausschließlich diese Kasse betreffen
-    const items = await tx.importRunItem.findMany({ where: { entityType: "HealthInsurer", entityId: id }, select: { importRunId: true } });
-    for (const runId of new Set(items.map((i) => i.importRunId))) {
-      const others = await tx.importRunItem.count({ where: { importRunId: runId, OR: [{ entityId: null }, { entityId: { not: id } }] } });
-      const run = await tx.importRun.findUniqueOrThrow({ where: { id: runId } });
-      if (!others && run.kind === "INSURERS") {
-        await tx.importRun.update({ where: { id: runId }, data: { filename: "(gelöscht)" } });
-        if (run.documentId) await tx.document.delete({ where: { id: run.documentId } });
-      }
-    }
-    await tx.importRunItem.updateMany({ where: { entityType: "HealthInsurer", entityId: id }, data: { entityId: null, label: "Gelöschte Krankenkasse" } });
-    await tx.auditLog.updateMany({ where: { entityType: "HealthInsurer", entityId: id }, data: { summary: "Eintrag zu gelöschter Krankenkasse (Inhalt entfernt)", details: {} } });
-    await tx.healthInsurer.delete({ where: { id } });
-    await audit({ userId: actor.id, username: actor.username, action: "INSURER_DELETED", entityType: "HealthInsurer", entityId: id, summary: `Eine Krankenkasse gelöscht (${insured.length} Versicherte ${target ? `auf ${target.name} umgestellt` : "ohne Kasse"})`, ipAddress: ip }, tx);
-  });
-}
-
-// ---------------------------------------------------------------------------
 // Komplettes Zurücksetzen
 // ---------------------------------------------------------------------------
 
@@ -148,8 +55,8 @@ export async function resetPreview(actor: CurrentUser) {
   const retention = await retentionInfo();
   const bound = [...retention].filter(([, r]) => r.bound).map(([id]) => id);
   const [employees, payslips, insurers, documents, importRuns, vacationEntries, wageTypes, auditEntries, users, backups] = await Promise.all([
-    prisma.employee.count(), prisma.payslip.count(), prisma.healthInsurer.count(), prisma.document.count(), prisma.importRun.count(),
-    prisma.vacationEntry.count(), prisma.wageType.count({ where: { isSystem: false } }), prisma.auditLog.count(), prisma.user.count({ where: { id: { not: actor.id } } }),
+    prisma.employee.count({ where: { trashId: undefined, erasedAt: null } }), prisma.payslip.count({ where: { ...WITH_TRASH } }), prisma.healthInsurer.count({ where: { ...WITH_TRASH } }), prisma.document.count({ where: { ...WITH_TRASH } }), prisma.importRun.count({ where: { ...WITH_TRASH } }),
+    prisma.vacationEntry.count({ where: { ...WITH_TRASH } }), prisma.wageType.count({ where: { isSystem: false } }), prisma.auditLog.count(), prisma.user.count({ where: { id: { not: actor.id } } }),
     listBackups(env().BACKUP_DIR).then((l) => l.length),
   ]);
   const boundPayslips = bound.reduce((s, id) => s + retention.get(id)!.payslips, 0);
@@ -187,7 +94,7 @@ export async function fullReset(actor: CurrentUser, opts: ResetOptions, ip: stri
   assertAdmin(actor);
   if (opts.phrase !== RESET_PHRASE) throw new UserError(`Bitte zur Bestätigung genau „${RESET_PHRASE}“ eingeben.`, { phrase: "Text stimmt nicht überein." });
   await confirmPassword(actor, opts.password, ip);
-  const all = (await prisma.employee.findMany({ select: { id: true } })).map((e) => e.id);
+  const people = await prisma.employee.findMany({ where: { ...WITH_TRASH }, select: { id: true, erasedAt: true } }), all = people.map((e) => e.id);
   const retention = await retentionInfo(all);
   const bound = all.filter((id) => retention.get(id)?.bound);
   if (opts.includeRetentionBound && bound.length) {
@@ -207,11 +114,13 @@ export async function fullReset(actor: CurrentUser, opts: ResetOptions, ip: stri
     const erased = await eraseEmployees(tx, all.filter((id) => !keepSet.has(id)));
     if (keep.length) {
       // Entwürfe sind nicht aufbewahrungspflichtig
-      await tx.payslip.deleteMany({ where: { employeeId: { in: keep }, status: { in: ["DRAFT", "CALCULATED", "CHECKED"] } } });
-      await tx.employee.updateMany({ where: { id: { in: keep } }, data: { status: "ARCHIVED", archivedAt: new Date(), email: null, phone: null, notes: null, version: { increment: 1 } } });
+      await tx.payslip.deleteMany({ where: { employeeId: { in: keep }, status: { in: ["DRAFT", "CALCULATED", "CHECKED"] }, ...WITH_TRASH } });
+      await tx.employee.updateMany({ where: { id: { in: keep }, ...WITH_TRASH }, data: { status: "ARCHIVED", archivedAt: new Date(), trashId: null, email: null, phone: null, notes: null, version: { increment: 1 } } });
     }
     await tx.importRunItem.deleteMany({});
-    await tx.importRun.deleteMany({});
+    await tx.importRun.deleteMany({ where: { ...WITH_TRASH } });
+    await tx.vacationEntry.deleteMany({ where: { trashId: { not: null } } });
+    await tx.changeRecord.deleteMany({});
 
     // Firma auf den Auslieferungszustand
     const companies = await tx.company.findMany({ orderBy: { createdAt: "asc" }, select: { id: true } });
@@ -220,9 +129,11 @@ export async function fullReset(actor: CurrentUser, opts: ResetOptions, ip: stri
     if (companies[0]) await tx.company.update({ where: { id: companies[0].id }, data: blank });
     else await tx.company.create({ data: { name: COMPANY_PLACEHOLDER } });
     // Alle Dokumente, die nicht zu aufbewahrten Unterlagen gehören (auch Logos)
-    const documents = await tx.document.deleteMany({ where: { payslip: null, OR: [{ employeeId: null }, { employeeId: { notIn: keep } }] } });
+    const documents = await tx.document.deleteMany({ where: { payslip: null, OR: [{ employeeId: null }, { employeeId: { notIn: keep } }, { trashId: { not: null } }], ...WITH_TRASH } });
 
-    const insurers = await tx.healthInsurer.deleteMany({ where: { insured: { none: {} } } });
+    const insurers = await tx.healthInsurer.deleteMany({ where: { insured: { none: {} }, ...WITH_TRASH } });
+    await tx.healthInsurer.updateMany({ where: { trashId: { not: null } }, data: { trashId: null } });
+    await tx.trashItem.deleteMany({});
     await tx.wageType.deleteMany({ where: { isSystem: false } });
     // Jahresparameter: eigene Versionen entfernen, ausgelieferte wieder aktivieren
     const builtinYears = Object.keys(BUILTIN_PARAMETERS).map(Number);
@@ -243,7 +154,7 @@ export async function fullReset(actor: CurrentUser, opts: ResetOptions, ip: stri
       await tx.user.updateMany({ where: { id: { in: blocked.map((u) => u.id) } }, data: { status: "DISABLED" } });
       await tx.session.deleteMany({ where: { userId: { in: blocked.map((u) => u.id) } } });
     }
-    const summary = { mitarbeiter: all.length - keep.length, abrechnungen: erased.payslips, dokumente: erased.documents + documents.count, krankenkassen: insurers.count, benutzer: users, aufbewahrt: keep.length };
+    const summary = { mitarbeiter: people.filter((e) => !e.erasedAt && !keepSet.has(e.id)).length, abrechnungen: erased.payslips, dokumente: erased.documents + documents.count, krankenkassen: insurers.count, benutzer: users, aufbewahrt: keep.length };
     await audit({ userId: actor.id, username: actor.username, action: "SYSTEM_RESET", entityType: "System", summary: `System zurückgesetzt: ${summary.mitarbeiter} Mitarbeiter, ${summary.abrechnungen} Abrechnungen, ${summary.dokumente} Dokumente gelöscht; ${summary.aufbewahrt} Mitarbeiter wegen Aufbewahrungspflicht behalten`, details: summary, ipAddress: ip }, tx);
     return summary;
   }, { timeout: 120_000, maxWait: 10_000 });

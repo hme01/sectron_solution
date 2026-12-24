@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { ForbiddenError } from "@/lib/auth/guard";
-import { getEmployeeView, listEmployees, updateTax, updateBank } from "@/server/services/employees";
+import { getProfile, updateEmployee } from "@/server/services/employees";
+import { listEmployees } from "@/server/services/overview";
 import { setPermissionOverrides } from "@/server/services/users";
 import { createDraft, calculatePayslip, checkPayslip, finalizePayslip } from "@/server/services/payroll";
 import { GET as sepaRoute } from "@/app/api/sepa/route";
@@ -20,28 +21,29 @@ describe("Rollen und Berechtigungen (serverseitig)", () => {
     const admin = await createTestUser("ADMIN");
     const hr = await createTestUser("HR");
     const id = await createMinijobEmployee(admin.user);
-    const view = (await getEmployeeView(hr.user, id))!;
-    expect(view.personal.lastName).toMatch(/^Test/);
-    expect(view.tax).toBeNull();
-    expect(view.sv).toBeNull();
-    expect(view.bank).toBeNull();
-    expect(view.employment?.hourlyWage).toBeNull();
-    expect(view.employment?.payType).toBeNull();
-    expect(view.employmentHistory.every((h) => h.hourlyWage === null && h.monthlySalary === null)).toBe(true);
-    const full = (await getEmployeeView(admin.user, id))!;
-    expect(full.employment?.hourlyWage).toBe(15.04);
-    expect(full.bank?.iban).toBe("DE02120300000000202051");
+    await updateEmployee(admin.user, id, { "employment.hourlyWage": "15,50" }, { validFrom: "2026-06-01" }, null);
+    const { employee: seen, gaps, problems } = (await getProfile(hr.user, id))!;
+    expect(seen.lastName).toMatch(/^Test/);
+    expect([seen.tax.taxId, seen.sv.svNumber, seen.bank.iban ?? ""]).toEqual(["", "", ""]);
+    expect(seen.employment).toMatchObject({ hourlyWage: null, monthlySalary: null });
+    expect(JSON.stringify(seen)).not.toMatch(/15\.04|15\.5|DE02120300000000202051/);
+    // Fehlende Angaben anderer Bereiche verraten nichts
+    expect([...gaps, ...problems].filter((g) => /^(tax|sv|bank)\./.test(g.field))).toEqual([]);
+    const full = (await getProfile(admin.user, id))!.employee;
+    expect(full.periods!.employment!.map((p) => p.value.hourlyWage)).toEqual([15.04, 15.5]);
+    expect(full.bank.iban).toBe("DE02120300000000202051");
   });
 
   it("Lesender Zugriff darf nichts bearbeiten", async () => {
     const admin = await createTestUser("ADMIN");
     const ro = await createTestUser("READONLY");
     const id = await createMinijobEmployee(admin.user);
-    const e = await prisma.employee.findUniqueOrThrow({ where: { id } });
-    await expect(updateTax(ro.user, id, { taxClass: "1", childAllowances: "0", denomination: "--", federalState: "HE", monthlyAllowance: "0", monthlyAddition: "0" }, e.version, null)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(updateBank(ro.user, id, {}, e.version, null)).rejects.toBeInstanceOf(ForbiddenError);
+    const changes: Record<string, string>[] = [{ "tax.taxClass": "3" }, { "bank.iban": "" }, { city: "Köln" }, { "sv.numberOfChildren": "2" }, { "employment.hourlyWage": "20" }];
+    for (const change of changes) {
+      await expect(updateEmployee(ro.user, id, change, {}, null)).rejects.toBeInstanceOf(ForbiddenError);
+    }
     await expect(createDraft(ro.user, id, 2026, 3, null)).rejects.toBeInstanceOf(ForbiddenError);
-    expect((await listEmployees(ro.user, {})).length).toBeGreaterThan(0);
+    expect((await listEmployees(ro.user)).length).toBeGreaterThan(0);
   });
 
   it("individuelle Rechte: Gehaltsansicht gezielt freigeben bzw. entziehen", async () => {
@@ -50,11 +52,11 @@ describe("Rollen und Berechtigungen (serverseitig)", () => {
     const id = await createMinijobEmployee(admin.user);
     await setPermissionOverrides(admin.user, hr.user.id, { "employees.salary.view": "grant" }, null);
     const hrNow = (await loadUserForSession(sha256Hex(hr.token), hr.user.id))!;
-    expect((await getEmployeeView(hrNow, id))!.employment?.hourlyWage).toBe(15.04);
+    expect((await getProfile(hrNow, id))!.employee.employment.hourlyWage).toBe(15.04);
     const payroll = await createTestUser("PAYROLL");
     await setPermissionOverrides(admin.user, payroll.user.id, { "employees.bank.view": "deny" }, null);
     const payrollNow = (await loadUserForSession(sha256Hex(payroll.token), payroll.user.id))!;
-    expect((await getEmployeeView(payrollNow, id))!.bank).toBeNull();
+    expect((await getProfile(payrollNow, id))!.employee.bank.iban ?? "").toBe("");
   });
 
   it("ohne Berechtigung kein Abruf fremder Gehaltsinformationen per URL/API (PDF, Export)", async () => {
@@ -141,7 +143,8 @@ describe("Rollen und Berechtigungen (serverseitig)", () => {
     const json = JSON.parse(await res.text());
     expect(json.person.nachname).toBe("Auskunft");
     expect(json.bankverbindung.iban).toBe("DE02120300000000202051");
-    expect(json.steuer.steuerId).toBe("86095742719");
+    expect(json.steuer.steuerId).toBe((await getProfile(admin.user, id))!.employee.tax.taxId);
+    expect(json.aenderungen.length).toBeGreaterThan(0);
     expect(json.abrechnungen).toHaveLength(2);
     actAs(null);
   });

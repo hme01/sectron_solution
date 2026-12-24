@@ -11,7 +11,7 @@ type Block = Employee[BlockName];
 
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 /** Vergleichbare Form: Reihenfolge egal, leer = nicht vorhanden */
-function canonical(v: unknown): string {
+export function canonical(v: unknown): string {
   if (v === null || v === undefined || v === "") return "";
   if (typeof v !== "object") return JSON.stringify(v);
   return JSON.stringify(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, canonical(x)]).filter(([, x]) => x !== "").sort((a, b) => a[0]!.localeCompare(b[0]!)));
@@ -109,5 +109,6 @@ export function masterOnly(e: Employee): StoredEmployee {
   delete copy.periods;
   delete copy.createdAt;
   delete copy.note;
+  delete copy.vacationEntitlement;
   return copy as StoredEmployee;
 }

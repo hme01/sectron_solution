@@ -183,28 +183,35 @@ model Company {
 }
 
 model HealthInsurer {
-  id             String                    @id @default(cuid())
-  name           String                    @unique
-  betriebsnummer String?
+  id              String                    @id @default(cuid())
+  name            String                    @unique
+  betriebsnummer  String?
   /// Kassenindividueller Zusatzbeitrag in Prozent (z. B. 2.90).
-  additionalRate Decimal                   @db.Decimal(5, 2)
+  additionalRate  Decimal                   @db.Decimal(5, 2)
   /// Umlagesätze U1 / U2 in Prozent (kassenindividuell).
-  u1Rate         Decimal                   @default(0) @db.Decimal(5, 2)
-  u2Rate         Decimal                   @default(0) @db.Decimal(5, 2)
+  u1Rate          Decimal                   @default(0) @db.Decimal(5, 2)
+  u2Rate          Decimal                   @default(0) @db.Decimal(5, 2)
   /// Institutionskennzeichen (9 Ziffern)
-  ikNumber       String?
+  ikNumber        String?
   /// Angaben aus Kassenunterlagen, nur zur Information: Gerechnet wird mit den
   /// gesetzlich einheitlichen Werten der Jahresparameter.
-  generalRate    Decimal?                  @db.Decimal(5, 2)
-  insolvencyRate Decimal?                  @db.Decimal(5, 2)
+  generalRate     Decimal?                  @db.Decimal(5, 2)
+  insolvencyRate  Decimal?                  @db.Decimal(5, 2)
   /// Erstattungssatz des U1-Tarifs in Prozent (Information)
-  u1Reimbursement Decimal?                 @db.Decimal(5, 2)
-  note           String?
-  active         Boolean                   @default(true)
-  createdAt      DateTime                  @default(now())
-  updatedAt      DateTime                  @updatedAt
-  insured        EmployeeSocialInsurance[]
-  rates          HealthInsurerRate[]
+  u1Reimbursement Decimal?                  @db.Decimal(5, 2)
+  note            String?
+  /// Beitragssätze noch unbekannt (Kasse stammt nur aus einem Namen) – so darf nicht abgerechnet werden
+  incomplete      Boolean                   @default(false)
+  active          Boolean                   @default(true)
+  trashId         String?
+  trash           TrashItem?                @relation(fields: [trashId], references: [id], onDelete: Restrict)
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+  insured         EmployeeSocialInsurance[]
+  rates           HealthInsurerRate[]
+  documents       Document[]
+
+  @@index([trashId])
 }
 
 /// Beitragssätze einer Kasse ab einem Gültigkeitsbeginn. Für einen Abrechnungsmonat
@@ -243,7 +250,8 @@ model Employee {
   salutation      String?
   firstName       String
   lastName        String
-  birthDate       DateTime       @db.Date
+  /// Darf fehlen, solange nicht abgerechnet wird (Personalakte schrittweise vervollständigen)
+  birthDate       DateTime?      @db.Date
   street          String?
   zip             String?
   city            String?
@@ -254,11 +262,17 @@ model Employee {
   /// Kostenstelle (Kst.-St. auf der Abrechnung)
   costCenter      String?
   jobTitle        String?
-  entryDate       DateTime       @db.Date
+  entryDate       DateTime?      @db.Date
   exitDate        DateTime?      @db.Date
   status          EmployeeStatus @default(ACTIVE)
   archivedAt      DateTime?
   notes           String?
+  /// Im Papierkorb: für alle anderen Funktionen unsichtbar (src/lib/db.ts)
+  trashId         String?
+  trash           TrashItem?     @relation(fields: [trashId], references: [id], onDelete: Restrict)
+  /// Endgültig gelöscht; nur Name und Personalnummer bleiben, solange aufbewahrungspflichtige
+  /// Abrechnungen auf diese Zeile verweisen.
+  erasedAt        DateTime?
   version         Int            @default(1)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
@@ -274,67 +288,87 @@ model Employee {
   vacationEntries VacationEntry[]
   yearTotals      EmployeeYearTotal[]
   documents       Document[]
+  dataPeriods     EmployeeDataPeriod[]
+  changes         ChangeRecord[]
 
   @@index([lastName, firstName])
   @@index([status])
+  @@index([trashId])
+}
+
+/// Stände der Steuer- und Sozialversicherungsdaten mit Gültigkeitsbeginn. Nur vorhanden, wenn es
+/// mehr als einen Stand gibt; EmployeeTaxData/EmployeeSocialInsurance enthalten den heutigen.
+/// (Vergütungsstände stehen in Employment.)
+model EmployeeDataPeriod {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// tax oder sv
+  block      String
+  validFrom  DateTime @db.Date
+  /// Werte des Bereichs – AES-256-GCM-verschlüsseltes JSON
+  dataEnc    String
+  createdAt  DateTime @default(now())
+
+  @@unique([employeeId, block, validFrom])
 }
 
 model EmployeeTaxData {
-  employeeId          String   @id
-  employee            Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId       String   @id
+  employee         Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   /// Steuer-ID (verschlüsselt)
-  taxIdEnc            String?
+  taxIdEnc         String?
   /// Steuerklasse 1–6
-  taxClass            Int      @default(1)
+  taxClass         Int      @default(1)
   /// Faktor (nur Steuerklasse IV mit Faktorverfahren)
-  factor              Decimal? @db.Decimal(4, 3)
+  factor           Decimal? @db.Decimal(4, 3)
   /// Zahl der Kinderfreibeträge (ZKF), 0,5er-Schritte
-  childAllowances     Decimal  @default(0) @db.Decimal(3, 1)
+  childAllowances  Decimal  @default(0) @db.Decimal(3, 1)
   /// Konfession für Kirchensteuer ("--" = keine)
-  denomination        String   @default("--")
+  denomination     String   @default("--")
   /// Bundesland der lohnsteuerlichen Betriebsstätte (Kirchensteuersatz, PV Sachsen)
-  federalState        String   @default("HE")
+  federalState     String   @default("HE")
   /// Monatlicher Freibetrag laut ELStAM (Euro)
-  monthlyAllowance    Decimal  @default(0) @db.Decimal(12, 2)
+  monthlyAllowance Decimal  @default(0) @db.Decimal(12, 2)
   /// Monatlicher Hinzurechnungsbetrag laut ELStAM (Euro)
-  monthlyAddition     Decimal  @default(0) @db.Decimal(12, 2)
+  monthlyAddition  Decimal  @default(0) @db.Decimal(12, 2)
   /// Minijob: einheitliche Pauschsteuer 2 % (§ 40a Abs. 2 EStG) statt individueller Besteuerung
-  minijobFlatTax      Boolean  @default(true)
+  minijobFlatTax   Boolean  @default(true)
   /// Kurzfristige Beschäftigung: pauschale Lohnsteuer 25 % (§ 40a Abs. 1 EStG) statt ELStAM
-  shortTermFlatTax    Boolean  @default(false)
-  updatedAt           DateTime @updatedAt
+  shortTermFlatTax Boolean  @default(false)
+  updatedAt        DateTime @updatedAt
 }
 
 model EmployeeSocialInsurance {
-  employeeId           String         @id
-  employee             Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId          String         @id
+  employee            Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   /// Sozialversicherungsnummer (verschlüsselt)
-  svNumberEnc          String?
-  healthInsurerId      String?
-  healthInsurer        HealthInsurer? @relation(fields: [healthInsurerId], references: [id])
+  svNumberEnc         String?
+  healthInsurerId     String?
+  healthInsurer       HealthInsurer? @relation(fields: [healthInsurerId], references: [id])
   /// KV-Zusatzbeitrag in Prozent (vorbelegt aus der Krankenkasse)
-  kvAdditionalRate     Decimal        @default(0) @db.Decimal(5, 2)
+  kvAdditionalRate    Decimal        @default(0) @db.Decimal(5, 2)
   /// Beitragsgruppen-Ziffern (KV/RV/AV/PV) – siehe src/lib/payroll/sv-keys.ts
-  kvKey                String         @default("1")
-  rvKey                String         @default("1")
-  avKey                String         @default("1")
-  pvKey                String         @default("1")
+  kvKey               String         @default("1")
+  rvKey               String         @default("1")
+  avKey               String         @default("1")
+  pvKey               String         @default("1")
   /// Personengruppenschlüssel (z. B. 101, 109)
-  personGroup          String         @default("101")
+  personGroup         String         @default("101")
   /// Anzahl Kinder (Elterneigenschaft für PV)
-  numberOfChildren     Int            @default(0)
+  numberOfChildren    Int            @default(0)
   /// Davon Kinder unter 25 Jahren (PV-Beitragsabschlag ab dem 2. Kind)
-  childrenUnder25      Int            @default(0)
+  childrenUnder25     Int            @default(0)
   /// Midijob (Übergangsbereich § 20 Abs. 2 SGB IV) anwenden
-  midijob              Boolean        @default(false)
+  midijob             Boolean        @default(false)
   /// Mehrfachbeschäftigung (MFB): weitere Beschäftigung bei einem anderen Arbeitgeber
-  multipleEmployment   Boolean        @default(false)
+  multipleEmployment  Boolean        @default(false)
   /// Private Kranken-/Pflegeversicherung: Monatsbeiträge (für AG-Zuschuss § 257 SGB V / § 61 SGB XI)
-  privateKvPremium     Decimal?       @db.Decimal(10, 2)
-  privatePvPremium     Decimal?       @db.Decimal(10, 2)
+  privateKvPremium    Decimal?       @db.Decimal(10, 2)
+  privatePvPremium    Decimal?       @db.Decimal(10, 2)
   /// Beiträge zur Basiskranken- und Pflegepflichtversicherung (§ 10 Abs. 1 Nr. 3 EStG) für die Lohnsteuer
-  privateBasisPremium  Decimal?       @db.Decimal(10, 2)
-  updatedAt            DateTime       @updatedAt
+  privateBasisPremium Decimal?       @db.Decimal(10, 2)
+  updatedAt           DateTime       @updatedAt
 }
 
 model EmployeeBankAccount {
@@ -407,18 +441,18 @@ enum PayslipStatus {
 }
 
 model Payslip {
-  id                 String        @id @default(cuid())
-  employeeId         String
-  employee           Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
-  year               Int
-  month              Int
-  version            Int           @default(1)
-  status             PayslipStatus @default(DRAFT)
+  id               String        @id @default(cuid())
+  employeeId       String
+  employee         Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  year             Int
+  month            Int
+  version          Int           @default(1)
+  status           PayslipStatus @default(DRAFT)
   /// Vorgängerversion (bei Korrekturen) – die alte Version bleibt unverändert erhalten.
-  supersedesId       String?       @unique
-  supersedes         Payslip?      @relation("PayslipCorrection", fields: [supersedesId], references: [id], onDelete: Restrict)
-  supersededBy       Payslip?      @relation("PayslipCorrection")
-  correctionReason   String?
+  supersedesId     String?       @unique
+  supersedes       Payslip?      @relation("PayslipCorrection", fields: [supersedesId], references: [id], onDelete: Restrict)
+  supersededBy     Payslip?      @relation("PayslipCorrection")
+  correctionReason String?
 
   /// Eingaben des Assistenten (Stunden, Fehlzeiten, ...)
   input              Json
@@ -434,36 +468,40 @@ model Payslip {
   companySnapshot    Json?
   engineVersion      String?
 
-  grossTotal         Decimal?      @db.Decimal(12, 2)
-  taxGross           Decimal?      @db.Decimal(12, 2)
-  incomeTax          Decimal?      @db.Decimal(12, 2)
-  solidarity         Decimal?      @db.Decimal(12, 2)
-  churchTax          Decimal?      @db.Decimal(12, 2)
-  svEmployee         Decimal?      @db.Decimal(12, 2)
-  svEmployer         Decimal?      @db.Decimal(12, 2)
-  netPay             Decimal?      @db.Decimal(12, 2)
-  payout             Decimal?      @db.Decimal(12, 2)
-  employerCost       Decimal?      @db.Decimal(12, 2)
+  grossTotal   Decimal? @db.Decimal(12, 2)
+  taxGross     Decimal? @db.Decimal(12, 2)
+  incomeTax    Decimal? @db.Decimal(12, 2)
+  solidarity   Decimal? @db.Decimal(12, 2)
+  churchTax    Decimal? @db.Decimal(12, 2)
+  svEmployee   Decimal? @db.Decimal(12, 2)
+  svEmployer   Decimal? @db.Decimal(12, 2)
+  netPay       Decimal? @db.Decimal(12, 2)
+  payout       Decimal? @db.Decimal(12, 2)
+  employerCost Decimal? @db.Decimal(12, 2)
 
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
-  createdById        String
-  createdBy          User          @relation("PayslipCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  calculatedAt       DateTime?
-  checkedAt          DateTime?
-  checkedById        String?
-  checkedBy          User?         @relation("PayslipCheckedBy", fields: [checkedById], references: [id], onDelete: Restrict)
-  finalizedAt        DateTime?
-  finalizedById      String?
-  finalizedBy        User?         @relation("PayslipFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
-  pdfDocumentId      String?       @unique
-  pdfDocument        Document?     @relation("PayslipPdf", fields: [pdfDocumentId], references: [id], onDelete: Restrict)
-  pdfSha256          String?
-  lockVersion        Int           @default(1)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  createdById   String
+  createdBy     User       @relation("PayslipCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  calculatedAt  DateTime?
+  checkedAt     DateTime?
+  checkedById   String?
+  checkedBy     User?      @relation("PayslipCheckedBy", fields: [checkedById], references: [id], onDelete: Restrict)
+  finalizedAt   DateTime?
+  finalizedById String?
+  finalizedBy   User?      @relation("PayslipFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
+  pdfDocumentId String?    @unique
+  pdfDocument   Document?  @relation("PayslipPdf", fields: [pdfDocumentId], references: [id], onDelete: Restrict)
+  pdfSha256     String?
+  lockVersion   Int        @default(1)
+  /// Entwurf im Papierkorb; die Version ist dann negativ, damit der Monat neu angelegt werden kann
+  trashId       String?
+  trash         TrashItem? @relation(fields: [trashId], references: [id], onDelete: Restrict)
 
-  items              PayslipItem[]
+  items PayslipItem[]
 
   @@unique([employeeId, year, month, version])
+  @@index([trashId])
   @@index([year, month])
   @@index([status])
 }
@@ -492,29 +530,29 @@ model PayslipItem {
 
 /// Kumulierte Jahreswerte je Mitarbeiter (aus abgeschlossenen Abrechnungen neu berechnet).
 model EmployeeYearTotal {
-  employeeId      String
-  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  year            Int
-  months          Int      @default(0)
-  svDays          Int      @default(0)
-  grossTotal      Decimal  @default(0) @db.Decimal(14, 2)
-  taxGross        Decimal  @default(0) @db.Decimal(14, 2)
-  otherPayments   Decimal  @default(0) @db.Decimal(14, 2)
-  incomeTax       Decimal  @default(0) @db.Decimal(14, 2)
-  solidarity      Decimal  @default(0) @db.Decimal(14, 2)
-  churchTax       Decimal  @default(0) @db.Decimal(14, 2)
-  flatTax         Decimal  @default(0) @db.Decimal(14, 2)
-  kvGross         Decimal  @default(0) @db.Decimal(14, 2)
-  rvGross         Decimal  @default(0) @db.Decimal(14, 2)
-  avGross         Decimal  @default(0) @db.Decimal(14, 2)
-  pvGross         Decimal  @default(0) @db.Decimal(14, 2)
-  svEmployee      Decimal  @default(0) @db.Decimal(14, 2)
-  svEmployer      Decimal  @default(0) @db.Decimal(14, 2)
-  taxFree         Decimal  @default(0) @db.Decimal(14, 2)
-  netPay          Decimal  @default(0) @db.Decimal(14, 2)
-  payout          Decimal  @default(0) @db.Decimal(14, 2)
-  employerCost    Decimal  @default(0) @db.Decimal(14, 2)
-  updatedAt       DateTime @updatedAt
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  year          Int
+  months        Int      @default(0)
+  svDays        Int      @default(0)
+  grossTotal    Decimal  @default(0) @db.Decimal(14, 2)
+  taxGross      Decimal  @default(0) @db.Decimal(14, 2)
+  otherPayments Decimal  @default(0) @db.Decimal(14, 2)
+  incomeTax     Decimal  @default(0) @db.Decimal(14, 2)
+  solidarity    Decimal  @default(0) @db.Decimal(14, 2)
+  churchTax     Decimal  @default(0) @db.Decimal(14, 2)
+  flatTax       Decimal  @default(0) @db.Decimal(14, 2)
+  kvGross       Decimal  @default(0) @db.Decimal(14, 2)
+  rvGross       Decimal  @default(0) @db.Decimal(14, 2)
+  avGross       Decimal  @default(0) @db.Decimal(14, 2)
+  pvGross       Decimal  @default(0) @db.Decimal(14, 2)
+  svEmployee    Decimal  @default(0) @db.Decimal(14, 2)
+  svEmployer    Decimal  @default(0) @db.Decimal(14, 2)
+  taxFree       Decimal  @default(0) @db.Decimal(14, 2)
+  netPay        Decimal  @default(0) @db.Decimal(14, 2)
+  payout        Decimal  @default(0) @db.Decimal(14, 2)
+  employerCost  Decimal  @default(0) @db.Decimal(14, 2)
+  updatedAt     DateTime @updatedAt
 
   @@id([employeeId, year])
 }
@@ -545,7 +583,8 @@ model VacationEntitlement {
   employeeId      String
   employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   year            Int
-  entitlementDays Decimal  @db.Decimal(5, 1)
+  /// Festgelegter Anspruch; leer = laut Beschäftigung (anteilig bei Ein-/Austritt)
+  entitlementDays Decimal? @db.Decimal(5, 1)
   carryOverDays   Decimal  @default(0) @db.Decimal(5, 1)
   note            String?
   updatedAt       DateTime @updatedAt
@@ -554,20 +593,23 @@ model VacationEntitlement {
 }
 
 model VacationEntry {
-  id          String   @id @default(cuid())
+  id          String     @id @default(cuid())
   employeeId  String
-  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee    Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   year        Int
-  startDate   DateTime @db.Date
-  endDate     DateTime @db.Date
-  days        Decimal  @db.Decimal(5, 1)
-  /// URLAUB, SONDERURLAUB
-  type        String   @default("URLAUB")
+  startDate   DateTime   @db.Date
+  endDate     DateTime   @db.Date
+  days        Decimal    @db.Decimal(5, 1)
+  /// URLAUB, SONDERURLAUB, KRANK, SONSTIGES (src/lib/records/model.ts)
+  type        String     @default("URLAUB")
   note        String?
-  createdAt   DateTime @default(now())
+  trashId     String?
+  trash       TrashItem? @relation(fields: [trashId], references: [id], onDelete: Restrict)
+  createdAt   DateTime   @default(now())
   createdById String?
 
   @@index([employeeId, year])
+  @@index([trashId])
 }
 
 // -----------------------------------------------------------------------------
@@ -575,26 +617,92 @@ model VacationEntry {
 // -----------------------------------------------------------------------------
 
 model Document {
-  id           String    @id @default(cuid())
-  /// PAYSLIP_PDF, COMPANY_LOGO, EMPLOYEE_FILE, IMPORT_FILE
-  kind         String
-  filename     String
-  mimeType     String
-  sizeBytes    Int
-  sha256       String
+  id            String         @id @default(cuid())
+  /// Systemdateien: PAYSLIP_PDF, COMPANY_LOGO, IMPORT_FILE (Original einer Tabellen-Datei).
+  /// Dokumente: FRAGEBOGEN, ARBEITSVERTRAG, GEHALT, STEUER, SV, KRANKENKASSE, SONSTIGES
+  kind          String
+  filename      String
+  mimeType      String
+  sizeBytes     Int
+  sha256        String
   /// Inhalt AES-256-GCM-verschlüsselt (src/lib/crypto.ts)
-  encrypted    Boolean   @default(true)
-  data         Bytes
-  employeeId   String?
-  employee     Employee? @relation(fields: [employeeId], references: [id], onDelete: Restrict)
-  createdAt    DateTime  @default(now())
-  createdById  String?
+  encrypted     Boolean        @default(true)
+  data          Bytes
+  employeeId    String?
+  employee      Employee?      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  insurerId     String?
+  insurer       HealthInsurer? @relation(fields: [insurerId], references: [id], onDelete: SetNull)
+  /// Vorschlag für die Zuordnung, noch nicht bestätigt: { employeeId, reason }
+  suggestion    Json?
+  ocrUsed       Boolean        @default(false)
+  trashId       String?
+  trash         TrashItem?     @relation(fields: [trashId], references: [id], onDelete: Restrict)
+  createdAt     DateTime       @default(now())
+  createdById   String?
+  createdByName String?
 
-  companyLogo  Company?  @relation("CompanyLogo")
-  payslip      Payslip?  @relation("PayslipPdf")
-  importRun    ImportRun?
+  companyLogo Company?       @relation("CompanyLogo")
+  payslip     Payslip?       @relation("PayslipPdf")
+  importRuns  ImportRun[]
+  changes     ChangeRecord[]
 
   @@index([employeeId])
+  @@index([insurerId])
+  @@index([sha256])
+  @@index([trashId])
+}
+
+/// Änderungsverlauf der Stammdaten (fachlich, für Anwender): was, vorher, nachher, wann, durch wen
+/// und aus welcher Quelle. Das Audit-Protokoll bleibt davon unabhängig.
+model ChangeRecord {
+  id         String     @id
+  at         DateTime   @default(now())
+  userName   String
+  /// employee, insurer, company, document, import, payslip, absence
+  entity     String
+  entityId   String
+  employeeId String?
+  employee   Employee?  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// Feldkennung bzw. "*" für den ganzen Datensatz
+  field      String
+  header     String
+  /// { label, from, to } – AES-256-GCM-verschlüsseltes JSON
+  valuesEnc  String
+  /// MANUELL, IMPORT, SYSTEM
+  source     String
+  importId   String?
+  importRun  ImportRun? @relation(fields: [importId], references: [id], onDelete: SetNull)
+  documentId String?
+  document   Document?  @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  validFrom  DateTime?  @db.Date
+
+  @@index([entity, entityId, at])
+  @@index([employeeId, at])
+  @@index([importId])
+  @@index([documentId])
+}
+
+/// Eintrag im Papierkorb. Die gelöschten Datensätze bleiben mit `trashId` in ihren Tabellen und
+/// kommen beim Wiederherstellen mit allen Verknüpfungen zurück.
+model TrashItem {
+  id            String   @id
+  /// employee, insurer, document, import, payslip, absence
+  type          String
+  label         String
+  detail        String
+  deletedAt     DateTime @default(now())
+  deletedByName String
+  /// Zusatzangaben zum Wiederherstellen (z. B. Zuordnungen zur Krankenkasse)
+  data          Json?
+
+  employees  Employee[]
+  insurers   HealthInsurer[]
+  payslips   Payslip[]
+  absences   VacationEntry[]
+  documents  Document[]
+  importRuns ImportRun[]
+
+  @@index([deletedAt])
 }
 
 model AuditLog {
@@ -621,45 +729,60 @@ model AuditLog {
 // Datenimport und Aufbewahrungsarchiv
 // -----------------------------------------------------------------------------
 
-/// Ein Import-Vorgang: hochgeladene Datei → Vorschau → Freigabe.
+/// Ein Import-Vorgang: hochgeladene Datei → Vorschau → Übernahme (ganz oder zeilenweise).
 model ImportRun {
-  id             String          @id @default(cuid())
+  id              String          @id @default(cuid())
   /// EMPLOYEES oder INSURERS
-  kind           String
-  /// CSV oder PDF
-  format         String
-  filename       String
-  sizeBytes      Int
-  sha256         String
-  ocrUsed        Boolean         @default(false)
-  /// PREVIEW, APPLIED, DISCARDED
-  status         String          @default("PREVIEW")
-  /// Originaldatei (verschlüsselt); null nach dem Löschen
-  documentId     String?         @unique
-  document       Document?       @relation(fields: [documentId], references: [id], onDelete: SetNull)
-  /// Erkannte Werte bis zur Freigabe – AES-256-GCM-verschlüsseltes JSON
-  draftEnc       String?
+  kind            String
+  /// CSV, XLSX, JSON, PDF oder BILD
+  format          String
+  filename        String
+  /// Tabellenblatt bei Excel-Dateien mit mehreren Tabellen
+  sheet           String?
+  sizeBytes       Int
+  sha256          String
+  ocrUsed         Boolean         @default(false)
+  /// EINGELESEN, IN_PRUEFUNG, UEBERNOMMEN, TEILWEISE, VERWORFEN, FEHLERHAFT
+  status          String          @default("EINGELESEN")
+  /// Originaldatei (verschlüsselt); null nach dem Löschen. Mehrere Tabellenblätter teilen sich eine Datei.
+  documentId      String?
+  document        Document?       @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  /// Zeilen mit erkannten Werten, Entscheidungen und Ergebnis – AES-256-GCM-verschlüsseltes JSON
+  rowsEnc         String?
+  /// Warum die Datei nicht gelesen werden konnte
+  error           String?
+  /// Beginn der Gültigkeit geänderter Angaben (JJJJ-MM-TT; leer = Vorgabe je Mitarbeiter)
+  validFrom       String          @default("")
+  ignoredColumns  String[]        @default([])
   /// Betroffene Personalakten (für die vollständige Löschung)
-  employeeIds    String[]        @default([])
-  notes          Json?
-  createdCount   Int             @default(0)
-  updatedCount   Int             @default(0)
-  skippedCount   Int             @default(0)
-  errorCount     Int             @default(0)
-  createdById    String?
-  createdBy      User?           @relation("ImportCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdByName  String
-  approvedById   String?
-  approvedBy     User?           @relation("ImportApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
-  approvedByName String?
-  approvedAt     DateTime?
-  createdAt      DateTime        @default(now())
-  items          ImportRunItem[]
+  employeeIds     String[]        @default([])
+  notes           Json?
+  recognizedCount Int             @default(0)
+  createdCount    Int             @default(0)
+  updatedCount    Int             @default(0)
+  skippedCount    Int             @default(0)
+  errorCount      Int             @default(0)
+  createdById     String?
+  createdBy       User?           @relation("ImportCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByName   String
+  approvedById    String?
+  approvedBy      User?           @relation("ImportApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedByName  String?
+  approvedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  trashId         String?
+  trash           TrashItem?      @relation(fields: [trashId], references: [id], onDelete: Restrict)
+  items           ImportRunItem[]
+  changes         ChangeRecord[]
 
   @@index([createdAt])
+  @@index([sha256])
+  @@index([documentId])
+  @@index([trashId])
 }
 
-/// Ergebnis je Datensatz eines Imports.
+/// Ergebnis je Datensatz bei Importen aus Version 1.x (ohne `rowsEnc`). Neue Vorgänge führen das
+/// Ergebnis in ihren Zeilen.
 model ImportRunItem {
   id          String    @id @default(cuid())
   importRunId String

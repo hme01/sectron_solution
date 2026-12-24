@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { WITH_TRASH, prisma } from "@/lib/db";
 import { decryptString } from "@/lib/crypto";
 import { assertCan, type CurrentUser } from "@/lib/auth/guard";
 import { UserError } from "@/server/action";
@@ -7,6 +7,7 @@ import { audit } from "@/server/audit";
 import { renderLohnkontoPdf } from "@/lib/pdf/lohnkonto";
 import { contributionGroupKey } from "@/lib/payroll/sv-keys";
 import type { PayrollResult } from "@/lib/payroll/engine/types";
+import { historyFromRow, openMaster } from "@/server/records/mapping";
 import { getCompany } from "./company";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
@@ -21,16 +22,22 @@ export async function lohnkontoPdf(actor: CurrentUser, employeeId: string, year:
 
 /** Ohne Rechteprüfung – nur für Dienste, die selbst geprüft haben. */
 export async function buildLohnkonto(employeeId: string, year: number) {
-  const e = await prisma.employee.findUnique({ where: { id: employeeId }, include: { taxData: true, socialInsurance: { include: { healthInsurer: true } } } });
+  const e = await prisma.employee.findUnique({ where: { id: employeeId, ...WITH_TRASH }, include: { taxData: true, socialInsurance: { include: { healthInsurer: true } } } });
   if (!e) throw new UserError("Mitarbeiter nicht gefunden.");
   const slips = await prisma.payslip.findMany({ where: { employeeId, year, status: "FINALIZED" }, orderBy: { month: "asc" } });
   const company = await getCompany();
+  // Personalakte endgültig gelöscht: Angaben aus der letzten aufbewahrten Abrechnung
+  const kept = e.erasedAt ? openMaster(slips.at(-1)?.masterDataSnapshot ?? (await prisma.payslip.findFirst({ where: { employeeId, status: "FINALIZED" }, orderBy: [{ year: "desc" }, { month: "desc" }] }))?.masterDataSnapshot) : null;
   const pdf = await renderLohnkontoPdf({
     year,
     company,
-    employee: {
-      personnelNumber: e.personnelNumber, firstName: e.firstName, lastName: e.lastName, birthDate: iso(e.birthDate)!, street: e.street, zip: e.zip, city: e.city,
-      entryDate: iso(e.entryDate)!, exitDate: iso(e.exitDate), taxId: decryptString(e.taxData?.taxIdEnc), taxClass: e.taxData?.taxClass ?? null,
+    employee: kept ? {
+      personnelNumber: kept.employee.personnelNumber, firstName: kept.employee.firstName, lastName: kept.employee.lastName, birthDate: kept.employee.birthDate, street: kept.employee.street, zip: kept.employee.zip, city: kept.employee.city,
+      entryDate: kept.employee.entryDate, exitDate: kept.employee.exitDate, taxId: kept.tax.taxIdEnc, taxClass: kept.tax.taxClass, childAllowances: kept.tax.childAllowances, denomination: kept.tax.denomination,
+      svNumber: kept.sv.svNumberEnc, healthInsurer: kept.sv.healthInsurerName, contributionGroupKey: contributionGroupKey(kept.sv), personGroup: kept.sv.personGroup,
+    } : {
+      personnelNumber: e.personnelNumber, firstName: e.firstName, lastName: e.lastName, birthDate: iso(e.birthDate) ?? "", street: e.street, zip: e.zip, city: e.city,
+      entryDate: iso(e.entryDate) ?? "", exitDate: iso(e.exitDate), taxId: decryptString(e.taxData?.taxIdEnc), taxClass: e.taxData?.taxClass ?? null,
       childAllowances: e.taxData ? Number(e.taxData.childAllowances) : null, denomination: e.taxData?.denomination ?? null,
       svNumber: decryptString(e.socialInsurance?.svNumberEnc), healthInsurer: e.socialInsurance?.healthInsurer?.name ?? null,
       contributionGroupKey: e.socialInsurance ? contributionGroupKey(e.socialInsurance) : null, personGroup: e.socialInsurance?.personGroup ?? null,
@@ -57,12 +64,12 @@ export async function employeeDataExport(actor: CurrentUser, employeeId: string,
 /** Alle zu einer Person gespeicherten Daten (entschlüsselt). Ohne Rechteprüfung. */
 export async function employeeRecord(employeeId: string) {
   const e = await prisma.employee.findUnique({
-    where: { id: employeeId },
+    where: { id: employeeId, ...WITH_TRASH },
     include: {
-      taxData: true, socialInsurance: { include: { healthInsurer: true } }, bankAccount: true, employments: { orderBy: { validFrom: "asc" } },
+      taxData: true, socialInsurance: { include: { healthInsurer: true } }, bankAccount: true, employments: { orderBy: { validFrom: "asc" } }, dataPeriods: { orderBy: { validFrom: "asc" } }, changes: { orderBy: { at: "asc" } },
       vacationYears: { orderBy: { year: "asc" } }, vacationEntries: { orderBy: { startDate: "asc" } }, yearTotals: { orderBy: { year: "asc" } },
       payslips: { orderBy: [{ year: "asc" }, { month: "asc" }, { version: "asc" }] },
-      documents: { select: { id: true, kind: true, filename: true, mimeType: true, sizeBytes: true, sha256: true, createdAt: true } },
+      documents: { select: { id: true, kind: true, filename: true, mimeType: true, sizeBytes: true, sha256: true, createdAt: true, trashId: true } },
     },
   });
   if (!e) throw new UserError("Mitarbeiter nicht gefunden.");
@@ -88,6 +95,7 @@ export async function employeeRecord(employeeId: string) {
       privateKv: num(e.socialInsurance.privateKvPremium), privatePv: num(e.socialInsurance.privatePvPremium), basisbeitrag: num(e.socialInsurance.privateBasisPremium),
     },
     bankverbindung: e.bankAccount && { kontoinhaber: e.bankAccount.accountHolder, iban: decryptString(e.bankAccount.ibanEnc), bic: e.bankAccount.bic, bank: e.bankAccount.bankName },
+    fruehereStaende: e.dataPeriods.map((p) => ({ bereich: p.block === "tax" ? "Steuer" : "Sozialversicherung", gueltigAb: iso(p.validFrom), angaben: JSON.parse(decryptString(p.dataEnc) ?? "{}") as unknown })),
     beschaeftigung: e.employments.map((x) => ({ gueltigAb: iso(x.validFrom), art: x.employmentType, verguetung: x.payType, stundenlohn: num(x.hourlyWage), monatsgehalt: num(x.monthlySalary), wochenstunden: num(x.weeklyHours), urlaubstage: num(x.vacationDaysPerYear) })),
     urlaub: {
       ansprueche: e.vacationYears.map((v) => ({ jahr: v.year, anspruch: num(v.entitlementDays), restVorjahr: num(v.carryOverDays) })),
@@ -103,7 +111,8 @@ export async function employeeRecord(employeeId: string) {
       };
     }),
     jahreswerte: e.yearTotals.map((t) => ({ jahr: t.year, brutto: num(t.grossTotal), lohnsteuer: num(t.incomeTax), svArbeitnehmer: num(t.svEmployee), netto: num(t.netPay), auszahlung: num(t.payout) })),
-    dokumente: e.documents,
+    dokumente: e.documents.map(({ trashId, ...d }) => ({ ...d, imPapierkorb: !!trashId })),
+    aenderungen: e.changes.map(historyFromRow).map((h) => ({ zeitpunkt: h.at, benutzer: h.user, angabe: h.header, bisher: h.from, neu: h.to, herkunft: h.source, gueltigAb: h.validFrom })),
     protokoll: auditEntries,
   };
   return { data, personnelNumber: e.personnelNumber };

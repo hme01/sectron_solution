@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db";
-import { sha256Hex } from "@/lib/crypto";
+import { decryptString, keyedHash } from "@/lib/crypto";
 import { assertCan, type CurrentUser } from "@/lib/auth/guard";
 import { audit } from "@/server/audit";
 import { ConflictError, UserError } from "@/server/action";
@@ -14,11 +14,14 @@ import type { TaxTreatment, SvTreatment, SfnKind, WageCategory } from "@/lib/pay
 import { activeParameterSet } from "./parameters";
 import { companySnapshot } from "./company";
 import { storeDocument } from "./documents";
-import { loadInsurerRecords } from "./insurers";
 import { effectiveRates } from "@/lib/import/insurer-csv";
-import { formatNumber } from "@/lib/utils";
 import { renderPayslipPdf } from "@/lib/pdf/payslip";
-import { vacationSummary } from "./vacation";
+import { monthAbsences } from "@/lib/records/absences";
+import { toInsurerRecord, type Employee } from "@/lib/records/model";
+import { changedInMonth, masterSnapshot, payrollGaps, referenceDate, vacationSummary, type MasterSnapshot } from "@/lib/records/snapshot";
+import { deletePayslips } from "@/lib/records/trash";
+import { sealMaster, toDate } from "@/server/records/mapping";
+import { addHistory, changeRecords, readStore } from "@/server/records/store";
 import { payslipCumulative } from "@/lib/payroll/cumulative";
 import { addPreviousYearAssignments, expectedPriorMonths, sumYearToDate } from "@/lib/payroll/ytd";
 import { Prisma } from "@/generated/prisma/client";
@@ -86,12 +89,14 @@ export async function renderPayslipFromSnapshots(
     where: { employeeId: p.employeeId, year: p.year, month: { lt: p.month }, status: "FINALIZED" },
     select: { result: true },
   });
+  const store = await readStore({ onlyEmployees: [p.employeeId] });
+  const slip = store.payslips.find((x) => x.id === p.id);
   return renderPayslipPdf({
     payslip: { id: p.id, year: p.year, month: p.month, version: p.version, correctionReason: p.correctionReason, finalizedAt: opts.finalizedAt },
     result,
     master: p.masterDataSnapshot as MasterDataSnapshot,
     company: p.companySnapshot as Awaited<ReturnType<typeof companySnapshot>>,
-    vacation: await vacationSummary(p.employeeId, p.year, p.month),
+    vacation: slip ? vacationSummary(store, slip) : null,
     cumulative: payslipCumulative(previous.map((x) => x.result as unknown as PayrollResult).filter(Boolean), result),
     draft: opts.draft,
   });
@@ -154,69 +159,29 @@ export async function recomputeYearTotals(tx: Tx, employeeId: string, year: numb
 // ---------------------------------------------------------------------------
 
 async function loadContext(employeeId: string, year: number, month: number) {
-  const { end } = periodBounds(year, month);
-  const e = await prisma.employee.findUnique({
-    where: { id: employeeId },
-    include: {
-      taxData: true,
-      socialInsurance: { include: { healthInsurer: true } },
-      bankAccount: true,
-      employments: { where: { validFrom: { lte: end } }, orderBy: { validFrom: "desc" }, take: 2 },
-    },
-  });
+  const store = await readStore({ onlyEmployees: [employeeId] });
+  const e = store.employees[0];
   if (!e) throw new UserError("Mitarbeiter nicht gefunden.");
-  const employment = e.employments[0];
-  if (!employment) throw new UserError("Für den Abrechnungsmonat ist kein Beschäftigungsstand hinterlegt (Gültig-ab-Datum prüfen).");
-  if (!e.taxData || !e.socialInsurance) throw new UserError("Steuer- bzw. Sozialversicherungsdaten fehlen in der Personalakte.");
+  const gaps = payrollGaps(store, e, year, month);
+  if (gaps.length) throw new UserError(`Für die Abrechnung fehlt noch: ${gaps.join(", ")}. Bitte in der Personalakte ergänzen.`);
   const params = await activeParameterSet(year);
   const company = await companySnapshot();
-  // Beitragssätze der Kasse, die am Monatsende gelten (Zeiträume aus den Kassendaten)
-  const insurer = e.socialInsurance.healthInsurerId ? (await loadInsurerRecords({ id: e.socialInsurance.healthInsurerId }))[0] : undefined;
-  const rates = insurer ? effectiveRates(insurer, end.toISOString().slice(0, 10)) : null;
-  const insurerWarnings: string[] = [];
-  const kvAdditionalRate = Number(e.socialInsurance.kvAdditionalRate);
-  if (insurer && rates && ["1", "3", "9"].includes(e.socialInsurance.kvKey) && employment.employmentType !== "MINIJOB") {
-    if (rates.expired) insurerWarnings.push(`Für ${insurer.name} ist der gespeicherte Beitragssatz-Zeitraum abgelaufen – bitte aktuelle Kassendaten importieren.`);
-    if (kvAdditionalRate !== rates.additionalRate) insurerWarnings.push(`KV-Zusatzbeitrag der Personalakte (${formatNumber(kvAdditionalRate)} %) weicht vom Satz der ${insurer.name} für diesen Monat ab (${formatNumber(rates.additionalRate)} %). Gerechnet wird mit dem Wert der Personalakte.`);
+  const master = masterSnapshot(store, e, year, month);
+  const notes: { code: string; message: string }[] = [];
+  const insurer = store.insurers.find((i) => i.name === master.sv.healthInsurerName);
+  if (insurer && ["1", "3", "9"].includes(master.sv.kvKey) && master.employment.employmentType !== "MINIJOB" && effectiveRates(toInsurerRecord(insurer), referenceDate(e, year, month)).expired) {
+    notes.push({ code: "INSURER_RATE", message: `Für ${insurer.name} ist der gespeicherte Beitragssatz-Zeitraum abgelaufen – bitte aktuelle Kassendaten importieren.` });
   }
-  const masterData = {
-    employee: {
-      id: e.id, personnelNumber: e.personnelNumber, salutation: e.salutation, firstName: e.firstName, lastName: e.lastName,
-      birthDate: e.birthDate.toISOString().slice(0, 10), street: e.street, zip: e.zip, city: e.city, country: e.country,
-      department: e.department, costCenter: e.costCenter, jobTitle: e.jobTitle, entryDate: e.entryDate.toISOString().slice(0, 10), exitDate: e.exitDate?.toISOString().slice(0, 10) ?? null,
-    },
-    employment: {
-      id: employment.id, validFrom: employment.validFrom.toISOString().slice(0, 10), employmentType: employment.employmentType, payType: employment.payType,
-      hourlyWage: employment.hourlyWage ? Number(employment.hourlyWage) : null, monthlySalary: employment.monthlySalary ? Number(employment.monthlySalary) : null,
-      weeklyHours: employment.weeklyHours ? Number(employment.weeklyHours) : null, vacationDaysPerYear: employment.vacationDaysPerYear ? Number(employment.vacationDaysPerYear) : null,
-    },
-    tax: {
-      taxIdEnc: e.taxData.taxIdEnc, taxClass: e.taxData.taxClass, factor: e.taxData.factor ? Number(e.taxData.factor) : null,
-      childAllowances: Number(e.taxData.childAllowances), denomination: e.taxData.denomination, federalState: e.taxData.federalState,
-      monthlyAllowance: Number(e.taxData.monthlyAllowance), monthlyAddition: Number(e.taxData.monthlyAddition), minijobFlatTax: e.taxData.minijobFlatTax,
-      shortTermFlatTax: e.taxData.shortTermFlatTax,
-    },
-    sv: {
-      svNumberEnc: e.socialInsurance.svNumberEnc, healthInsurerName: e.socialInsurance.healthInsurer?.name ?? null,
-      healthInsurerBetriebsnummer: e.socialInsurance.healthInsurer?.betriebsnummer ?? null,
-      kvAdditionalRate: Number(e.socialInsurance.kvAdditionalRate), kvKey: e.socialInsurance.kvKey, rvKey: e.socialInsurance.rvKey,
-      avKey: e.socialInsurance.avKey, pvKey: e.socialInsurance.pvKey, personGroup: e.socialInsurance.personGroup,
-      numberOfChildren: e.socialInsurance.numberOfChildren, childrenUnder25: e.socialInsurance.childrenUnder25, midijob: e.socialInsurance.midijob, multipleEmployment: e.socialInsurance.multipleEmployment,
-      u1Rate: rates?.u1Rate ?? 0,
-      u2Rate: rates?.u2Rate ?? 0,
-      privateKvPremium: e.socialInsurance.privateKvPremium ? Number(e.socialInsurance.privateKvPremium) : null,
-      privatePvPremium: e.socialInsurance.privatePvPremium ? Number(e.socialInsurance.privatePvPremium) : null,
-      privateBasisPremium: e.socialInsurance.privateBasisPremium ? Number(e.socialInsurance.privateBasisPremium) : null,
-    },
-    bank: { accountHolder: e.bankAccount?.accountHolder ?? null, ibanEnc: e.bankAccount?.ibanEnc ?? null, bic: e.bankAccount?.bic ?? null, bankName: e.bankAccount?.bankName ?? null },
-    employmentChangedInMonth: !!e.employments[0] && e.employments[0].validFrom > periodBounds(year, month).start,
-  };
-  // Hash ohne verschlüsselte Felder (deren Chiffrat ändert sich bei jedem Speichern)
-  const hashBasis = JSON.stringify({ ...masterData, tax: { ...masterData.tax, taxIdEnc: !!masterData.tax.taxIdEnc }, sv: { ...masterData.sv, svNumberEnc: !!masterData.sv.svNumberEnc }, bank: { ...masterData.bank, ibanEnc: !!masterData.bank.ibanEnc }, company: { ...company, ibanEnc: !!company.ibanEnc } });
-  return { employee: e, employment, params, company, masterData, masterHash: sha256Hex(hashBasis), insurerWarnings };
+  if (master.employmentChangedInMonth) notes.push({ code: "EMPLOYMENT_CHANGED", message: "Der Vergütungsstand ändert sich innerhalb des Monats – es wurde der zuletzt gültige Stand verwendet. Ggf. anteilig manuell korrigieren." });
+  if (changedInMonth(e, "tax", year, month)) notes.push({ code: "TAX_CHANGED", message: "Die Steuerdaten ändern sich innerhalb des Monats – es wurde der zuletzt gültige Stand verwendet." });
+  if (changedInMonth(e, "sv", year, month)) notes.push({ code: "SV_CHANGED", message: "Die Sozialversicherungsdaten bzw. die Krankenkasse ändern sich innerhalb des Monats – es wurde der zuletzt gültige Stand verwendet." });
+  // Vergleich über den Klartext: Das Chiffrat ändert sich bei jedem Speichern
+  const masterHash = keyedHash(JSON.stringify({ master, company: { ...company, version: 0, ibanEnc: decryptString(company.ibanEnc) } }));
+  return { employee: e, entryDate: toDate(e.entryDate)!, exitDate: toDate(e.exitDate), params, company, masterData: sealMaster(master), masterHash, notes };
 }
 
-export type MasterDataSnapshot = Awaited<ReturnType<typeof loadContext>>["masterData"];
+/** Stammdaten in der Abrechnung (`*Enc` verschlüsselt) */
+export type MasterDataSnapshot = MasterSnapshot;
 
 // ---------------------------------------------------------------------------
 // Workflow
@@ -231,27 +196,24 @@ async function bumpLock(tx: Tx, id: string, lockVersion: number, data: Prisma.Pa
 export async function createDraft(actor: CurrentUser, employeeId: string, year: number, month: number, ip: string | null): Promise<string> {
   assertCan(actor, "payroll.create");
   if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) throw new UserError("Ungültiger Abrechnungsmonat.");
-  const e = await prisma.employee.findUnique({ where: { id: employeeId } });
+  const store = await readStore({ onlyEmployees: [employeeId] });
+  const e: Employee | undefined = store.employees[0];
   if (!e) throw new UserError("Mitarbeiter nicht gefunden.");
-  if (e.status === "ARCHIVED") throw new UserError("Archivierte Mitarbeiter können nicht abgerechnet werden.");
+  if (e.archived) throw new UserError("Archivierte Mitarbeiter können nicht abgerechnet werden.");
+  const entry = toDate(e.entryDate), exit = toDate(e.exitDate);
+  if (!entry) throw new UserError("In der Personalakte fehlt das Eintrittsdatum. Bitte dort ergänzen.");
   const { start, end } = periodBounds(year, month);
-  if (e.entryDate > end || (e.exitDate && e.exitDate < start)) throw new UserError("Der Mitarbeiter ist im gewählten Monat nicht beschäftigt.");
+  if (entry > end || (exit && exit < start)) throw new UserError("Der Mitarbeiter ist im gewählten Monat nicht beschäftigt.");
 
   const existing = await prisma.payslip.findFirst({ where: { employeeId, year, month }, orderBy: { version: "desc" } });
   if (existing) return existing.id; // Offene oder abgeschlossene Abrechnung öffnen (Korrektur nur explizit)
 
   const cat = await catalog();
-  const vacation = await prisma.vacationEntry.findMany({ where: { employeeId, type: "URLAUB", startDate: { lte: end }, endDate: { gte: start } } });
-  const vacationDays = vacation.reduce((s, v) => {
-    // Bei monatsübergreifendem Urlaub anteilig nach Kalendertagen
-    const total = (v.endDate.getTime() - v.startDate.getTime()) / 86400000 + 1;
-    const from = v.startDate > start ? v.startDate : start;
-    const to = v.endDate < end ? v.endDate : end;
-    const inMonth = (to.getTime() - from.getTime()) / 86400000 + 1;
-    return s + Number(v.days) * (inMonth / total);
-  }, 0);
+  const absent = monthAbsences(store, employeeId, year, month);
   const time: TimeInput = timeInputSchema.parse({
-    vacationDays: Math.round(vacationDays * 2) / 2,
+    vacationDays: absent.URLAUB,
+    sickDays: absent.KRANK,
+    otherAbsenceDays: absent.SONSTIGES + absent.SONDERURLAUB,
     sundayPercent: cat.get("300")?.defaultPercent ?? 50,
     holidayPercent: cat.get("310")?.defaultPercent ?? 125,
     nightPercent: cat.get("320")?.defaultPercent ?? 25,
@@ -269,6 +231,20 @@ export async function createDraft(actor: CurrentUser, employeeId: string, year: 
     throw err;
   }
 }
+
+/** Summenspalten einer Abrechnung aus dem Berechnungsergebnis */
+export const payslipAmounts = (result: PayrollResult) => ({
+  grossTotal: result.totals.grossTotal,
+  taxGross: result.totals.taxGross,
+  incomeTax: result.tax.incomeTax + result.tax.incomeTaxOther,
+  solidarity: result.tax.solidarity + result.tax.solidarityOther,
+  churchTax: result.tax.churchTax + result.tax.churchTaxOther,
+  svEmployee: result.sv.employeeTotal,
+  svEmployer: result.sv.employerTotal,
+  netPay: result.net.netEarnings,
+  payout: result.net.payout,
+  employerCost: result.employer.totalCost,
+});
 
 /** Schritt 4–6: Eingaben speichern und berechnen. */
 export async function calculatePayslip(actor: CurrentUser, id: string, lockVersion: number, rawInput: unknown, ip: string | null): Promise<PayrollResult> {
@@ -290,8 +266,8 @@ export async function calculatePayslip(actor: CurrentUser, id: string, lockVersi
   });
 
   const { start, end } = periodBounds(p.year, p.month);
-  const entry = ctx.employee.entryDate > start ? ctx.employee.entryDate : start;
-  const exit = ctx.employee.exitDate && ctx.employee.exitDate < end ? ctx.employee.exitDate : end;
+  const entry = ctx.entryDate > start ? ctx.entryDate : start;
+  const exit = ctx.exitDate && ctx.exitDate < end ? ctx.exitDate : end;
   const employedDays = Math.max(0, Math.round((exit.getTime() - entry.getTime()) / 86400000) + 1);
   const isMinijob = ctx.masterData.employment.employmentType === "MINIJOB" || ctx.masterData.sv.personGroup === "109";
   const auto = buildAutomaticItems({
@@ -304,8 +280,8 @@ export async function calculatePayslip(actor: CurrentUser, id: string, lockVersi
   });
 
   if (!ctx.params) throw new UserError(`Für ${p.year} sind keine gesetzlichen Jahresparameter hinterlegt (Einstellungen → Jahresparameter).`);
-  const ytd = await yearToDate(p.employeeId, p.year, p.month, ctx.employee.entryDate);
-  const previousYear = await previousYearData(p.employeeId, p.year, p.month, ctx.employee.entryDate);
+  const ytd = await yearToDate(p.employeeId, p.year, p.month, ctx.entryDate);
+  const previousYear = await previousYearData(p.employeeId, p.year, p.month, ctx.entryDate);
   const engineInput: PayrollInput = {
     year: p.year,
     month: p.month,
@@ -321,10 +297,7 @@ export async function calculatePayslip(actor: CurrentUser, id: string, lockVersi
   };
   const result = calculatePayroll(engineInput);
   for (const n of auto.notes) result.issues.push({ level: "WARNING", code: "AUTO_ITEMS", message: n });
-  for (const message of ctx.insurerWarnings) result.issues.push({ level: "WARNING", code: "INSURER_RATE", message });
-  if (ctx.masterData.employmentChangedInMonth) {
-    result.issues.push({ level: "WARNING", code: "EMPLOYMENT_CHANGED", message: "Der Vergütungsstand ändert sich innerhalb des Monats – es wurde der zuletzt gültige Stand verwendet. Ggf. anteilig manuell korrigieren." });
-  }
+  for (const n of ctx.notes) result.issues.push({ level: "WARNING", ...n });
   if (input.time.sickDays > 30) result.issues.push({ level: "WARNING", code: "SICK_LONG", message: "Mehr als 30 Krankheitstage: Entgeltfortzahlung endet nach 6 Wochen (Krankengeld) – bitte prüfen." });
   if (input.time.otherAbsenceDays > 0) result.issues.push({ level: "INFO", code: "ABSENCE", message: "Sonstige Fehlzeiten werden nur dokumentiert; unbezahlte Fehlzeiten bitte als Lohnart erfassen." });
 
@@ -340,16 +313,7 @@ export async function calculatePayslip(actor: CurrentUser, id: string, lockVersi
       masterDataSnapshot: { ...ctx.masterData, hash: ctx.masterHash } as unknown as Prisma.InputJsonValue,
       companySnapshot: ctx.company as unknown as Prisma.InputJsonValue,
       engineVersion: ENGINE_VERSION,
-      grossTotal: result.totals.grossTotal,
-      taxGross: result.totals.taxGross,
-      incomeTax: result.tax.incomeTax + result.tax.incomeTaxOther,
-      solidarity: result.tax.solidarity + result.tax.solidarityOther,
-      churchTax: result.tax.churchTax + result.tax.churchTaxOther,
-      svEmployee: result.sv.employeeTotal,
-      svEmployer: result.sv.employerTotal,
-      netPay: result.net.netEarnings,
-      payout: result.net.payout,
-      employerCost: result.employer.totalCost,
+      ...payslipAmounts(result),
       calculatedAt: new Date(),
       checkedAt: null,
       checkedById: null,
@@ -411,6 +375,11 @@ export async function finalizePayslip(actor: CurrentUser, id: string, lockVersio
       await tx.payslip.update({ where: { id: p.supersedesId }, data: { status: "CORRECTED" } });
     }
     await recomputeYearTotals(tx, p.employeeId, p.year);
+    const month = String(p.month).padStart(2, "0");
+    await addHistory(tx, actor, {
+      entity: "payslip", entityId: id, employeeId: p.employeeId, label: `${p.year}-${month}-${p.employee.personnelNumber}-${p.version}`, field: "status", header: `Abrechnung ${month}/${p.year}`, from: "Entwurf",
+      to: p.version > 1 ? `Korrektur Version ${p.version} abgeschlossen` : "abgeschlossen",
+    });
     await audit({ userId: actor.id, username: actor.username, action: "PAYSLIP_FINALIZED", entityType: "Payslip", entityId: id, summary: `Abrechnung ${p.month}/${p.year} (${p.employee.personnelNumber}, Version ${p.version}) abgeschlossen`, details: { pdfSha256: doc.sha256 }, ipAddress: ip }, tx);
   });
 }
@@ -442,14 +411,17 @@ export async function createCorrection(actor: CurrentUser, id: string, reason: s
   }
 }
 
-/** Entwurf verwerfen (nie bei abgeschlossenen Abrechnungen). */
-export async function discardDraft(actor: CurrentUser, id: string, ip: string | null) {
+/** Entwürfe in den Papierkorb legen (nie abgeschlossene Abrechnungen innerhalb der Aufbewahrungsfrist). */
+export async function discardDrafts(actor: CurrentUser, ids: string[], ip: string | null) {
   assertCan(actor, "payroll.create");
-  const p = await prisma.payslip.findUniqueOrThrow({ where: { id } });
-  if (!EDITABLE.includes(p.status)) throw new UserError("Abgeschlossene Abrechnungen können nicht gelöscht werden.");
-  await prisma.$transaction(async (tx) => {
-    await tx.payslip.delete({ where: { id } });
-    await audit({ userId: actor.id, username: actor.username, action: "PAYSLIP_DISCARDED", entityType: "Payslip", entityId: id, summary: `Entwurf ${p.month}/${p.year} Version ${p.version} verworfen`, ipAddress: ip }, tx);
+  await changeRecords(actor, (store, meta) => {
+    // Abgeschlossenes endgültig zu entfernen ist der Bereinigung vorbehalten (Einstellungen → Datenlöschung)
+    if (store.payslips.some((p) => ids.includes(p.id) && p.status !== "ENTWURF")) throw new UserError("Abgeschlossene Abrechnungen sind aufbewahrungspflichtig und können nicht gelöscht werden. Für Änderungen bitte eine Korrektur anlegen.");
+    return deletePayslips(store, ids, meta);
+  }, {
+    after: async (tx, { result }) => {
+      for (const t of result) for (const p of t.bundle.payslips ?? []) await audit({ userId: actor.id, username: actor.username, action: "PAYSLIP_DISCARDED", entityType: "Payslip", entityId: p.id, summary: `Entwurf ${p.month}/${p.year} Version ${p.version} in den Papierkorb gelegt`, ipAddress: ip }, tx);
+    },
   });
 }
 

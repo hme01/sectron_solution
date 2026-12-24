@@ -4,7 +4,7 @@ import { ConflictError, UserError } from "@/server/action";
 import { calculatePayslip, checkPayslip, createCorrection, createDraft, finalizePayslip, yearToDate } from "@/server/services/payroll";
 import { batchCalculate, batchCheck, batchFinalize, previousRecurringItems } from "@/server/services/payroll-batch";
 import { readDocument } from "@/server/services/documents";
-import { updateTax } from "@/server/services/employees";
+import { updateEmployee } from "@/server/services/employees";
 import type { PayrollResult } from "@/lib/payroll/engine/types";
 import { createMinijobEmployee, createTestUser } from "../helpers/fixtures";
 
@@ -88,9 +88,8 @@ describe("Abrechnungsworkflow, Archiv und Jahreswerte", () => {
   it("Prüfen ist bei blockierenden Fällen gesperrt", async () => {
     const admin = await createTestUser("ADMIN");
     const empId = await createMinijobEmployee(admin.user);
-    const e = await prisma.employee.findUniqueOrThrow({ where: { id: empId } });
     // Minijob mit individueller Besteuerung ist (noch) nicht unterstützt
-    await updateTax(admin.user, empId, { taxId: "86095742719", taxClass: "1", childAllowances: "0", denomination: "--", federalState: "HE", monthlyAllowance: "0", monthlyAddition: "0" }, e.version, null);
+    await updateEmployee(admin.user, empId, { "tax.minijobFlatTax": "" }, {}, null);
     const id = await createDraft(admin.user, empId, 2026, 5, null);
     const res = await calculatePayslip(admin.user, id, await lock(id), { time: { regularHours: 30 }, manualItems: [] }, null);
     expect(res.issues.some((i) => i.level === "BLOCKING")).toBe(true);

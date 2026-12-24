@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { WITH_TRASH, prisma } from "@/lib/db";
 import { decryptString, sha256Hex } from "@/lib/crypto";
 import type { CurrentUser } from "@/lib/auth/guard";
 import { audit } from "@/server/audit";
@@ -27,8 +27,8 @@ function decryptSnapshot(value: unknown): unknown {
 
 async function employeeEntries(id: string): Promise<{ entries: ZipEntry[]; payslips: number; row: (string | number)[] }> {
   const e = await prisma.employee.findUniqueOrThrow({
-    where: { id },
-    include: { payslips: { orderBy: [{ year: "asc" }, { month: "asc" }, { version: "asc" }] }, documents: { select: { id: true, kind: true } } },
+    where: { id, ...WITH_TRASH },
+    include: { payslips: { where: { trashId: null }, orderBy: [{ year: "asc" }, { month: "asc" }, { version: "asc" }] }, documents: { select: { id: true, kind: true } } },
   });
   const dir = `Mitarbeiter/${safe(e.personnelNumber)}_${safe(e.lastName)}_${safe(e.firstName)}`;
   const entries: ZipEntry[] = [{ name: `${dir}/Personalakte.json`, data: json((await employeeRecord(id)).data) }];

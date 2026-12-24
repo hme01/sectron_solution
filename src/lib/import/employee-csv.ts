@@ -103,7 +103,7 @@ function parseSalutation(raw: string): Parsed<string> {
   const k = normalizeKey(raw);
   if (["herr", "hr", "herrn"].includes(k)) return ok("Herr");
   if (["frau", "fr"].includes(k)) return ok("Frau");
-  if (["divers", "div", "d"].includes(k)) return ok("divers");
+  if (["divers", "div", "d"].includes(k)) return ok("Divers");
   return fail(`»${raw}« – erlaubt: Herr, Frau, divers.`);
 }
 

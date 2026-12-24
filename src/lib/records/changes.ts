@@ -8,9 +8,9 @@ import { missingMasterData, validateEmployeeMasterData, type EmployeeMasterData,
 import { INSURER_CSV_COLUMNS, effectiveRates, type InsurerRatePeriod } from "@/lib/import/insurer-csv";
 import {
   DOCUMENT_KINDS, UserError, employeeName, formatDate, localToday, newId, toInsurerRecord,
-  type ChangeMeta, type Company, type DocumentEntry, type Employee, type EntityType, type HistoryEntry, type Insurer, type Store,
+  type BlockName, type ChangeMeta, type Company, type DocumentEntry, type Employee, type EntityType, type HistoryEntry, type Insurer, type Store,
 } from "./model";
-import { BLOCKS, asOf, periodAt, refreshCurrent, sameValue, setBlock } from "./periods";
+import { BLOCKS, asOf, blockPeriods, periodAt, refreshCurrent, removePeriod, sameValue, setBlock } from "./periods";
 
 export function log(store: Store, meta: ChangeMeta, e: Pick<HistoryEntry, "entity" | "entityId" | "label" | "field" | "header" | "from" | "to"> & Partial<HistoryEntry>): void {
   store.history.push({
@@ -129,6 +129,15 @@ export function updateEmployee(store: Store, id: string, next: EmployeeMasterDat
     log(store, meta, { entity: "employee", entityId: id, employeeId: id, label: employeeName(e), field: d.id, header: d.header, from: d.from, to: d.to, validFrom: hasValidity(d.id) ? from || null : null });
   }
   return diffs;
+}
+
+const BLOCK_LABEL: Record<BlockName, string> = { employment: "Vergütung und Beschäftigung", tax: "Steuerdaten", sv: "Sozialversicherung" };
+/** Einen späteren Stand entfernen – danach gilt wieder der vorherige. */
+export function deletePeriod(store: Store, id: string, block: BlockName, validFrom: string, text: string, meta: ChangeMeta): void {
+  const e = store.employees.find((x) => x.id === id);
+  if (!e || !blockPeriods(e, block).some((p) => p.validFrom === validFrom)) throw new UserError("Diesen Stand gibt es nicht mehr.");
+  if (!removePeriod(e, block, validFrom, meta.today ?? localToday())) throw new UserError("Der erste Stand kann nicht entfernt werden.");
+  log(store, meta, { entity: "employee", entityId: id, employeeId: id, label: employeeName(e), field: block, header: BLOCK_LABEL[block], from: `ab ${formatDate(validFrom)}: ${text}`, to: "Stand entfernt" });
 }
 
 export function setArchived(store: Store, ids: string[], archived: boolean, meta: ChangeMeta): number {

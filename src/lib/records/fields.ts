@@ -4,7 +4,8 @@
  */
 import { AV_KEYS, DENOMINATIONS, EMPLOYMENT_TYPES, KV_KEYS, PERSON_GROUPS, PV_KEYS, RV_KEYS } from "@/lib/payroll/sv-keys";
 import { FEDERAL_STATES } from "@/lib/payroll/params/types";
-import type { Employee, Store } from "./model";
+import { formatDate, type BlockName, type Employee, type Store } from "./model";
+import { formatIban } from "@/lib/validation/identifiers";
 
 export type FieldKind = "text" | "date" | "eur" | "num" | "int" | "select" | "check";
 export interface FieldDef {
@@ -124,4 +125,60 @@ export function setPath(o: object, path: string, value: unknown): void {
   const keys = path.split("."), last = keys.pop()!;
   const target = keys.reduce<Record<string, unknown>>((v, k) => (v[k] ??= {}) as Record<string, unknown>, o as Record<string, unknown>);
   target[last] = value;
+}
+
+// ---------------------------------------------------------------------------
+// Anzeige
+// ---------------------------------------------------------------------------
+
+const eur = (n: number | null | undefined) => (n === null || n === undefined ? "" : n.toLocaleString("de-DE", { style: "currency", currency: "EUR" }));
+const num = (n: number | null | undefined) => (n === null || n === undefined ? "" : n.toLocaleString("de-DE", { maximumFractionDigits: 4 }));
+
+/** Wert eines Feldes als lesbarer Text */
+export function valueText(store: Store, e: Employee, f: FieldDef): string {
+  const v = getPath(e, f.path);
+  if (f.kind === "check") return v ? "ja" : "nein";
+  if (f.kind === "eur") return eur(v as number | null);
+  if (f.kind === "date") return formatDate(v as string | null);
+  if (f.path === "sv.insurerId") return store.insurers.find((i) => i.id === v)?.name ?? (pkv(e) ? "privat versichert" : "");
+  if (f.kind === "select") return fieldOptions(store, f).find(([k]) => k === String(v ?? ""))?.[1] ?? String(v ?? "");
+  if (f.path === "bank.iban") return v ? formatIban(String(v)) : "";
+  return typeof v === "number" ? num(v) : String(v ?? "");
+}
+
+/** Welche Felder zeigt die Akte? Leeres und Übliches bleibt weg, Fehlendes und Kernangaben nicht. */
+export function shownFields(e: Employee, s: SectionDef, missing: Set<string>): FieldDef[] {
+  const keys = ["sv.kvKey", "sv.rvKey", "sv.avKey", "sv.pvKey"];
+  return s.fields.filter((f) => {
+    if (keys.includes(f.path) || (f.when && !f.when(e))) return false;
+    const v = getPath(e, f.path);
+    if (f.kind === "check") return !!v;
+    if (f.path === "sv.numberOfChildren" || f.path === "tax.childAllowances" || f.path === "sv.insurerId") return true;
+    if (f.path === "sv.childrenUnder25") return !!e.sv.numberOfChildren;
+    return missing.has(f.path) || !(v === null || v === undefined || v === "" || v === 0);
+  });
+}
+
+/** Zu welchem Block mit Gültigkeitsdatum gehört ein Bereich? */
+export const BLOCK_OF_SECTION: Record<string, BlockName> = { gehalt: "employment", beschaeftigung: "employment", steuer: "tax", sv: "sv", kasse: "sv" };
+/** Kurzbeschreibung eines Stands (Vergütungshistorie, frühere Steuerdaten …) */
+export function periodText(store: Store, section: string, value: Employee[BlockName]): string {
+  if (section === "gehalt" || section === "beschaeftigung") {
+    const v = value as Employee["employment"];
+    if (section === "gehalt") return v.payType === "HOURLY" ? `${eur(v.hourlyWage) || "–"} je Stunde` : eur(v.monthlySalary) || "–";
+    return [EMPLOYMENT_TYPES[v.employmentType as keyof typeof EMPLOYMENT_TYPES], v.weeklyHours ? `${num(v.weeklyHours)} Std./Woche` : "", v.vacationDaysPerYear ? `${num(v.vacationDaysPerYear)} Urlaubstage` : ""].filter(Boolean).join(", ") || "–";
+  }
+  if (section === "steuer") {
+    const v = value as Employee["tax"];
+    return [`Steuerklasse ${v.taxClass || "unbekannt"}`, `Kinderfreibeträge ${num(v.childAllowances)}`, DENOMINATIONS[v.denomination as keyof typeof DENOMINATIONS] ?? ""].filter(Boolean).join(", ");
+  }
+  const v = value as Employee["sv"];
+  if (section === "sv") return `Kinder ${v.numberOfChildren}, Beitragsgruppe ${v.kvKey}${v.rvKey}${v.avKey}${v.pvKey}`;
+  return store.insurers.find((i) => i.id === v.insurerId)?.name ?? "keine gesetzliche Kasse";
+}
+
+/** Formularfelder zu fehlenden Angaben (Monatsgehalt/Stundenlohn gemeinsam mit der Vergütungsart) */
+export function fieldsForGaps(gaps: { field: string }[]): FieldDef[] {
+  const paths = gaps.flatMap((g) => (/^employment\.(monthlySalary|hourlyWage)$/.test(g.field) ? ["employment.payType", "employment.monthlySalary", "employment.hourlyWage"] : FIELD_BY_PATH.has(g.field) ? [g.field] : []));
+  return [...new Set(paths)].map((p) => FIELD_BY_PATH.get(p)!);
 }

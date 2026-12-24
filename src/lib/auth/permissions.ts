@@ -32,8 +32,12 @@ export const PERMISSIONS = {
   "vacation.edit": "Urlaub verwalten",
   "wagetypes.manage": "Lohnarten verwalten",
   "settings.manage": "Einstellungen, Krankenkassen und Jahresparameter verwalten",
+  "documents.view": "Dokumente der Personalakten anzeigen",
+  "documents.edit": "Dokumente ablegen, zuordnen und löschen",
   "data.export": "Daten exportieren",
-  "data.import": "Daten per CSV/PDF importieren",
+  "data.import": "Daten aus Dateien und Dokumenten importieren",
+  "records.delete": "Datensätze löschen und aus dem Papierkorb wiederherstellen",
+  "records.purge": "Papierkorb endgültig leeren",
   "backups.manage": "Backups verwalten",
   "audit.view": "Audit-Protokoll einsehen",
 } as const;
@@ -57,7 +61,8 @@ export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
   },
   { label: "Lohnabrechnung", permissions: ["payroll.view", "payroll.create", "payroll.check", "payroll.finalize", "payroll.correct", "payroll.pdf", "reports.view", "wagetypes.manage"] },
   { label: "Urlaub", permissions: ["vacation.view", "vacation.edit"] },
-  { label: "Administration", permissions: ["users.manage", "settings.manage", "data.import", "data.export", "backups.manage", "audit.view"] },
+  { label: "Dokumente", permissions: ["documents.view", "documents.edit"] },
+  { label: "Administration", permissions: ["users.manage", "settings.manage", "data.import", "data.export", "records.delete", "records.purge", "backups.manage", "audit.view"] },
 ];
 
 export const ROLE_KEYS = ["ADMIN", "PAYROLL", "HR", "READONLY"] as const;
@@ -80,7 +85,7 @@ export const DEFAULT_ROLES: Record<RoleKey, { name: string; description: string;
       "employees.tax.view", "employees.tax.edit",
       "employees.sv.view", "employees.sv.edit",
       "payroll.view", "payroll.create", "payroll.check", "payroll.finalize", "payroll.correct", "payroll.pdf",
-      "reports.view", "vacation.view", "wagetypes.manage",
+      "reports.view", "vacation.view", "wagetypes.manage", "documents.view", "documents.edit",
     ],
   },
   HR: {

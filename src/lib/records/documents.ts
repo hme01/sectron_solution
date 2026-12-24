@@ -69,7 +69,7 @@ function fromProse(text: string, kind: DocumentKind, record: RecognizedRecord): 
   };
   const find = (re: RegExp) => re.exec(flat);
   if (kind === "ARBEITSVERTRAG" || kind === "GEHALT") {
-    const pay = find(new RegExp(String.raw`(?:gehalt|vergütung|entgelt|lohn)[^;€]{0,110}?(?:auf|von|beträgt|in Höhe von|künftig|neu)\s*:?\s*(?:brutto\s*)?(?:EUR|€)?\s*${NUMBER}\s*(?:EUR|€|Euro)`, "i"));
+    const pay = find(new RegExp(String.raw`(?:gehalt|vergütung|entgelt|lohn)[^;€]{0,110}?(?:auf|von|beträgt|in Höhe von|künftig|neu)\s*:?\s*(?:[^;€]{0,40}\b\d{4}\s+)??(?:brutto\s*)?(?:EUR|€)?\s*${NUMBER}\s*(?:EUR|€|Euro)`, "i"));
     const hourly = find(new RegExp(String.raw`(?:stundenlohn|je stunde|pro stunde)[^.;]{0,60}?${NUMBER}\s*(?:EUR|€|Euro)|${NUMBER}\s*(?:EUR|€|Euro)[^.;]{0,20}(?:je|pro)\s+stunde`, "i"));
     if (hourly) put("hourlyWage", hourly[1] ?? hourly[2], hourly[0]);
     else if (pay) {

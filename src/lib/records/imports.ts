@@ -7,7 +7,7 @@
  */
 import { CsvError, parseCsv, type ParsedCsv } from "@/lib/import/csv";
 import { EMPLOYEE_CSV_COLUMNS, matchColumn, normalizeKey, parseGermanDate, planEmployeeImport, type FieldChange } from "@/lib/import/employee-csv";
-import type { EmployeeMasterData, InsurerData, MissingField } from "@/lib/import/employee-master";
+import { isIsoDate, type EmployeeMasterData, type InsurerData, type MissingField } from "@/lib/import/employee-master";
 import { INSURER_CSV_COLUMNS, matchInsurerColumn, planInsurerImport } from "@/lib/import/insurer-csv";
 import { draftAsCsv, rowsFromCsv, rowsFromRecognition, type DraftColumn } from "@/lib/import/draft";
 import {
@@ -17,7 +17,7 @@ import {
 import { assignDocument, createEmployee, currentRates, fieldText, log, saveInsurer, setArchived, updateEmployee } from "./changes";
 import { DATASETS, EMPLOYEE_ID_HEADER, PAY_FROM_HEADER, STATUS_HEADER } from "./datasets";
 import type { DocumentReading } from "./documents";
-import { asOf, blockPeriods, defaultValidFrom, masterOnly } from "./periods";
+import { asOf, blockPeriods, canonical, defaultValidFrom, masterOnly } from "./periods";
 import { deleteEmployees, deleteInsurers } from "./trash";
 import { isXls, isXlsx, readXlsx, sheetToTable } from "./xlsx";
 
@@ -418,8 +418,16 @@ function planInsurers(store: Store, run: ImportRun, today: string): RunView {
 // Übernehmen
 // ---------------------------------------------------------------------------
 
-/** Fingerabdruck einer Personalakte, unabhängig davon, welcher Stand heute gilt */
+/** Fingerabdruck einer Personalakte bzw. Kasse, unabhängig davon, welcher Stand heute gilt und wie leere Angaben gespeichert sind */
 function stateHash(x: Employee | Insurer): string {
+  if (!("employment" in x)) return fingerprint(canonical(x));
+  const { employment, tax, sv, periods, vacationEntitlement, vacationCarryOver, ...rest } = x;
+  void employment; void tax; void sv; void periods; void vacationEntitlement;
+  const carry = Object.fromEntries(Object.entries(vacationCarryOver ?? {}).filter(([, days]) => days));
+  return fingerprint([canonical(rest), canonical(carry), ...(["employment", "tax", "sv"] as const).map((b) => blockPeriods(x, b).map((p) => canonical(p)))]);
+}
+/** Fingerabdruck, wie ihn Importe bis Version 1.1 gespeichert haben */
+function oldStateHash(x: Employee | Insurer): string {
   if (!("employment" in x)) return fingerprint(x);
   const { employment, tax, sv, periods, ...rest } = x;
   void employment; void tax; void sv; void periods;
@@ -553,7 +561,7 @@ export function revertRun(store: Store, run: ImportRun, meta: ChangeMeta): { rev
     const k = list.findIndex((x) => x.id === r.entityId);
     if (k < 0) { delete row.result; continue; }
     const used = run.kind === "EMPLOYEES" ? store.payslips.some((p) => p.employeeId === r.entityId && p.status !== "ENTWURF" && (p.finalizedAt ?? "") > r.at) : r.action === "neu" && store.employees.some((e) => e.sv.insurerId === r.entityId);
-    if (stateHash(list[k]!) !== r.afterHash || used) { kept.push(r.label); continue; }
+    if ((stateHash(list[k]!) !== r.afterHash && oldStateHash(list[k]!) !== r.afterHash) || used) { kept.push(r.label); continue; }
     if (r.action === "neu") {
       // Das eingelesene Original bleibt erhalten und ist wieder „nicht zugeordnet“
       const doc = store.documents.find((d) => d.id === run.documentId);
@@ -572,4 +580,53 @@ export function revertRun(store: Store, run: ImportRun, meta: ChangeMeta): { rev
   run.status = run.rows.some((r) => r.result) ? "TEILWEISE" : "IN_PRUEFUNG";
   run.counts = countRun(run, planRun(store, run, meta.today));
   return { reverted, kept };
+}
+
+// ---------------------------------------------------------------------------
+// Vorschau bearbeiten
+// ---------------------------------------------------------------------------
+
+/** Eine Entscheidung des Anwenders in der Vorschau */
+export type RunEdit =
+  | { type: "include"; line: number; on: boolean }
+  | { type: "includeAll"; on: boolean }
+  | { type: "validFrom"; value: string }
+  /** Zuordnung: „auto“ erkennen, „neu“ anlegen oder Kennung der Personalakte */
+  | { type: "target"; line: number; value: string }
+  | { type: "cell"; line: number; field: string; value: string }
+  | { type: "take"; line: number; field: string; on: boolean };
+
+export function editRun(store: Store, run: ImportRun, edit: RunEdit, today = localToday()): void {
+  if (run.status === "UEBERNOMMEN" || run.status === "VERWORFEN" || run.status === "FEHLERHAFT") throw new UserError("Dieser Import ist bereits abgeschlossen.");
+  if (edit.type === "includeAll") for (const r of run.rows) { if (!r.result) r.include = edit.on; }
+  else if (edit.type === "validFrom") {
+    if (edit.value && !isIsoDate(edit.value)) throw new UserError("Bitte ein gültiges Datum angeben.");
+    run.validFrom = edit.value;
+  } else {
+    const row = run.rows.find((r) => r.line === edit.line);
+    if (!row || row.result) throw new UserError("Diese Zeile ist bereits übernommen.");
+    if (edit.type === "include") row.include = edit.on;
+    else if (edit.type === "target") {
+      delete row.assumed;
+      if (edit.value === "auto") delete row.target;
+      else if (edit.value === "neu") row.target = null;
+      else if (store.employees.some((e) => e.id === edit.value)) row.target = edit.value;
+      else throw new UserError("Die Personalakte gibt es nicht mehr.");
+    } else {
+      if (!RUN_COLUMNS[run.kind].some((c) => c.id === edit.field)) throw new UserError("Unbekannte Angabe.");
+      if (edit.type === "cell") {
+        const v = edit.value.trim();
+        if (v) row.values[edit.field] = v; else delete row.values[edit.field];
+        // Von Hand eingetragen heißt geprüft: gilt als Entscheidung für diesen Wert
+        if (row.hints) delete row.hints[edit.field];
+        row.decisions = { ...row.decisions, [edit.field]: "take" };
+      } else {
+        // Unsicher gelesenen Wert bestätigen
+        const hint = row.hints?.[edit.field];
+        if (edit.on && hint?.state === "pruefen" && !row.values[edit.field]) row.values[edit.field] = hint.value;
+        row.decisions = { ...row.decisions, [edit.field]: edit.on ? "take" : "keep" };
+      }
+    }
+  }
+  run.counts = countRun(run, planRun(store, run, today));
 }

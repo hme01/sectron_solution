@@ -118,12 +118,18 @@ export function mergeBackup(store: Store, backup: Store, meta: ChangeMeta): { ad
     store.employees.push(copy);
     employeeId.set(e.id, e.id);
     added.Mitarbeiter!++;
+    // Der frühere Verlauf gehört zur Akte
+    const logged = new Set(store.history.map((h) => h.id));
+    store.history.push(...backup.history.filter((h) => h.employeeId === e.id && !logged.has(h.id)).map((h) => structuredClone(h)));
     log(store, meta, { entity: "employee", entityId: copy.id, employeeId: copy.id, label: employeeName(copy), field: "*", header: "Personalakte", from: "", to: "aus Sicherung ergänzt" });
   }
   const who = (id: string | null) => (id ? employeeId.get(id) ?? null : null);
+  // Ein Monat, für den es bereits eine Abrechnung gibt, bleibt unangetastet (auch keine ältere Version daneben)
+  const monthOf = (p: { employeeId: string; year: number; month: number }) => `${p.employeeId}|${p.year}|${p.month}`;
+  const settled = new Set(store.payslips.map(monthOf));
   for (const p of backup.payslips) {
     const id = who(p.employeeId) ?? p.employeeId;
-    if (store.payslips.some((x) => x.id === p.id || (x.employeeId === id && x.year === p.year && x.month === p.month && x.version === p.version))) continue;
+    if (settled.has(monthOf({ ...p, employeeId: id })) || store.payslips.some((x) => x.id === p.id) || store.trash.some((t) => t.bundle.payslips?.some((x) => x.id === p.id))) continue;
     if (p.status === "ENTWURF" && !store.employees.some((e) => e.id === id)) continue;
     store.payslips.push({ ...structuredClone(p), employeeId: id });
     added.Abrechnungen!++;

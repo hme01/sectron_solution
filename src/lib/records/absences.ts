@@ -27,7 +27,7 @@ export function absenceDaysInMonth(a: Absence, year: number, month: number): num
 }
 
 export function monthAbsences(store: Store, employeeId: string, year: number, month: number): Record<AbsenceType, number> {
-  const sum: Record<AbsenceType, number> = { URLAUB: 0, KRANK: 0, SONSTIGES: 0 };
+  const sum: Record<AbsenceType, number> = { URLAUB: 0, SONDERURLAUB: 0, KRANK: 0, SONSTIGES: 0 };
   for (const a of store.absences) if (a.employeeId === employeeId) sum[a.type] += absenceDaysInMonth(a, year, month);
   return sum;
 }
@@ -47,7 +47,7 @@ export interface VacationAccount {
  * sonst die eingetragenen Abwesenheiten – dadurch wird nichts doppelt gezählt.
  */
 export function vacationAccount(store: Store, e: Employee, year: number): VacationAccount {
-  const entitlement = (periodAt(e, "employment", isoDate(year, 12, 31)).value as Employee["employment"]).vacationDaysPerYear ?? 0;
+  const entitlement = e.vacationEntitlement?.[String(year)] ?? (periodAt(e, "employment", isoDate(year, 12, 31)).value as Employee["employment"]).vacationDaysPerYear ?? 0;
   const carryOver = e.vacationCarryOver?.[String(year)] ?? 0;
   const months = Array.from({ length: 12 }, (_, i) => {
     const p = store.payslips.find((x) => x.employeeId === e.id && x.year === year && x.month === i + 1 && x.status === "ABGESCHLOSSEN");
@@ -74,4 +74,19 @@ export function saveAbsence(store: Store, a: Absence, meta: ChangeMeta): Absence
   if (k >= 0) store.absences[k] = saved;
   else store.absences.push(saved);
   return saved;
+}
+
+/**
+ * Anteiliger Jahresurlaub bei Ein- oder Austritt im Jahr (volle Monate, § 5 BUrlG vereinfacht), 0 außerhalb
+ * der Beschäftigung, `null` in vollen Jahren (dann gilt der Anspruch laut Beschäftigung).
+ */
+export function proRataEntitlement(e: Employee, year: number): number | null {
+  if (!e.entryDate) return null;
+  const y = (iso: string) => Number(iso.slice(0, 4)), m = (iso: string) => Number(iso.slice(5, 7)), d = (iso: string) => Number(iso.slice(8, 10));
+  const start = y(e.entryDate) === year ? m(e.entryDate) - 1 + (d(e.entryDate) === 1 ? 0 : 1) : y(e.entryDate) > year ? 12 : 0;
+  const end = e.exitDate && y(e.exitDate) === year ? m(e.exitDate) - 1 + (d(e.exitDate) >= 28 ? 1 : 0) : e.exitDate && y(e.exitDate) < year ? 0 : 12;
+  const months = Math.max(0, end - start);
+  if (months >= 12) return null;
+  const days = (periodAt(e, "employment", isoDate(year, 12, 31)).value as Employee["employment"]).vacationDaysPerYear ?? 0;
+  return Math.ceil((days * months) / 12 * 2) / 2;
 }

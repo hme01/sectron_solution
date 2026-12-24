@@ -17,12 +17,12 @@ export function taxId(ten: string): string {
 /** Texterkennung verfügbar? (Im Docker-Image enthalten.) */
 export const hasOcr = () => spawnSync("tesseract", ["--version"]).status === 0 && spawnSync("pdftoppm", ["-v"]).status === 0;
 
-/** Gültige (erfundene) Versicherungsnummer: Bereich 12, Geburtsdatum (TT.MM.JJJJ), Buchstabe, Serie 00. */
-export function svNumber(birthDate: string, letter: string): string {
+/** Gültige (erfundene) Versicherungsnummer: Bereich 12, Geburtsdatum (TT.MM.JJJJ), Buchstabe, Serie. */
+export function svNumber(birthDate: string, letter: string, area = 12, serial = "00"): string {
   const [d, m, y] = birthDate.split(".") as [string, string, string];
-  const head = `12${d}${m}${y.slice(2)}`;
-  const digits = (head + String(letter.charCodeAt(0) - 64).padStart(2, "0") + "00").split("").map(Number);
+  const head = `${area}${d}${m}${y.slice(2)}`;
+  const digits = (head + String(letter.charCodeAt(0) - 64).padStart(2, "0") + serial).split("").map(Number);
   const weights = [2, 1, 2, 5, 7, 1, 2, 1, 2, 1, 2, 1];
   const sum = digits.reduce((s, x, i) => s + Math.floor((x * weights[i]!) / 10) + ((x * weights[i]!) % 10), 0);
-  return `${head}${letter}00${sum % 10}`;
+  return `${head}${letter}${serial}${sum % 10}`;
 }

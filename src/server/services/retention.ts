@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { WITH_TRASH, prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/guard";
 import { audit } from "@/server/audit";
 import { UserError } from "@/server/action";
@@ -34,7 +34,7 @@ export async function retentionInfo(employeeIds?: string[], now = new Date()): P
     _count: { _all: true },
   });
   if (!rows.length) return new Map();
-  const exits = await prisma.employee.findMany({ where: { id: { in: rows.map((r) => r.employeeId) } }, select: { id: true, exitDate: true } });
+  const exits = await prisma.employee.findMany({ where: { id: { in: rows.map((r) => r.employeeId) }, ...WITH_TRASH }, select: { id: true, exitDate: true } });
   const currentYear = now.getUTCFullYear();
   return new Map(rows.map((r) => {
     const exit = exits.find((e) => e.id === r.employeeId)?.exitDate?.getUTCFullYear() ?? 0;
@@ -52,7 +52,8 @@ export async function retentionBoundIds(employeeIds: string[], now = new Date())
 export async function retentionCandidates(now = new Date()) {
   const currentYear = now.getUTCFullYear();
   const employees = await prisma.employee.findMany({
-    where: { status: { in: ["EXITED", "ARCHIVED"] } },
+    // auch endgültig gelöschte Personalakten, deren Abrechnungen noch aufbewahrt sind
+    where: { status: { in: ["EXITED", "ARCHIVED"] }, trashId: null },
     select: { id: true, personnelNumber: true, firstName: true, lastName: true, exitDate: true, payslips: { select: { year: true }, orderBy: { year: "desc" }, take: 1 } },
   });
   return employees

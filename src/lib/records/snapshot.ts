@@ -96,7 +96,7 @@ export function vacationSummary(store: Store, p: Payslip): VacationSummary | nul
   if (p.vacation !== undefined && p.status !== "ENTWURF") return p.vacation;
   const e = store.employees.find((x) => x.id === p.employeeId);
   if (!e) return null;
-  const entitlement = (periodAt(e, "employment", referenceDate(e, p.year, p.month)).value as Employee["employment"]).vacationDaysPerYear ?? 0;
+  const entitlement = e.vacationEntitlement?.[String(p.year)] ?? (periodAt(e, "employment", referenceDate(e, p.year, p.month)).value as Employee["employment"]).vacationDaysPerYear ?? 0;
   const carryOver = e.vacationCarryOver?.[String(p.year)] ?? 0;
   const earlier = finalizedPayslips(store, e.id, p.year, p.month).reduce((s, x) => s + (x.input.time.vacationDays ?? 0), 0);
   const takenInMonth = p.input.time.vacationDays ?? 0;
